@@ -16,7 +16,7 @@ partial class EditorDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128194401_InitialCreate";
+    public override string LastMigrationId => "20261129153142_AddEditorLayout";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -85,6 +85,9 @@ partial class EditorDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasBaseType("EditorService.Domain.Entities.GameEntity");
 
+                b.Property<int>("DurationSeconds")
+                    .HasColumnType("int");
+
                 b.HasDiscriminator().HasValue("SortingGameEntity");
             });
 
@@ -134,10 +137,9 @@ partial class EditorDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("uniqueidentifier");
 
                         b1.Property<string>("Explanation")
-                            .IsRequired()
                             .HasColumnType("nvarchar(max)");
 
-                        b1.Property<Guid>("ImageId")
+                        b1.Property<Guid?>("ImageId")
                             .HasColumnType("uniqueidentifier");
 
                         b1.Property<string>("Name")
@@ -155,6 +157,75 @@ partial class EditorDbContextModelSnapshot : ModelSnapshot
 
                         b1.WithOwner()
                             .HasForeignKey("SortingGameEntityId");
+
+                        b1.OwnsOne("EditorService.Domain.ValueObjects.Scale", "Scale", b2 =>
+                            {
+                                b2.Property<Guid>("CategoryItemEntityId")
+                                    .HasColumnType("uniqueidentifier");
+
+                                b2.Property<int>("Percent")
+                                    .HasColumnType("int");
+
+                                b2.HasKey("CategoryItemEntityId");
+
+                                b2.ToTable("CategoryItems");
+
+                                b2.WithOwner()
+                                    .HasForeignKey("CategoryItemEntityId");
+                            });
+
+                        b1.OwnsOne("EditorService.Domain.ValueObjects.Area", "SpawnArea", b2 =>
+                            {
+                                b2.Property<Guid>("CategoryItemEntityId")
+                                    .HasColumnType("uniqueidentifier");
+
+                                b2.Property<double>("Height")
+                                    .HasColumnType("float");
+
+                                b2.Property<double>("Width")
+                                    .HasColumnType("float");
+
+                                b2.Property<double>("X")
+                                    .HasColumnType("float");
+
+                                b2.Property<double>("Y")
+                                    .HasColumnType("float");
+
+                                b2.HasKey("CategoryItemEntityId");
+
+                                b2.ToTable("CategoryItems");
+
+                                b2.WithOwner()
+                                    .HasForeignKey("CategoryItemEntityId");
+                            });
+
+                        b1.OwnsOne("EditorService.Domain.ValueObjects.SpawnRate", "SpawnRate", b2 =>
+                            {
+                                b2.Property<Guid>("CategoryItemEntityId")
+                                    .HasColumnType("uniqueidentifier");
+
+                                b2.Property<int>("Count")
+                                    .HasColumnType("int");
+
+                                b2.Property<int>("IntervalSeconds")
+                                    .HasColumnType("int");
+
+                                b2.HasKey("CategoryItemEntityId");
+
+                                b2.ToTable("CategoryItems");
+
+                                b2.WithOwner()
+                                    .HasForeignKey("CategoryItemEntityId");
+                            });
+
+                        b1.Navigation("Scale")
+                            .IsRequired();
+
+                        b1.Navigation("SpawnArea")
+                            .IsRequired();
+
+                        b1.Navigation("SpawnRate")
+                            .IsRequired();
                     });
 
                 b.OwnsMany("EditorService.Domain.Entities.SortingGames.CategoryReceiverEntity", "CategoryReceivers", b1 =>
@@ -183,6 +254,47 @@ partial class EditorDbContextModelSnapshot : ModelSnapshot
 
                         b1.WithOwner()
                             .HasForeignKey("SortingGameEntityId");
+
+                        b1.OwnsOne("EditorService.Domain.ValueObjects.Scale", "Scale", b2 =>
+                            {
+                                b2.Property<Guid>("CategoryReceiverEntityId")
+                                    .HasColumnType("uniqueidentifier");
+
+                                b2.Property<int>("Percent")
+                                    .HasColumnType("int");
+
+                                b2.HasKey("CategoryReceiverEntityId");
+
+                                b2.ToTable("CategoryReceivers");
+
+                                b2.WithOwner()
+                                    .HasForeignKey("CategoryReceiverEntityId");
+                            });
+
+                        b1.OwnsOne("EditorService.Domain.ValueObjects.Position", "Position", b2 =>
+                            {
+                                b2.Property<Guid>("CategoryReceiverEntityId")
+                                    .HasColumnType("uniqueidentifier");
+
+                                b2.Property<double>("X")
+                                    .HasColumnType("float");
+
+                                b2.Property<double>("Y")
+                                    .HasColumnType("float");
+
+                                b2.HasKey("CategoryReceiverEntityId");
+
+                                b2.ToTable("CategoryReceivers");
+
+                                b2.WithOwner()
+                                    .HasForeignKey("CategoryReceiverEntityId");
+                            });
+
+                        b1.Navigation("Position")
+                            .IsRequired();
+
+                        b1.Navigation("Scale")
+                            .IsRequired();
                     });
 
                 b.Navigation("CategoryItems");

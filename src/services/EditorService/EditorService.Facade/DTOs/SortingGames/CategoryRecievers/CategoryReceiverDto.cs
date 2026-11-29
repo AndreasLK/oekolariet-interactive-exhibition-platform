@@ -20,5 +20,14 @@ namespace EditorService.Facade.DTOs.SortingGames.CategoryRecievers
 
                 /// <summary>The image of the category in Content Service, or null.</summary>
                 public Guid? ImageId { get; init; }
+
+                /// <summary>The horizontal position of the middle of the category, in percent.</summary>
+                public required double PositionX { get; init; }
+
+                /// <summary>The vertical position of the middle of the category, in percent.</summary>
+                public required double PositionY { get; init; }
+
+                /// <summary>The size of the category in percent of the normal size.</summary>
+                public required int ScalePercent { get; init; }
         }
 }

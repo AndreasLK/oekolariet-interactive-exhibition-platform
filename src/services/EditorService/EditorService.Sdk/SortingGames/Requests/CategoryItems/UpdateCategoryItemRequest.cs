@@ -10,5 +10,5 @@ namespace EditorService.Sdk.SortingGames.Requests.CategoryItems
         /// <param name="Name">The new name.</param>
         /// <param name="Explanation">The new explanation.</param>
         /// <param name="ImageId">The new image.</param>
-        public sealed record UpdateCategoryItemRequest(string Name, string Explanation, Guid ImageId);
+        public sealed record UpdateCategoryItemRequest(string Name, string? Explanation, Guid? ImageId);
 }
