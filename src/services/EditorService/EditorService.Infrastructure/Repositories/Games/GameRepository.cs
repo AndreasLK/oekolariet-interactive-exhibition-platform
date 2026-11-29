@@ -1,6 +1,7 @@
 using EditorService.Application.Interfaces.Repositories.Games;
 using EditorService.Domain.Entities;
 using EditorService.Domain.Entities.SortingGames;
+using EditorService.Domain.Exceptions;
 using EditorService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,8 +70,17 @@ namespace EditorService.Infrastructure.Repositories.Games
                 /// <inheritdoc/>
                 public async Task SaveChangesAsync(CancellationToken cancellationToken)
                 {
-                        // Writes everything to the database in one transaction.
-                        await this._dbContext.SaveChangesAsync(cancellationToken: cancellationToken);
+                        try
+                        {
+                                // Writes everything to the database in one transaction.
+                                await this._dbContext.SaveChangesAsync(cancellationToken: cancellationToken);
+                        }
+                        catch (DbUpdateConcurrencyException exception)
+                        {
+                                // Someone else saved the game after we read it, so the ConcurrencyStamp no longer matches.
+                                // Translate the EF Core exception into our own, so the Api layer never needs to know about EF Core.
+                                throw new ConcurrencyConflictException(message: "The game was changed by someone else. Reload it and try again.", innerException: exception);
+                        }
                 }
         }
 }
