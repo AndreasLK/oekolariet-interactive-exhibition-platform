@@ -84,17 +84,19 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                 }
 
                 /// <summary>A category receiver must have a color or an image, so the player can see it.</summary>
+                /// <summary>A category receiver without a color and an image is allowed. The game shows a default container.</summary>
                 [Fact]
-                public void AddCategoryReceiverThrowsWithoutColorAndImage()
+                public void AddCategoryReceiverAcceptsNoColorAndNoImage()
                 {
                         // Arrange
                         SortingGameEntity game = CreateLockedGame(lockToken: out Guid token);
 
                         // Act
-                        Action act = () => game.AddCategoryReceiver(name: "Plast", color: null, imageId: null, lockToken: token, actorId: ACTOR, now: NOW);
+                        CategoryReceiverEntity receiver = game.AddCategoryReceiver(name: "Plast", color: null, imageId: null, lockToken: token, actorId: ACTOR, now: NOW);
 
                         // Assert
-                        Assert.Throws<DomainValidationException>(testCode: act);
+                        Assert.Null(@object: receiver.Color);
+                        Assert.Null(@object: receiver.ImageId);
                 }
 
                 /// <summary>A category receiver must have a name.</summary>
