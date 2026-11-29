@@ -160,19 +160,20 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                         Assert.Throws<DomainValidationException>(testCode: act);
                 }
 
-                /// <summary>A category item must have an explanation for the player (F17).</summary>
+                /// <summary>A category item without an explanation and an image is allowed. The employee can add them later.</summary>
                 [Fact]
-                public void AddCategoryItemThrowsWithoutExplanation()
+                public void AddCategoryItemAcceptsNoExplanationAndNoImage()
                 {
                         // Arrange
                         SortingGameEntity game = CreateLockedGame(lockToken: out Guid token);
                         CategoryReceiverEntity receiver = game.AddCategoryReceiver(name: "Pap", color: COLOR, imageId: null, lockToken: token, actorId: ACTOR, now: NOW);
 
                         // Act
-                        Action act = () => game.AddCategoryItem(name: "Mælkekarton", explanation: "", imageId: Guid.NewGuid(), categoryReceiverId: receiver.Id, lockToken: token, actorId: ACTOR, now: NOW);
+                        CategoryItemEntity item = game.AddCategoryItem(name: "Mælkekarton", explanation: "", imageId: null, categoryReceiverId: receiver.Id, lockToken: token, actorId: ACTOR, now: NOW);
 
                         // Assert
-                        Assert.Throws<DomainValidationException>(testCode: act);
+                        Assert.Null(@object: item.Explanation);
+                        Assert.Null(@object: item.ImageId);
                 }
 
                 // ---------- Removing ----------
