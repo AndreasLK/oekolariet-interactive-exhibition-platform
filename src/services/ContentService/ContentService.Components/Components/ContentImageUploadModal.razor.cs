@@ -137,7 +137,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 try
                 {
                         Task<IReadOnlyList<string>> albumsTask = this.ImageClient.ListAlbumsAsync(parentPath: null);
-                        Task<ContentPagedResult<ContentImageMetadata>> imagesTask = this.ImageClient.ListImagesAsync(
+                        Task<ContentPagedResponse<ContentImageResponse>> imagesTask = this.ImageClient.ListImagesAsync(
                                 query: new ContentImageQuery
                                 {
                                         Page = SUGGESTIONS_PAGE,
@@ -158,7 +158,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
 
         private void CollectSuggestedAlbums(
                 IReadOnlyList<string> rootAlbums,
-                IReadOnlyList<ContentImageMetadata> images)
+                IReadOnlyList<ContentImageResponse> images)
         {
                 HashSet<string> uniqueAlbums = new(comparer: StringComparer.OrdinalIgnoreCase);
 
@@ -170,7 +170,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                         }
                 }
 
-                foreach (ContentImageMetadata image in images)
+                foreach (ContentImageResponse image in images)
                 {
                         if (!string.IsNullOrWhiteSpace(value: image.AlbumPath))
                         {
@@ -181,11 +181,11 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 this._suggestedAlbums.AddRange(collection: uniqueAlbums.OrderBy(keySelector: static album => album, comparer: StringComparer.OrdinalIgnoreCase));
         }
 
-        private void CollectSuggestedTags(IReadOnlyList<ContentImageMetadata> images)
+        private void CollectSuggestedTags(IReadOnlyList<ContentImageResponse> images)
         {
                 HashSet<string> uniqueTags = new(comparer: StringComparer.OrdinalIgnoreCase);
 
-                foreach (ContentImageMetadata image in images)
+                foreach (ContentImageResponse image in images)
                 {
                         foreach (string tag in image.Tags)
                         {

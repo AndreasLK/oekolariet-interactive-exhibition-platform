@@ -168,11 +168,11 @@ public sealed class ContentImageUploadModalTests : BunitContext
                 StubContentImageClient stubClient = new()
                 {
                         OnListAlbumsAsync = (_, _) => Task.FromResult<IReadOnlyList<string>>(result: ["Madaffald", "Plastik"]),
-                        OnListImagesQueryAsync = (query, _) => Task.FromResult(result: new ContentPagedResult<ContentImageMetadata>
+                        OnListImagesQueryAsync = (query, _) => Task.FromResult(result: new ContentPagedResponse<ContentImageResponse>
                         {
                                 Items =
                                 [
-                                        new ContentImageMetadata
+                                        new ContentImageResponse
                                         {
                                                 Id = Guid.NewGuid(),
                                                 PictureReference = "picture.node-1.sample",
