@@ -1,7 +1,10 @@
+using System.Net;
+using System.Text;
 using ContentService.Application.Interfaces;
 using ContentService.Infrastructure;
 using ContentService.Infrastructure.Persistence;
 using ContentService.Infrastructure.Repositories;
+using ContentService.Tests.Sdk.TestDoubles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -116,6 +119,45 @@ public sealed class ContentInfrastructureUnitTests
                         templateRepository.UpdateAsync(template: null!, expectedConcurrencyStamp: Guid.NewGuid(), cancellationToken: CancellationToken.None));
                 await Assert.ThrowsAsync<ArgumentNullException>(() =>
                         templateRepository.DeleteAsync(template: null!, expectedConcurrencyStamp: Guid.NewGuid(), cancellationToken: CancellationToken.None));
+        }
+
+        /// <summary>
+        /// Verifies that <see cref="IStorageNodeClient.IsImageReferencedByAnyTemplateAsync"/> fails closed
+        /// when a Dapr peer returns HTTP 200 with a <see langword="null"/> JSON payload.
+        /// </summary>
+        /// <returns>A task representing the asynchronous test execution.</returns>
+        [Fact]
+        public async Task DaprStorageNodeQueries_IsImageReferencedByAnyTemplateAsync_WhenPeerReturnsNullPayload_FailsClosedAsync()
+        {
+                // Arrange
+                using StubHttpMessageHandler handler = new(responder: (_, _) => Task.FromResult(result: new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                        Content = new StringContent(content: "null", encoding: Encoding.UTF8, mediaType: "application/json")
+                }));
+                IConfiguration config = new ConfigurationBuilder()
+                        .AddInMemoryCollection(new Dictionary<string, string?>
+                        {
+                                [$"ConnectionStrings:{DependencyInjection.CONTENT_DATABASE_CONNECTION_STRING_NAME}"] = SAMPLE_CONNECTION_STRING
+                        })
+                        .Build();
+                ServiceCollection services = new();
+                services.AddContentServiceInfrastructure(configuration: config);
+                services.AddSingleton<IHttpClientFactory>(implementationInstance: new SingleClientFactory(handler: handler));
+                await using ServiceProvider provider = services.BuildServiceProvider();
+                IStorageNodeClient client = provider.GetRequiredService<IStorageNodeClient>();
+
+                // Act & Assert
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        client.IsImageReferencedByAnyTemplateAsync(
+                                peerStorageNodeId: "node-2",
+                                imageStorageNodeId: "node-1",
+                                imageId: Guid.NewGuid(),
+                                cancellationToken: CancellationToken.None));
+        }
+
+        private sealed class SingleClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+        {
+                public HttpClient CreateClient(string name) => new(handler: handler, disposeHandler: false);
         }
 }
 
