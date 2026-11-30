@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using ContentService.Application;
 using ContentService.Application.Common;
 using ContentService.Application.Interfaces;
 using ContentService.Application.Models;
@@ -13,6 +14,8 @@ using ContentService.Domain.Common;
 using ContentService.Domain.Entities;
 using ContentService.Domain.Enums;
 using ContentService.Domain.Exceptions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using ContentService.Tests.TestDoubles;
 using Microsoft.Extensions.Options;
 
@@ -305,6 +308,29 @@ public sealed class ContentApplicationUnitTests
                 Assert.True(validator.Validate(name: null, options: new ContentStorageOptions { WarningThresholdPercent = 95.0, CriticalThresholdPercent = 80.0 }).Failed);
                 Assert.True(validator.Validate(name: null, options: new ContentStorageOptions { WarningThresholdPercent = double.NaN }).Failed);
                 Assert.True(validator.Validate(name: null, options: new ContentStorageOptions { CriticalThresholdPercent = 101.0 }).Failed);
+        }
+
+        /// <summary>
+        /// Verifies that the default standalone <see cref="IStorageNodeClient"/> fails closed
+        /// so multi-node deletion cannot proceed without a real Dapr peer client.
+        /// </summary>
+        /// <returns>A task representing the asynchronous test execution.</returns>
+        [Fact]
+        public async Task NullStorageNodeClient_IsImageReferencedByAnyTemplateAsync_FailsClosedAsync()
+        {
+                // Arrange
+                ServiceCollection services = new();
+                services.AddContentServiceApplication(configuration: new ConfigurationBuilder().Build());
+                await using ServiceProvider provider = services.BuildServiceProvider();
+                IStorageNodeClient client = provider.GetRequiredService<IStorageNodeClient>();
+
+                // Act & Assert
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        client.IsImageReferencedByAnyTemplateAsync(
+                                peerStorageNodeId: "node-2",
+                                imageStorageNodeId: NODE_ID,
+                                imageId: Guid.NewGuid(),
+                                cancellationToken: CancellationToken.None));
         }
 
         /// <summary>
