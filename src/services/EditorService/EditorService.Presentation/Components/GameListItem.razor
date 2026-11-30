@@ -1,0 +1,52 @@
+@using EditorService.Sdk.Games.Responses
+
+@* One game in the list. Shows the game and tells the parent when "Åbn" is clicked. *@
+<Row HorizontalArrangement="Arrangement.SpaceBetween"
+     VerticalAlignment="VerticalAlignment.Center"
+     Gap="0.75rem"
+     Modifier="@this.RowModifier">
+    <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
+        <Text Value="@this.Game.Title" Variant="TypographyVariant.Title" />
+        <Pill Text="@this.StatusText" Variant="@this.StatusVariant" />
+    </Row>
+    <ActionButton Text="Åbn"
+                  Variant="ActionButton.ButtonVariant.Outline"
+                  Size="ActionButton.ButtonSize.Small"
+                  OnClick="@this.HandleOpenClickedAsync" />
+</Row>
+
+@code {
+    private const double ROW_PADDING_PX = 16;
+    private const double ROW_BORDER_RADIUS_PX = 12;
+    private const double ROW_BORDER_THICKNESS_PX = 1;
+    private const string ROW_BORDER_COLOR = "var(--pui-border)";
+
+    /// <summary>The game to show. Comes DOWN from the parent.</summary>
+    [Parameter, EditorRequired]
+    public GameResponse Game { get; set; } = default!;
+
+    /// <summary>Raised when "Åbn" is clicked. Goes UP to the parent with the game id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnOpen { get; set; }
+
+    private bool IsPublished => this.Game.Status == "Published";
+
+    private string StatusText => this.IsPublished ? "Publiceret" : "Kladde";
+
+    private Pill.PillVariant StatusVariant => this.IsPublished ? Pill.PillVariant.Success : Pill.PillVariant.Neutral;
+
+    // A thin frame around each game, the same style as the panels in ContentService.
+    private UIModifier RowModifier => UIModifier.New
+            .FillMaxWidth()
+            .Padding(uniformPx: ROW_PADDING_PX)
+            .BorderRadius(px: ROW_BORDER_RADIUS_PX)
+            .Border(thicknessPx: ROW_BORDER_THICKNESS_PX, borderColor: ROW_BORDER_COLOR);
+
+    /// <summary>
+    /// Tells the parent that this game should be opened. The component does not know what "open" means.
+    /// </summary>
+    private async Task HandleOpenClickedAsync()
+    {
+        await this.OnOpen.InvokeAsync(arg: this.Game.Id);
+    }
+}
