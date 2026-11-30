@@ -65,6 +65,59 @@ public sealed class ContentTemplateGalleryTests : BunitContext
                 Assert.Equal(expected: ContentTemplateComponentType.InfoScreen, actual: recordedQueries[^1].ComponentType);
         }
 
+        /// <summary>
+        /// Verifies that archiving the only template on the last page automatically reloads the clamped previous page.
+        /// </summary>
+        [Fact]
+        public void Archive_WhenLastTemplateOnLastPageArchived_ReloadsPreviousPageAutomatically()
+        {
+                // Arrange
+                List<ContentTemplateQuery> recordedQueries = [];
+                List<ContentTemplateResponse> templates =
+                [
+                        CreateTemplate(name: "Template Alpha"),
+                        CreateTemplate(name: "Template Beta"),
+                        CreateTemplate(name: "Template Gamma")
+                ];
+
+                this.JSInterop.Mode = JSRuntimeMode.Loose;
+                this.Services.AddPersonalUILibrary(configure: static _ => { });
+                this.Services.AddScoped<ToastService>();
+                this.Services.AddSingleton<IContentServiceTemplateClient>(
+                        implementationInstance: new PagedStubTemplateClient(
+                                allTemplates: templates,
+                                recordedQueries: recordedQueries));
+
+                IRenderedComponent<ContentTemplateGallery> cut = this.Render<ContentTemplateGallery>(
+                        parameterBuilder: parameters => parameters.Add(parameterSelector: component => component.PageSize, value: TEST_PAGE_SIZE));
+
+                cut.WaitForAssertion(assertion: () => Assert.Contains(expectedSubstring: "Side 1 af 2", actualString: cut.Markup));
+
+                cut.FindAll(cssSelector: "button")
+                        .First(predicate: button => button.TextContent.Trim() == "Næste")
+                        .Click();
+
+                cut.WaitForAssertion(assertion: () =>
+                {
+                        Assert.Contains(expectedSubstring: "Side 2 af 2", actualString: cut.Markup);
+                        Assert.Contains(expectedSubstring: "Template Gamma", actualString: cut.Markup);
+                });
+
+                // Act: archive the only item on page 2
+                cut.FindAll(cssSelector: "button")
+                        .First(predicate: button => button.TextContent.Trim() == "Arkiver")
+                        .Click();
+
+                // Assert: page clamps to 1 and reloads automatically with page 1 items
+                cut.WaitForAssertion(assertion: () =>
+                {
+                        Assert.Equal(expected: FIRST_PAGE, actual: recordedQueries[^1].Page);
+                        Assert.Contains(expectedSubstring: "Template Alpha", actualString: cut.Markup);
+                        Assert.Contains(expectedSubstring: "Template Beta", actualString: cut.Markup);
+                        Assert.DoesNotContain(expectedSubstring: "Template Gamma", actualString: cut.Markup);
+                });
+        }
+
         private static ContentTemplateResponse CreateTemplate(string name)
         {
                 DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -85,7 +138,7 @@ public sealed class ContentTemplateGalleryTests : BunitContext
         }
 
         private sealed class PagedStubTemplateClient(
-                IReadOnlyList<ContentTemplateResponse> allTemplates,
+                IList<ContentTemplateResponse> allTemplates,
                 List<ContentTemplateQuery> recordedQueries) : IContentServiceTemplateClient
         {
                 public Task<ContentPagedResponse<ContentTemplateResponse>> ListTemplatesAsync(
@@ -119,7 +172,7 @@ public sealed class ContentTemplateGalleryTests : BunitContext
                                 Items = pageItems,
                                 Page = query.Page,
                                 PageSize = query.PageSize,
-                                TotalCount = TOTAL_TEMPLATE_COUNT
+                                TotalCount = allTemplates.Count
                         });
                 }
 
@@ -132,8 +185,19 @@ public sealed class ContentTemplateGalleryTests : BunitContext
                 public Task<ContentTemplateResponse> UpdateTemplateAsync(Guid templateId, ContentUpdateTemplateRequest command, CancellationToken cancellationToken = default) =>
                         throw new NotSupportedException();
 
-                public Task DeleteTemplateAsync(Guid templateId, string? actorId = null, CancellationToken cancellationToken = default) =>
-                        throw new NotSupportedException();
+                public Task DeleteTemplateAsync(Guid templateId, string? actorId = null, CancellationToken cancellationToken = default)
+                {
+                        for (int i = 0; i < allTemplates.Count; i++)
+                        {
+                                if (allTemplates[i].Id == templateId)
+                                {
+                                        allTemplates.RemoveAt(index: i);
+                                        break;
+                                }
+                        }
+
+                        return Task.CompletedTask;
+                }
 
                 public Task<ContentImageTemplateReferenceResponse> IsImageReferencedByTemplateAsync(Guid imageId, CancellationToken cancellationToken = default) =>
                         Task.FromResult(result: new ContentImageTemplateReferenceResponse(IsReferenced: false));

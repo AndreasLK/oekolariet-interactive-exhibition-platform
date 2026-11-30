@@ -136,20 +136,24 @@ public sealed partial class ContentTemplateGallery : ComponentBase
                 try
                 {
                         int clampedPageSize = Math.Max(val1: MIN_PAGE_SIZE, val2: this.PageSize);
-                        ContentPagedResponse<ContentTemplateResponse> page = await this.TemplateClient.ListTemplatesAsync(
-                                query: new ContentTemplateQuery
-                                {
-                                        Page = this._currentPage,
-                                        PageSize = clampedPageSize,
-                                        ComponentType = this._selectedType,
-                                        SearchTerm = this._searchTerm
-                                });
+                        ContentPagedResponse<ContentTemplateResponse> page = await this.FetchPageAsync(
+                                pageNumber: this._currentPage,
+                                pageSize: clampedPageSize);
+
+                        // Reload the clamped last page immediately when archiving or filtering shrinks TotalPages below _currentPage.
+                        int maxValidPage = Math.Max(val1: FIRST_PAGE, val2: page.TotalPages);
+                        if (this._currentPage > maxValidPage)
+                        {
+                                this._currentPage = maxValidPage;
+                                page = await this.FetchPageAsync(
+                                        pageNumber: this._currentPage,
+                                        pageSize: clampedPageSize);
+                        }
 
                         this._templates.Clear();
                         this._templates.AddRange(collection: page.Items);
                         this._totalCount = page.TotalCount;
                         this._totalPages = page.TotalPages;
-                        // Clamp the active page if archiving or filtering reduces the total page count below it.
                         this._currentPage = Math.Min(val1: this._currentPage, val2: Math.Max(val1: FIRST_PAGE, val2: this._totalPages));
                 }
                 catch (Exception ex) when (ex is ContentServiceApiException or HttpRequestException or InvalidOperationException)
@@ -161,6 +165,18 @@ public sealed partial class ContentTemplateGallery : ComponentBase
                         this._isLoading = false;
                 }
         }
+
+        private Task<ContentPagedResponse<ContentTemplateResponse>> FetchPageAsync(
+                int pageNumber,
+                int pageSize) =>
+                this.TemplateClient.ListTemplatesAsync(
+                        query: new ContentTemplateQuery
+                        {
+                                Page = pageNumber,
+                                PageSize = pageSize,
+                                ComponentType = this._selectedType,
+                                SearchTerm = this._searchTerm
+                        });
 
         private Task HandleSearchChangedAsync(string? value)
         {
