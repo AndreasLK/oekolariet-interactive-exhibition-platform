@@ -23,12 +23,12 @@
         </ItemGroup>
 
         <ItemGroup>
-                <ProjectReference Include="..\ContentService.Api\ContentService.Api.csproj" />
-                <ProjectReference Include="..\ContentService.Application\ContentService.Application.csproj" />
-                <ProjectReference Include="..\ContentService.Components\ContentService.Components.csproj" />
-                <ProjectReference Include="..\ContentService.Domain\ContentService.Domain.csproj" />
-                <ProjectReference Include="..\ContentService.Infrastructure\ContentService.Infrastructure.csproj" />
-                <ProjectReference Include="..\ContentService.Sdk\ContentService.Sdk.csproj" />
+                <ProjectReference Include="..\..\..\services\ContentService\ContentService.Api\ContentService.Api.csproj" />
+                <ProjectReference Include="..\..\..\services\ContentService\ContentService.Application\ContentService.Application.csproj" />
+                <ProjectReference Include="..\..\..\services\ContentService\ContentService.Components\ContentService.Components.csproj" />
+                <ProjectReference Include="..\..\..\services\ContentService\ContentService.Domain\ContentService.Domain.csproj" />
+                <ProjectReference Include="..\..\..\services\ContentService\ContentService.Infrastructure\ContentService.Infrastructure.csproj" />
+                <ProjectReference Include="..\..\..\services\ContentService\ContentService.Sdk\ContentService.Sdk.csproj" />
         </ItemGroup>
 
 </Project>
