@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components;
 
-namespace EditorService.Presentation.Pages
+namespace EditorService.Presentation.Pages.ActivityChoice
 {
         /// <summary>
         /// The front page of the editor: "Hvad vil du lave i dag?".

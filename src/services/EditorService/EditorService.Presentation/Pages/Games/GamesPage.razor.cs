@@ -5,7 +5,7 @@ using EditorService.Sdk.Errors;
 using EditorService.Sdk.Games.Responses;
 using Microsoft.AspNetCore.Components;
 
-namespace EditorService.Presentation.Pages
+namespace EditorService.Presentation.Pages.Games
 {
         /// <summary>
         /// Step 2: the list of games. Owns the games, the filter and the loading state,

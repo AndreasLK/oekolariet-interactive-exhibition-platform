@@ -1,0 +1,30 @@
+@page "/games/{GameId:guid}"
+
+<PageTitle>Editor · Økolariet Editor</PageTitle>
+
+@if (this._isLoading)
+{
+        <OrbitalLoader LoadingText="Tager låsen og henter spillet..." />
+}
+else if (this._game is not null)
+{
+        <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                        <ActionButton Text="← Tilbage til spil"
+                                      Variant="ActionButton.ButtonVariant.Outline"
+                                      Size="ActionButton.ButtonSize.Small"
+                                      OnClick="@this.GoBack" />
+                        <EditLockBanner />
+                </Row>
+
+                <Column Gap="0.5rem">
+                        <Text Value="@this._game.Title" Variant="TypographyVariant.H1" />
+                        <Text Value="@this.Summary" Variant="TypographyVariant.Body" Muted="true" />
+                </Column>
+
+                <Divider />
+
+                @* The stage and the side panel come in the next steps. *@
+                <Text Value="Spilfeltet og panelet kommer i næste trin." Variant="TypographyVariant.Body" Muted="true" />
+        </Column>
+}
