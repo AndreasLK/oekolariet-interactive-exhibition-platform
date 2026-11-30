@@ -273,6 +273,68 @@ public sealed class ContentImageUploadModalTests : BunitContext
                 });
         }
 
+        /// <summary>
+        /// Verifies that folder uploads preserve nested <c>webkitRelativePath</c> subfolders as target album paths.
+        /// </summary>
+        [Fact]
+        public void FolderUpload_WhenNestedSubfoldersSelected_PreservesRelativeAlbumPaths()
+        {
+                // Arrange
+                List<string?> uploadedAlbumPaths = [];
+                StubContentImageClient stubClient = new()
+                {
+                        OnUploadImageAsync = (command, _) =>
+                        {
+                                uploadedAlbumPaths.Add(item: command.AlbumPath);
+                                return Task.FromResult(result: new ContentImageResponse
+                                {
+                                        Id = Guid.NewGuid(),
+                                        PictureReference = $"picture.node-1.{Guid.NewGuid():D}",
+                                        ExternalId = $"node-1_{Guid.NewGuid():D}",
+                                        FileName = command.FileName,
+                                        ContentType = command.ContentType,
+                                        SizeBytes = command.Content.Length,
+                                        Sha256Hash = new string(c: 'a', count: 64),
+                                        AlbumPath = command.AlbumPath,
+                                        CreatedAt = DateTimeOffset.UtcNow,
+                                        ConcurrencyStamp = Guid.NewGuid()
+                                });
+                        }
+                };
+
+                this.RegisterUiServices(imageClient: stubClient);
+                BunitJSModuleInterop module = this.JSInterop.SetupModule(moduleName: "./_content/ContentService.Components/js/folderPicker.js");
+                module.Setup<string[]>(identifier: "getSelectedRelativePaths", _ => true)
+                        .SetResult(result: ["Dyr/Fugle/eagle.png", "Dyr/Pattedyr/fox.png"]);
+
+                IRenderedComponent<ContentImageUploadModal> cut = this.Render<ContentImageUploadModal>(
+                        parameterBuilder: parameters => parameters.Add(parameterSelector: component => component.IsOpen, value: true));
+
+                IReadOnlyList<IRenderedComponent<InputFile>> inputs = cut.FindComponents<InputFile>();
+                IRenderedComponent<InputFile> folderInput = inputs[^1];
+
+                // Act: select files in the hidden webkitdirectory input and click Upload
+                folderInput.UploadFiles(files:
+                [
+                        InputFileContent.CreateFromText(fileContent: "eagle-bytes", fileName: "eagle.png", contentType: SAMPLE_PNG_CONTENT_TYPE),
+                        InputFileContent.CreateFromText(fileContent: "fox-bytes", fileName: "fox.png", contentType: SAMPLE_PNG_CONTENT_TYPE)
+                ]);
+
+                cut.WaitForAssertion(assertion: () => Assert.Contains(expectedSubstring: "2 fil(er)", actualString: cut.Markup));
+
+                AngleSharp.Dom.IElement uploadButton = cut.FindAll(cssSelector: "button")
+                        .First(predicate: button => button.TextContent.Contains(value: "Upload", comparisonType: StringComparison.Ordinal));
+                uploadButton.Click();
+
+                // Assert: each file is filed under its respective nested subfolder
+                cut.WaitForAssertion(assertion: () =>
+                {
+                        Assert.Equal(expected: 2, actual: uploadedAlbumPaths.Count);
+                        Assert.Contains(expected: "Dyr/Fugle", collection: uploadedAlbumPaths);
+                        Assert.Contains(expected: "Dyr/Pattedyr", collection: uploadedAlbumPaths);
+                });
+        }
+
         private void RegisterUiServices(IContentServiceImageClient imageClient)
         {
                 this.JSInterop.Mode = JSRuntimeMode.Loose;

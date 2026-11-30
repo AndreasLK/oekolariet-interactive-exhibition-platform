@@ -236,14 +236,40 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 this.ApplySelectedFilesAsync(selectedFiles: selectedFiles, isFolderSelection: false);
 
         /// <summary>
-        /// Captures files selected from the hidden folder picker while enforcing the WASM batch cap and generating bounded previews.
+        /// Captures files selected from the hidden folder picker while preserving <c>webkitRelativePath</c> and generating bounded previews.
         /// </summary>
-        private Task HandleFolderImagesSelectedAsync(IReadOnlyList<IBrowserFile> selectedFiles) =>
-                this.ApplySelectedFilesAsync(selectedFiles: selectedFiles, isFolderSelection: true);
+        private async Task HandleFolderImagesSelectedAsync(IReadOnlyList<IBrowserFile> selectedFiles)
+        {
+                IReadOnlyList<string>? relativePaths = await this.TryReadFolderRelativePathsAsync();
+                await this.ApplySelectedFilesAsync(
+                        selectedFiles: selectedFiles,
+                        isFolderSelection: true,
+                        relativePaths: relativePaths);
+        }
+
+        private async Task<IReadOnlyList<string>?> TryReadFolderRelativePathsAsync()
+        {
+                try
+                {
+                        this._folderPickerModule ??= await this.JsRuntime.InvokeAsync<IJSObjectReference>(
+                                identifier: "import",
+                                FOLDER_PICKER_JS_PATH);
+
+                        return await this._folderPickerModule.InvokeAsync<string[]>(
+                                identifier: "getSelectedRelativePaths",
+                                this._hiddenFolderUploadContainer);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+                {
+                        // Non-fatal fallback: if JS interop is unavailable (e.g., headless tests), uploads still succeed under the base album.
+                        return null;
+                }
+        }
 
         private async Task ApplySelectedFilesAsync(
                 IReadOnlyList<IBrowserFile> selectedFiles,
-                bool isFolderSelection)
+                bool isFolderSelection,
+                IReadOnlyList<string>? relativePaths = null)
         {
                 this._pendingFiles.Clear();
                 this._isFolderSelection = isFolderSelection && selectedFiles.Count > 0;
@@ -255,6 +281,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
 
                 long remainingPreviewBytes = MAX_PREVIEW_BYTES_TOTAL;
                 int previewCount = 0;
+                int index = 0;
 
                 foreach (IBrowserFile selectedFile in selectedFiles.Take(count: MAX_FILES_PER_BATCH))
                 {
@@ -271,9 +298,15 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                                 }
                         }
 
+                        string? relativePath = isFolderSelection && relativePaths is not null && index < relativePaths.Count
+                                ? relativePaths[index]
+                                : null;
+
                         this._pendingFiles.Add(item: new SelectedImageFile(
                                 File: selectedFile,
-                                PreviewDataUrl: previewDataUrl));
+                                PreviewDataUrl: previewDataUrl,
+                                RelativePath: relativePath));
+                        index++;
                 }
         }
 
