@@ -1,0 +1,92 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* Settings for the selected category: color and size. Saved as soon as they change. *@
+<Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <Column Gap="0.25rem">
+        <Text Value="VALGT SKRALDESPAND" Variant="TypographyVariant.Caption" Muted="true" />
+        <Text Value="@this.Receiver.Name" Variant="TypographyVariant.Title" />
+    </Column>
+
+    <Text Value="Farve" Variant="TypographyVariant.Body" />
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        @foreach ((string hex, string name) in SWATCHES)
+        {
+            <button type="button"
+                    title="@name"
+                    aria-label="@name"
+                    style="@this.SwatchStyle(hex: hex)"
+                    @onclick="@(() => this.OnColorChanged.InvokeAsync(arg: hex))"></button>
+        }
+
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="color" value="@this.CurrentColor" @onchange="@this.HandleCustomColorChangedAsync" />
+            Egen farve
+        </label>
+    </div>
+
+    <label style="display:flex;flex-direction:column;gap:4px;">
+        Størrelse: @this.Receiver.ScalePercent %
+        <input type="range" min="@MIN_SCALE" max="@MAX_SCALE" step="5" value="@this.Receiver.ScalePercent" @onchange="@this.HandleScaleChangedAsync" />
+    </label>
+</Column>
+
+@code {
+    // The same limits as in the domain (DomainConstants). The domain checks them again.
+    private const int MIN_SCALE = 60;
+    private const int MAX_SCALE = 150;
+    private const string DEFAULT_COLOR = "#6B7280";
+
+    // The nine colors from the mockup.
+    private static readonly (string Hex, string Name)[] SWATCHES =
+    [
+            ("#2E7D32", "Grøn"),
+                ("#7B1FA2", "Lilla"),
+                ("#EF6C00", "Orange"),
+                ("#1565C0", "Blå"),
+                ("#6B7280", "Grå"),
+                ("#C62828", "Rød"),
+                ("#6D4C41", "Brun"),
+                ("#212121", "Sort"),
+                ("#F9A825", "Gul")
+    ];
+
+    /// <summary>The selected category. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public CategoryReceiverResponse Receiver { get; set; } = default!;
+
+    /// <summary>Raised with the new color, e.g. "#2E7D32". Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnColorChanged { get; set; }
+
+    /// <summary>Raised with the new size in percent. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<int> OnScaleChanged { get; set; }
+
+    private string CurrentColor => this.Receiver.Color ?? DEFAULT_COLOR;
+
+    /// <summary>A round color button. The chosen color gets a white ring.</summary>
+    private string SwatchStyle(string hex)
+    {
+        bool isChosen = string.Equals(a: hex, b: this.Receiver.Color, comparisonType: StringComparison.OrdinalIgnoreCase);
+        string border = isChosen ? "3px solid #FFFFFF" : "2px solid rgba(0,0,0,0.2)";
+
+        return $"width:32px;height:32px;border-radius:50%;cursor:pointer;background:{hex};border:{border};";
+    }
+
+    private async Task HandleCustomColorChangedAsync(ChangeEventArgs args)
+    {
+        string? color = args.Value?.ToString();
+        if (!string.IsNullOrWhiteSpace(value: color))
+        {
+            await this.OnColorChanged.InvokeAsync(arg: color);
+        }
+    }
+
+    private async Task HandleScaleChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int scalePercent))
+        {
+            await this.OnScaleChanged.InvokeAsync(arg: scalePercent);
+        }
+    }
+}

@@ -20,6 +20,25 @@
                            OnRenameItem="@this.OnRenameItem"
                            OnDeleteItem="@this.OnDeleteItem" />
     }
+    <Divider />
+
+    <GameSettings DurationSeconds="@this.DurationSeconds" OnDurationChanged="@this.OnDurationChanged" />
+
+    @if (this.SelectedReceiver is CategoryReceiverResponse selectedReceiver)
+    {
+        <Divider />
+        <ReceiverSettings Receiver="@selectedReceiver"
+                          OnColorChanged="@(color => this.OnReceiverColorChanged.InvokeAsync(arg: (selectedReceiver.Id, color)))"
+                          OnScaleChanged="@(scale => this.OnReceiverScaleChanged.InvokeAsync(arg: (selectedReceiver.Id, scale)))" />
+    }
+
+    @if (this.SelectedItem is CategoryItemResponse selectedItem)
+    {
+        <Divider />
+        <ItemSettings Item="@selectedItem"
+                      OnScaleChanged="@(scale => this.OnItemScaleChanged.InvokeAsync(arg: (selectedItem.Id, scale)))"
+                      OnSpawnRateChanged="@(rate => this.OnItemSpawnRateChanged.InvokeAsync(arg: (selectedItem.Id, rate.Count, rate.IntervalSeconds)))" />
+    }
 </Column>
 
 @code {
@@ -45,6 +64,23 @@
     [Parameter] public EventCallback<Guid> OnDeleteCategory { get; set; }
     [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameItem { get; set; }
     [Parameter] public EventCallback<Guid> OnDeleteItem { get; set; }
+
+    /// <summary>The game duration in seconds. Comes DOWN from the page.</summary>
+    [Parameter]
+    public int DurationSeconds { get; set; }
+
+    // Settings events, passed UP to the page with the id of what was changed.
+    [Parameter] public EventCallback<int> OnDurationChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, string Color)> OnReceiverColorChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnReceiverScaleChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnItemScaleChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, int Count, int IntervalSeconds)> OnItemSpawnRateChanged { get; set; }
+
+    /// <summary>The selected category, or null if something else is selected.</summary>
+    private CategoryReceiverResponse? SelectedReceiver => this.Receivers.FirstOrDefault(predicate: receiver => receiver.Id == this.SelectedId);
+
+    /// <summary>The selected item, or null if something else is selected.</summary>
+    private CategoryItemResponse? SelectedItem => this.Items.FirstOrDefault(predicate: item => item.Id == this.SelectedId);
 
     /// <summary>The items that belong to one category.</summary>
     private IReadOnlyList<CategoryItemResponse> ItemsIn(Guid receiverId)

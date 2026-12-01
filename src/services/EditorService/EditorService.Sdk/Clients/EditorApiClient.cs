@@ -10,6 +10,7 @@ using EditorService.Sdk.SortingGames.Requests.CategoryItems;
 using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
+using EditorService.Sdk.SortingGames.Requests;
 
 namespace EditorService.Sdk.Clients
 {
@@ -30,6 +31,7 @@ namespace EditorService.Sdk.Clients
                 {
                         this._httpClient = httpClient;
                 }
+
 
                 // ---------- Games ----------
 
@@ -63,6 +65,7 @@ namespace EditorService.Sdk.Clients
                         return await ReadRequiredAsync<SortingGameDetailsResponse>(response: response, cancellationToken: cancellationToken);
                 }
 
+
                 // ---------- Edit lock ----------
 
                 /// <summary>Takes the edit lock, so only this employee can change the game. POST api/v1/games/{gameId}/lock</summary>
@@ -89,6 +92,7 @@ namespace EditorService.Sdk.Clients
                         HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Delete, requestUri: $"api/v1/games/{gameId}/lock", lockToken: lockToken, cancellationToken: cancellationToken);
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
+
 
                 // ---------- Helpers ----------
 
@@ -153,6 +157,7 @@ namespace EditorService.Sdk.Clients
                         throw new EditorApiException(statusCode: statusCode, title: title, message: message);
                 }
 
+
                 // ---------- Category receivers ----------
 
                 /// <summary>Adds a category to a sorting game. POST api/v1/sorting-games/{gameId}/receivers</summary>
@@ -178,6 +183,7 @@ namespace EditorService.Sdk.Clients
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
 
+
                 // ---------- Category items ----------
 
                 /// <summary>Adds an item to a category. POST api/v1/sorting-games/{gameId}/items</summary>
@@ -200,6 +206,51 @@ namespace EditorService.Sdk.Clients
                 public async Task RemoveCategoryItemAsync(Guid gameId, Guid itemId, Guid lockToken, CancellationToken cancellationToken = default)
                 {
                         HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Delete, requestUri: $"api/v1/sorting-games/{gameId}/items/{itemId}", lockToken: lockToken, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+
+                // ---------- Layout ----------
+
+                /// <summary>Changes how long one round of the game lasts. PUT api/v1/sorting-games/{gameId}/duration</summary>
+                public async Task ChangeDurationAsync(Guid gameId, Guid lockToken, ChangeDurationRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/duration", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Moves a category to a new place on the stage. PUT api/v1/sorting-games/{gameId}/receivers/{receiverId}/position</summary>
+                public async Task MoveCategoryReceiverAsync(Guid gameId, Guid receiverId, Guid lockToken, MoveCategoryReceiverRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/receivers/{receiverId}/position", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Makes a category larger or smaller. PUT api/v1/sorting-games/{gameId}/receivers/{receiverId}/scale</summary>
+                public async Task ResizeCategoryReceiverAsync(Guid gameId, Guid receiverId, Guid lockToken, ResizeCategoryReceiverRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/receivers/{receiverId}/scale", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Makes an item larger or smaller. PUT api/v1/sorting-games/{gameId}/items/{itemId}/scale</summary>
+                public async Task ResizeCategoryItemAsync(Guid gameId, Guid itemId, Guid lockToken, ResizeCategoryItemRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/items/{itemId}/scale", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Moves or resizes the area where an item appears. PUT api/v1/sorting-games/{gameId}/items/{itemId}/spawn-area</summary>
+                public async Task ChangeSpawnAreaAsync(Guid gameId, Guid itemId, Guid lockToken, ChangeSpawnAreaRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/items/{itemId}/spawn-area", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Changes how often an item appears, e.g. 3 times every 10 seconds. PUT api/v1/sorting-games/{gameId}/items/{itemId}/spawn-rate</summary>
+                public async Task ChangeSpawnRateAsync(Guid gameId, Guid itemId, Guid lockToken, ChangeSpawnRateRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/items/{itemId}/spawn-rate", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
         }

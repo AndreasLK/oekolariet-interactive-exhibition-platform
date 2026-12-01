@@ -1,0 +1,82 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+
+@* Settings for the selected item: size, and how often it appears. Saved as soon as they change. *@
+<Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <Column Gap="0.25rem">
+        <Text Value="VALGT AFFALD" Variant="TypographyVariant.Caption" Muted="true" />
+        <Text Value="@this.Item.Name" Variant="TypographyVariant.Title" />
+    </Column>
+
+    <label style="display:flex;flex-direction:column;gap:4px;">
+        Størrelse: @this.Item.ScalePercent %
+        <input type="range"
+                min="@MIN_SCALE"
+                max="@MAX_SCALE"
+                step="5"
+                value="@this.Item.ScalePercent" @onchange="@this.HandleScaleChangedAsync" />
+    </label>
+
+    <Text Value="Antal og interval" Variant="TypographyVariant.Body" />
+    <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <input type="number"
+                min="@MIN_COUNT"
+                max="@MAX_COUNT"
+                value="@this.Item.SpawnRate.Count" @onchange="@this.HandleCountChangedAsync"
+                style="width:70px;" />
+        gange pr.
+        <input type="number"
+               min="@MIN_INTERVAL"
+               max="@MAX_INTERVAL"
+               value="@this.Item.SpawnRate.IntervalSeconds" @onchange="@this.HandleIntervalChangedAsync"
+               style="width:70px;" />
+        sekunder
+    </label>
+</Column>
+
+@code {
+    // The same limits as in the domain (DomainConstants). The domain checks them again.
+    private const int MIN_SCALE = 60;
+    private const int MAX_SCALE = 150;
+    private const int MIN_COUNT = 1;
+    private const int MAX_COUNT = 20;
+    private const int MIN_INTERVAL = 1;
+    private const int MAX_INTERVAL = 120;
+
+    /// <summary>The selected item. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public CategoryItemResponse Item { get; set; } = default!;
+
+    /// <summary>Raised with the new size in percent. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<int> OnScaleChanged { get; set; }
+
+    /// <summary>Raised with the new count and interval. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<(int Count, int IntervalSeconds)> OnSpawnRateChanged { get; set; }
+
+    private async Task HandleScaleChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int scalePercent))
+        {
+            await this.OnScaleChanged.InvokeAsync(arg: scalePercent);
+        }
+    }
+
+    /// <summary>The count changed. The interval is sent unchanged, because they are saved together.</summary>
+    private async Task HandleCountChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int count))
+        {
+            await this.OnSpawnRateChanged.InvokeAsync(arg: (count, this.Item.SpawnRate.IntervalSeconds));
+        }
+    }
+
+    /// <summary>The interval changed. The count is sent unchanged, because they are saved together.</summary>
+    private async Task HandleIntervalChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int intervalSeconds))
+        {
+            await this.OnSpawnRateChanged.InvokeAsync(arg: (this.Item.SpawnRate.Count, intervalSeconds));
+        }
+    }
+}

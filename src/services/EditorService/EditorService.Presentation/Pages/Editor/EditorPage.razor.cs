@@ -8,6 +8,7 @@ using EditorService.Sdk.SortingGames.Requests.CategoryItems;
 using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
+using EditorService.Sdk.SortingGames.Requests;
 
 namespace EditorService.Presentation.Pages.Editor
 {
@@ -248,6 +249,46 @@ namespace EditorService.Presentation.Pages.Editor
                 {
                         await this.RunChangeAsync(change: lockToken => this.Api.RemoveCategoryItemAsync(gameId: this.GameId, itemId: itemId, lockToken: lockToken));
                         this._selectedId = null;
+                }
+
+                /// <summary>Changes the game duration.</summary>
+                private async Task HandleDurationChangedAsync(int durationSeconds)
+                {
+                        await this.RunChangeAsync(change: lockToken =>
+                                this.Api.ChangeDurationAsync(gameId: this.GameId, lockToken: lockToken, request: new ChangeDurationRequest(DurationSeconds: durationSeconds)));
+                }
+
+                /// <summary>Gives a category a new color. Its name and image are sent unchanged.</summary>
+                private async Task HandleReceiverColorChangedAsync((Guid Id, string Color) change)
+                {
+                        CategoryReceiverResponse receiver = this._game!.CategoryReceivers.First(predicate: r => r.Id == change.Id);
+
+                        await this.RunChangeAsync(change: lockToken =>
+                        {
+                                UpdateCategoryReceiverRequest request = new(Name: receiver.Name, Color: change.Color, ImageId: receiver.ImageId);
+                                return this.Api.UpdateCategoryReceiverAsync(gameId: this.GameId, receiverId: change.Id, lockToken: lockToken, request: request);
+                        });
+                }
+
+                /// <summary>Makes a category larger or smaller.</summary>
+                private async Task HandleReceiverScaleChangedAsync((Guid Id, int ScalePercent) change)
+                {
+                        await this.RunChangeAsync(change: lockToken =>
+                                this.Api.ResizeCategoryReceiverAsync(gameId: this.GameId, receiverId: change.Id, lockToken: lockToken, request: new ResizeCategoryReceiverRequest(ScalePercent: change.ScalePercent)));
+                }
+
+                /// <summary>Makes an item larger or smaller.</summary>
+                private async Task HandleItemScaleChangedAsync((Guid Id, int ScalePercent) change)
+                {
+                        await this.RunChangeAsync(change: lockToken =>
+                                this.Api.ResizeCategoryItemAsync(gameId: this.GameId, itemId: change.Id, lockToken: lockToken, request: new ResizeCategoryItemRequest(ScalePercent: change.ScalePercent)));
+                }
+
+                /// <summary>Changes how often an item appears.</summary>
+                private async Task HandleItemSpawnRateChangedAsync((Guid Id, int Count, int IntervalSeconds) change)
+                {
+                        await this.RunChangeAsync(change: lockToken =>
+                                this.Api.ChangeSpawnRateAsync(gameId: this.GameId, itemId: change.Id, lockToken: lockToken, request: new ChangeSpawnRateRequest(Count: change.Count, IntervalSeconds: change.IntervalSeconds)));
                 }
         }
 }
