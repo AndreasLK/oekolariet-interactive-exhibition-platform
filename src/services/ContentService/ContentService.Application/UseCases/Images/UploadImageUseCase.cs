@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
-using ContentService.Application.Interfaces;
 using ContentService.Application.Common;
+using ContentService.Application.Interfaces;
 using ContentService.Application.Models;
 using ContentService.Application.Options;
+using ContentService.Application.Validation;
 using ContentService.Domain.Common;
 using ContentService.Domain.Entities;
 using ContentService.Domain.Exceptions;
@@ -101,19 +102,22 @@ public sealed class UploadImageUseCase
                         content: command.Content,
                         maxAllowedBytes: effectiveMaxSizeBytes,
                         cancellationToken: cancellationToken);
+
+                bool isSvg = string.Equals(
+                        a: command.ContentType.Trim(),
+                        b: DomainConstants.CONTENT_TYPE_SVG,
+                        comparisonType: StringComparison.OrdinalIgnoreCase);
+
+                // Sanitize or verify payload BEFORE SHA-256 hashing and post-read quota checks so stored digest and size match the persisted bytes.
+                payload = this.ValidateAndNormalizePayload(
+                        payload: payload,
+                        declaredContentType: command.ContentType,
+                        isSvg: isSvg,
+                        maxOutputBytes: effectiveMaxSizeBytes);
+
                 string sha256Hash = Convert.ToHexStringLower(SHA256.HashData(payload));
 
-                // Inspect only the leading header bytes (PNG/JPEG/WebP format markers) so renamed or spoofed files are caught even if their Content-Type claims an image.
-                int headerLength = Math.Min(val1: payload.Length, val2: this._signatureValidator.RequiredHeaderByteCount);
-                if (!this._signatureValidator.IsValidSignature(
-                        headerBytes: payload[..headerLength],
-                        declaredContentType: command.ContentType))
-                {
-                        throw new DomainValidationException(
-                                $"Uploaded binary payload does not match declared content type '{command.ContentType}'.");
-                }
-
-                // Re-check quota using actual read bytes because callers can misdeclare Content-Length below the real stream length.
+                // Re-check quota using actual sanitized/read bytes because callers can misdeclare Content-Length or sanitization can alter length.
                 this.EnsureWithinQuota(currentUsedBytes: currentUsedBytes, incomingBytes: payload.Length);
 
                 ImageEntity image = ImageEntity.Create(
@@ -128,8 +132,8 @@ public sealed class UploadImageUseCase
                         tags: command.Tags);
                 ImageBinaryEntity binary = ImageBinaryEntity.Create(imageId: image.Id, data: payload);
 
-                // Pre-generate and save the lightweight preview on upload so gallery tiles never wait on resizing or download megabytes.
-                if (this._previewGenerator is not null)
+                // Pre-generate and save lightweight WebP previews for raster formats; SVGs are already vector graphics and stream directly on /preview.
+                if (!isSvg && this._previewGenerator is not null)
                 {
                         ImagePreviewPayload? preview = await this._previewGenerator.TryGeneratePreviewAsync(
                                 sourceBytes: payload,
@@ -225,6 +229,40 @@ public sealed class UploadImageUseCase
                 // Validate optional album hierarchy and tags up front so invalid strings fail before quota or stream buffering.
                 _ = AlbumPath.NormalizeOptional(rawAlbumPath: command.AlbumPath);
                 _ = ImageTags.NormalizeOptional(rawTags: command.Tags);
+        }
+
+        /// <summary>
+        /// Validates binary raster magic bytes or sanitizes XML/SVG payloads before hashing and storage.
+        /// </summary>
+        /// <param name="payload">The buffered upload bytes.</param>
+        /// <param name="declaredContentType">The declared MIME content type.</param>
+        /// <param name="isSvg">Whether the declared content type is <see cref="DomainConstants.CONTENT_TYPE_SVG"/>.</param>
+        /// <param name="maxOutputBytes">Maximum allowed byte size after sanitization.</param>
+        /// <returns>The validated (and for SVG, sanitized canonical UTF-8) payload bytes.</returns>
+        /// <exception cref="DomainValidationException">Thrown when magic bytes fail or SVG XML sanitization rejects the payload.</exception>
+        private byte[] ValidateAndNormalizePayload(
+                byte[] payload,
+                string declaredContentType,
+                bool isSvg,
+                long maxOutputBytes)
+        {
+                if (isSvg)
+                {
+                        // SVGs are XML text rather than fixed binary headers; run streaming allowlist sanitization instead of 12-byte magic-byte sniffing.
+                        return SvgDocumentSanitizer.Sanitize(rawPayload: payload, maxOutputBytes: maxOutputBytes);
+                }
+
+                // Inspect only the leading header bytes (PNG/JPEG/WebP format markers) so renamed or spoofed files are caught even if their Content-Type claims an image.
+                int headerLength = Math.Min(val1: payload.Length, val2: this._signatureValidator.RequiredHeaderByteCount);
+                if (!this._signatureValidator.IsValidSignature(
+                        headerBytes: payload[..headerLength],
+                        declaredContentType: declaredContentType))
+                {
+                        throw new DomainValidationException(
+                                $"Uploaded binary payload does not match declared content type '{declaredContentType}'.");
+                }
+
+                return payload;
         }
 
         /// <summary>
