@@ -7,30 +7,34 @@
         <Text Value="@this.Item.Name" Variant="TypographyVariant.Title" />
     </Column>
 
-    <label style="display:flex;flex-direction:column;gap:4px;">
-        Størrelse: @this.Item.ScalePercent %
-        <input type="range"
-                min="@MIN_SCALE"
-                max="@MAX_SCALE"
-                step="5"
-                value="@this.Item.ScalePercent" @onchange="@this.HandleScaleChangedAsync" />
-    </label>
+    <CollapsibleSection Title="Størrelse">
+        <Summary>@this.Item.ScalePercent %</Summary>
+        <ChildContent>
+            <input type="range" min="@MIN_SCALE" max="@MAX_SCALE" step="5" value="@this.Item.ScalePercent" @onchange="@this.HandleScaleChangedAsync" style="width:100%;" />
+        </ChildContent>
+    </CollapsibleSection>
 
-    <Text Value="Antal og interval" Variant="TypographyVariant.Body" />
-    <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <input type="number"
-                min="@MIN_COUNT"
-                max="@MAX_COUNT"
-                value="@this.Item.SpawnRate.Count" @onchange="@this.HandleCountChangedAsync"
-                style="width:70px;" />
-        gange pr.
-        <input type="number"
-               min="@MIN_INTERVAL"
-               max="@MAX_INTERVAL"
-               value="@this.Item.SpawnRate.IntervalSeconds" @onchange="@this.HandleIntervalChangedAsync"
-               style="width:70px;" />
-        sekunder
-    </label>
+    <CollapsibleSection Title="Antal og område" StartOpen="true">
+        <Summary>@this.Item.SpawnRate.Count× pr. @this.Item.SpawnRate.IntervalSeconds sek.</Summary>
+        <ChildContent>
+            <Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <label style="display:flex;flex-direction:column;gap:4px;font-weight:600;">
+                        Antal gange
+                        <input type="number" min="@MIN_COUNT" max="@MAX_COUNT" value="@this.Item.SpawnRate.Count" @onchange="@this.HandleCountChangedAsync" />
+                    </label>
+                    <label style="display:flex;flex-direction:column;gap:4px;font-weight:600;">
+                        Interval (sek.)
+                        <input type="number" min="@MIN_INTERVAL" max="@MAX_INTERVAL" value="@this.Item.SpawnRate.IntervalSeconds" @onchange="@this.HandleIntervalChangedAsync" />
+                    </label>
+                </div>
+                <Text Value="@this.SpawnRateText" Variant="TypographyVariant.Body" />
+                <Text Value="Træk affaldet rundt på spilskærmen, eller træk i hjørnerne på det stiplede område for at ændre, hvor det dukker op."
+                      Variant="TypographyVariant.Caption"
+                      Muted="true" />
+            </Column>
+        </ChildContent>
+    </CollapsibleSection>
 </Column>
 
 @code {
@@ -53,6 +57,9 @@
     /// <summary>Raised with the new count and interval. Goes UP.</summary>
     [Parameter]
     public EventCallback<(int Count, int IntervalSeconds)> OnSpawnRateChanged { get; set; }
+
+    // The sentence under the fields, e.g. "<item name> appears 3 times every 10 seconds inside the area"
+    private string SpawnRateText => $"{this.Item.Name} appears {this.Item.SpawnRate.Count} times every {this.Item.SpawnRate.IntervalSeconds} seconds inside the area.";
 
     private async Task HandleScaleChangedAsync(ChangeEventArgs args)
     {

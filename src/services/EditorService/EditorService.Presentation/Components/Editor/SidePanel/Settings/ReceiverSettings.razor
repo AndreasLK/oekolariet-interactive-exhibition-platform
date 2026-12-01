@@ -7,27 +7,31 @@
         <Text Value="@this.Receiver.Name" Variant="TypographyVariant.Title" />
     </Column>
 
-    <Text Value="Farve" Variant="TypographyVariant.Body" />
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-        @foreach ((string hex, string name) in SWATCHES)
-        {
-            <button type="button"
-                    title="@name"
-                    aria-label="@name"
-                    style="@this.SwatchStyle(hex: hex)"
-                    @onclick="@(() => this.OnColorChanged.InvokeAsync(arg: hex))"></button>
-        }
+    <CollapsibleSection Title="Farve" StartOpen="true">
+        <Summary>
+            <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:@this.CurrentColor;"></span>
+        </Summary>
+        <ChildContent>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                @foreach ((string hex, string name) in SWATCHES)
+                {
+                    <button type="button" title="@name" aria-label="@name" style="@this.SwatchStyle(hex: hex)"
+                            @onclick="@(() => this.OnColorChanged.InvokeAsync(arg: hex))"></button>
+                }
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="color" value="@this.CurrentColor" @onchange="@this.HandleCustomColorChangedAsync" />
+                    Egen farve
+                </label>
+            </div>
+        </ChildContent>
+    </CollapsibleSection>
 
-        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-            <input type="color" value="@this.CurrentColor" @onchange="@this.HandleCustomColorChangedAsync" />
-            Egen farve
-        </label>
-    </div>
-
-    <label style="display:flex;flex-direction:column;gap:4px;">
-        Størrelse: @this.Receiver.ScalePercent %
-        <input type="range" min="@MIN_SCALE" max="@MAX_SCALE" step="5" value="@this.Receiver.ScalePercent" @onchange="@this.HandleScaleChangedAsync" />
-    </label>
+    <CollapsibleSection Title="Størrelse">
+        <Summary>@this.Receiver.ScalePercent %</Summary>
+        <ChildContent>
+            <input type="range" min="@MIN_SCALE" max="@MAX_SCALE" step="5" value="@this.Receiver.ScalePercent" @onchange="@this.HandleScaleChangedAsync" style="width:100%;" />
+        </ChildContent>
+    </CollapsibleSection>
 </Column>
 
 @code {
