@@ -1,6 +1,7 @@
 using ALKsPersonalUI;
 using ALKsPersonalUI.Core;
 using EditorService.Presentation;
+using EditorService.Presentation.Services;
 using EditorService.Sdk.Clients;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -16,6 +17,12 @@ string editorApiBaseUrl = builder.Configuration["EditorApi:BaseUrl"]
 builder.Services.AddScoped(implementationFactory: _ => new HttpClient { BaseAddress = new Uri(uriString: editorApiBaseUrl) });
 // One EditorApiClient for the whole app. It gets the HttpClient above in its constructor.
 builder.Services.AddScoped<EditorApiClient>();
+
+// The system clock. EditLockKeeper uses it, so tests can replace it with a fake clock.
+builder.Services.AddSingleton(implementationInstance: TimeProvider.System);
+
+// Transient: every editor page gets its OWN lock keeper, so two games never share a lock.
+builder.Services.AddTransient<EditLockKeeper>();
 
 builder.Services.AddPersonalUILibrary(configure: static options =>
 {
