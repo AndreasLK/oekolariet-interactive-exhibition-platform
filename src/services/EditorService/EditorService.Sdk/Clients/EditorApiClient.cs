@@ -6,6 +6,10 @@ using EditorService.Sdk.Errors;
 using EditorService.Sdk.Games.Requests;
 using EditorService.Sdk.Games.Responses;
 using EditorService.Sdk.SortingGames.Responses;
+using EditorService.Sdk.SortingGames.Requests.CategoryItems;
+using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
+using EditorService.Sdk.SortingGames.Responses.CategoryItems;
+using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
 
 namespace EditorService.Sdk.Clients
 {
@@ -147,6 +151,56 @@ namespace EditorService.Sdk.Clients
                         string title = problem?.Title ?? response.ReasonPhrase ?? "Fejl";
                         string message = problem?.Detail ?? title;
                         throw new EditorApiException(statusCode: statusCode, title: title, message: message);
+                }
+
+                // ---------- Category receivers ----------
+
+                /// <summary>Adds a category to a sorting game. POST api/v1/sorting-games/{gameId}/receivers</summary>
+                public async Task<CategoryReceiverResponse> AddCategoryReceiverAsync(Guid gameId, Guid lockToken, AddCategoryReceiverRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Post, requestUri: $"api/v1/sorting-games/{gameId}/receivers", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        return await ReadRequiredAsync<CategoryReceiverResponse>(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Changes the name, color and image of a category. PUT api/v1/sorting-games/{gameId}/receivers/{receiverId}</summary>
+                public async Task UpdateCategoryReceiverAsync(Guid gameId, Guid receiverId, Guid lockToken, UpdateCategoryReceiverRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/receivers/{receiverId}", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Removes a category and all its items. DELETE api/v1/sorting-games/{gameId}/receivers/{receiverId}</summary>
+                public async Task RemoveCategoryReceiverAsync(Guid gameId, Guid receiverId, Guid lockToken, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Delete, requestUri: $"api/v1/sorting-games/{gameId}/receivers/{receiverId}", lockToken: lockToken, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                // ---------- Category items ----------
+
+                /// <summary>Adds an item to a category. POST api/v1/sorting-games/{gameId}/items</summary>
+                public async Task<CategoryItemResponse> AddCategoryItemAsync(Guid gameId, Guid lockToken, AddCategoryItemRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Post, requestUri: $"api/v1/sorting-games/{gameId}/items", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        return await ReadRequiredAsync<CategoryItemResponse>(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Changes the name, explanation and image of an item. PUT api/v1/sorting-games/{gameId}/items/{itemId}</summary>
+                public async Task UpdateCategoryItemAsync(Guid gameId, Guid itemId, Guid lockToken, UpdateCategoryItemRequest request, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/items/{itemId}", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Removes an item. DELETE api/v1/sorting-games/{gameId}/items/{itemId}</summary>
+                public async Task RemoveCategoryItemAsync(Guid gameId, Guid itemId, Guid lockToken, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Delete, requestUri: $"api/v1/sorting-games/{gameId}/items/{itemId}", lockToken: lockToken, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
         }
 }
