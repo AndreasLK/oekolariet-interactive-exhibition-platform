@@ -5,28 +5,40 @@ using EditorService.Sdk.Errors;
 namespace EditorService.Presentation.Services
 {
         /// <summary>
-        /// Takes the edit lock for one game, renews it every 5 minutes while the editor is open,
-        /// and gives it back when the editor closes. Tells the page if the lock is lost.
+        /// Takes the edit lock for one game, keeps it while the employee is active, and gives it back
+        /// when she leaves the editor or has not touched anything for 15 minutes. Tells the page if the lock is lost.
         /// </summary>
         public sealed class EditLockKeeper : IAsyncDisposable
         {
                 private const string DEVICE_NAME = "Editor (browser)";
+                private const string INACTIVE_MESSAGE = "Du har ikke rørt noget i 15 minutter, så spillet er låst op for andre.";
+
+                // How often we check. Every minute, so inactivity is found within a minute.
+                private static readonly TimeSpan CHECK_INTERVAL = TimeSpan.FromMinutes(1);
 
                 // The lock lasts 15 minutes in the domain, so renewing every 5 minutes keeps it alive with room to spare.
                 private static readonly TimeSpan RENEW_INTERVAL = TimeSpan.FromMinutes(5);
 
+                // No clicks or key presses for this long → the lock is given back.
+                private static readonly TimeSpan INACTIVITY_LIMIT = TimeSpan.FromMinutes(15);
+
                 private readonly EditorApiClient _api;
-                private PeriodicTimer? _renewTimer;
+                private readonly TimeProvider _timeProvider;
+                private PeriodicTimer? _checkTimer;
                 private CancellationTokenSource? _renewCancellation;
                 private Guid _gameId;
+                private DateTimeOffset _lastActivityAt;
+                private DateTimeOffset _lastRenewedAt;
 
                 /// <summary>
                 /// Initializes a new instance of the <see cref="EditLockKeeper"/> class.
                 /// </summary>
                 /// <param name="api">Calls EditorService.Api.</param>
-                public EditLockKeeper(EditorApiClient api)
+                /// <param name="timeProvider">Gives the current time. A fake one can be used in tests.</param>
+                public EditLockKeeper(EditorApiClient api, TimeProvider timeProvider)
                 {
                         this._api = api;
+                        this._timeProvider = timeProvider;
                 }
 
                 /// <summary>Gets the lock token, or <see langword="null"/> when no lock is held.</summary>
@@ -42,35 +54,44 @@ namespace EditorService.Presentation.Services
                 {
                         EditLockResponse response = await this._api.AcquireLockAsync(gameId: gameId, deviceName: DEVICE_NAME, cancellationToken: cancellationToken);
 
+                        DateTimeOffset now = this._timeProvider.GetUtcNow();
                         this._gameId = gameId;
                         this.LockToken = response.LockToken;
+                        this._lastActivityAt = now;
+                        this._lastRenewedAt = now;
                 }
 
                 /// <summary>
-                /// Starts renewing the lock every 5 minutes in the background.
+                /// Tells the keeper that the employee did something, e.g. clicked or typed.
+                /// As long as this happens within 15 minutes, she keeps the lock.
                 /// </summary>
-                /// <param name="onLockLost">Called with a message if the lock cannot be renewed, so the page can send the employee away.</param>
+                public void MarkActivity()
+                {
+                        this._lastActivityAt = this._timeProvider.GetUtcNow();
+                }
+
+                /// <summary>
+                /// Starts checking the lock every minute in the background.
+                /// </summary>
+                /// <param name="onLockLost">Called with a message if the lock is lost, so the page can send the employee away.</param>
                 public void StartRenewing(Func<string, Task> onLockLost)
                 {
-                        this._renewTimer = new PeriodicTimer(period: RENEW_INTERVAL);
+                        this._checkTimer = new PeriodicTimer(period: CHECK_INTERVAL, timeProvider: this._timeProvider);
                         this._renewCancellation = new CancellationTokenSource();
 
                         // Runs in the background. We do not wait for it, because it runs until the page closes.
-                        _ = this.RenewLoopAsync(timer: this._renewTimer, onLockLost: onLockLost, cancellationToken: this._renewCancellation.Token);
+                        _ = this.CheckLoopAsync(timer: this._checkTimer, onLockLost: onLockLost, cancellationToken: this._renewCancellation.Token);
                 }
 
                 /// <summary>
-                /// Waits 5 minutes, renews the lock, and repeats until the page closes or the lock is lost.
+                /// Checks the lock every minute until the page closes or the lock is lost.
                 /// </summary>
-                /// <param name="timer">Ticks every 5 minutes. Disposing it ends the loop.</param>
-                /// <param name="onLockLost">Called with a message if the lock cannot be renewed.</param>
-                /// <param name="cancellationToken">Stops a renew call that is running when the page closes.</param>
-                private async Task RenewLoopAsync(PeriodicTimer timer, Func<string, Task> onLockLost, CancellationToken cancellationToken)
+                private async Task CheckLoopAsync(PeriodicTimer timer, Func<string, Task> onLockLost, CancellationToken cancellationToken)
                 {
                         // WaitForNextTickAsync returns false when the timer is disposed (the page closed), so the loop just ends.
                         while (await timer.WaitForNextTickAsync())
                         {
-                                bool lockIsStillHeld = await this.TryRenewOnceAsync(onLockLost: onLockLost, cancellationToken: cancellationToken);
+                                bool lockIsStillHeld = await this.CheckOnceAsync(onLockLost: onLockLost, cancellationToken: cancellationToken);
                                 if (!lockIsStillHeld)
                                 {
                                         return;
@@ -79,16 +100,41 @@ namespace EditorService.Presentation.Services
                 }
 
                 /// <summary>
+                /// One check: give the lock back if the employee is inactive, renew it if it is time, otherwise do nothing.
+                /// </summary>
+                /// <returns><see langword="true"/> if the lock is still held; otherwise <see langword="false"/>.</returns>
+                private async Task<bool> CheckOnceAsync(Func<string, Task> onLockLost, CancellationToken cancellationToken)
+                {
+                        DateTimeOffset now = this._timeProvider.GetUtcNow();
+
+                        // 1. No clicks or key presses for 15 minutes: give the lock back, so others can edit.
+                        if (now - this._lastActivityAt >= INACTIVITY_LIMIT)
+                        {
+                                await this.ReleaseQuietlyAsync();
+                                await onLockLost(arg: INACTIVE_MESSAGE);
+                                return false;
+                        }
+
+                        // 2. Renewed less than 5 minutes ago: nothing to do yet.
+                        if (now - this._lastRenewedAt < RENEW_INTERVAL)
+                        {
+                                return true;
+                        }
+
+                        // 3. Time to renew.
+                        return await this.TryRenewOnceAsync(onLockLost: onLockLost, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>
                 /// Renews the lock once.
                 /// </summary>
-                /// <param name="onLockLost">Called with a message if the API says the lock is gone.</param>
-                /// <param name="cancellationToken">Stops the call if the page closes.</param>
                 /// <returns><see langword="true"/> if the lock is still held; <see langword="false"/> if it is lost or the page closed.</returns>
                 private async Task<bool> TryRenewOnceAsync(Func<string, Task> onLockLost, CancellationToken cancellationToken)
                 {
                         try
                         {
                                 await this._api.RenewLockAsync(gameId: this._gameId, lockToken: this.LockToken!.Value, cancellationToken: cancellationToken);
+                                this._lastRenewedAt = this._timeProvider.GetUtcNow();
                                 return true;
                         }
                         catch (EditorApiException exception)
@@ -100,7 +146,7 @@ namespace EditorService.Presentation.Services
                         }
                         catch (HttpRequestException)
                         {
-                                // A short network problem. Try again at the next tick; the lock still has up to 10 minutes left.
+                                // A short network problem. Try again at the next check; the lock still has time left.
                                 return true;
                         }
                         catch (OperationCanceledException)
@@ -111,17 +157,10 @@ namespace EditorService.Presentation.Services
                 }
 
                 /// <summary>
-                /// Stops renewing and gives the lock back, so others can edit the game right away.
-                /// Called automatically when the page closes.
+                /// Gives the lock back, if we still hold it. Errors are ignored, because the lock expires by itself after 15 minutes.
                 /// </summary>
-                public async ValueTask DisposeAsync()
+                private async Task ReleaseQuietlyAsync()
                 {
-                        // 1. Stop the renew loop: disposing the timer ends the loop, and cancelling stops a call that is running.
-                        this._renewTimer?.Dispose();
-                        this._renewCancellation?.Cancel();
-                        this._renewCancellation?.Dispose();
-
-                        // 2. Give the lock back, if we still hold it.
                         if (this.LockToken is not Guid lockToken)
                         {
                                 return;
@@ -141,6 +180,21 @@ namespace EditorService.Presentation.Services
                         {
                                 // The API cannot be reached. The lock expires by itself after 15 minutes.
                         }
+                }
+
+                /// <summary>
+                /// Stops checking and gives the lock back, so others can edit the game right away.
+                /// Called automatically when the page closes.
+                /// </summary>
+                public async ValueTask DisposeAsync()
+                {
+                        // 1. Stop the loop: disposing the timer ends it, and cancelling stops a call that is running.
+                        this._checkTimer?.Dispose();
+                        this._renewCancellation?.Cancel();
+                        this._renewCancellation?.Dispose();
+
+                        // 2. Give the lock back.
+                        await this.ReleaseQuietlyAsync();
                 }
         }
 }

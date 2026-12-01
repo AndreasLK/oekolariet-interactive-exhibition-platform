@@ -8,6 +8,12 @@
 }
 else if (this._game is not null)
 {
+    @* Every click, tap or key press inside the editor counts as activity, so the lock is kept. *@
+    <div @onpointerdown="@this.HandleActivity" @onkeydown="@this.HandleActivity">
+        <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+            … alt det, der står der nu …
+        </Column>
+    </div>
         <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
                 <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
                         <ActionButton Text="← Tilbage til spil"
@@ -24,7 +30,9 @@ else if (this._game is not null)
 
                 <Divider />
 
-                @* The stage and the side panel come in the next steps. *@
-                <Text Value="Spilfeltet og panelet kommer i næste trin." Variant="TypographyVariant.Body" Muted="true" />
+        <EditorStage Receivers="@this._game.CategoryReceivers"
+                     Items="@this._game.CategoryItems"
+                     SelectedId="@this._selectedId"
+                     OnSelect="@this.HandleSelect" />
         </Column>
 }

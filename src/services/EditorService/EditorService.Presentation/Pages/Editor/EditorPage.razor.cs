@@ -20,6 +20,9 @@ namespace EditorService.Presentation.Pages.Editor
                 private SortingGameDetailsResponse? _game;
                 private bool _isLoading = true;
 
+                // The receiver or item the employee clicked last. The side panel will use it in the next step.
+                private Guid? _selectedId;
+
                 /// <summary>The game to edit, from the URL.</summary>
                 [Parameter]
                 public Guid GameId { get; set; }
@@ -122,6 +125,18 @@ namespace EditorService.Presentation.Pages.Editor
                 private void GoBack()
                 {
                         this.Navigation.NavigateTo(uri: GAMES_URL);
+                }
+
+                /// <summary>Raised by EditorStage when a receiver or an item is clicked.</summary>
+                private void HandleSelect(Guid id)
+                {
+                        this._selectedId = id;
+                }
+
+                /// <summary>Called on every click, tap or key press in the editor. Keeps the lock while the employee works.</summary>
+                private void HandleActivity()
+                {
+                        this.LockKeeper.MarkActivity();
                 }
 
                 /// <summary>
