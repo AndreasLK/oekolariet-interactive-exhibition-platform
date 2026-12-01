@@ -1,0 +1,43 @@
+@* The name of the selected category or item. Saved when the employee leaves the field or presses Enter,
+   like the other settings. *@
+<label class="name-setting">
+    <span class="label">Navn</span>
+    <input type="text"
+           class="input"
+           maxlength="@this.MaxLength"
+           value="@this.Name"
+           @onchange="@this.HandleChangedAsync" />
+</label>
+
+@code {
+    /// <summary>The saved name. Comes DOWN from the settings.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The longest name allowed, the same as in the domain. Comes DOWN from the settings.</summary>
+    [Parameter]
+    public int MaxLength { get; set; } = 100;
+
+    /// <summary>Raised with the new name. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnNameChanged { get; set; }
+
+    private async Task HandleChangedAsync(ChangeEventArgs args)
+    {
+        string name = args.Value?.ToString()?.Trim() ?? string.Empty;
+
+        // An empty name is not allowed by the domain, so it is not sent.
+        if (string.IsNullOrWhiteSpace(value: name))
+        {
+            return;
+        }
+
+        // Nothing changed, so there is nothing to save.
+        if (name == this.Name)
+        {
+            return;
+        }
+
+        await this.OnNameChanged.InvokeAsync(arg: name);
+    }
+}

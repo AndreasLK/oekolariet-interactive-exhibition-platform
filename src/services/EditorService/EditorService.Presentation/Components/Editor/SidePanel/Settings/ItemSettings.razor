@@ -1,10 +1,10 @@
 @using EditorService.Sdk.SortingGames.Responses.CategoryItems
 
-@* Settings for the selected item: size, and how often it appears. Saved as soon as they change. *@
+@* Settings for the selected item: name, size, and how often it appears, plus delete. Saved as soon as they change. *@
 <Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
-    <Column Gap="0.25rem">
+    <Column Gap="0.5rem">
         <Text Value="VALGT AFFALD" Variant="TypographyVariant.Caption" Muted="true" />
-        <Text Value="@this.Item.Name" Variant="TypographyVariant.Title" />
+        <NameSetting Name="@this.Item.Name" MaxLength="100" OnNameChanged="@this.OnNameChanged" />
     </Column>
 
     <CollapsibleSection Title="Størrelse">
@@ -35,6 +35,10 @@
             </Column>
         </ChildContent>
     </CollapsibleSection>
+    <ActionButton Text="Slet affald"
+                  Variant="ActionButton.ButtonVariant.Outline"
+                  Size="ActionButton.ButtonSize.Small"
+                  OnClick="@this.OnDelete" />
 </Column>
 
 @code {
@@ -58,8 +62,16 @@
     [Parameter]
     public EventCallback<(int Count, int IntervalSeconds)> OnSpawnRateChanged { get; set; }
 
+    /// <summary>Raised with the new name. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnNameChanged { get; set; }
+
+    /// <summary>"Slet affald" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+
     // The sentence under the fields, e.g. "<item name> appears 3 times every 10 seconds inside the area"
-    private string SpawnRateText => $"{this.Item.Name} appears {this.Item.SpawnRate.Count} times every {this.Item.SpawnRate.IntervalSeconds} seconds inside the area.";
+    private string SpawnRateText => $"{this.Item.Name} dukker op {this.Item.SpawnRate.Count} gange hver {this.Item.SpawnRate.IntervalSeconds} sekunder inden for området.";
 
     private async Task HandleScaleChangedAsync(ChangeEventArgs args)
     {

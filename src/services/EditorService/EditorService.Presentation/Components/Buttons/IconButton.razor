@@ -1,0 +1,45 @@
+@* A square button with an icon, used where the UI library's ActionButton (text only) does not fit.
+   Title is shown on hover and read aloud by screen readers, since the button has no text. *@
+<button type="button"
+        class="icon-button @this.DangerClass"
+        title="@this.Title"
+        aria-label="@this.Title"
+        @onclick="@this.HandleClickAsync">
+    @this.ChildContent
+</button>
+
+@code {
+    /// <summary>The icon inside the button.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>What the button does, in Danish, e.g. "Slet kategori".</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>True for buttons that delete something; the icon turns red.</summary>
+    [Parameter]
+    public bool IsDanger { get; set; }
+
+    /// <summary>The button was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+
+    private string DangerClass
+    {
+        get
+        {
+            if (this.IsDanger)
+            {
+                return "danger";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    private async Task HandleClickAsync()
+    {
+        await this.OnClick.InvokeAsync();
+    }
+}

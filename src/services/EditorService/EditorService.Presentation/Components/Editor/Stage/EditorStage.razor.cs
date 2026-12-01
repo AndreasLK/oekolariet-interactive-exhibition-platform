@@ -17,9 +17,6 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 // The shape of the exhibition screen. 16:9 is an assumption; change this one line if the screen is different.
                 private const string STAGE_ASPECT_RATIO = "16 / 9";
 
-                // touch-action:none stops the page from scrolling while dragging on a touch screen.
-                private const string STAGE_STYLE = "position:relative;width:100%;overflow:hidden;border-radius:12px;background:#E8F3EA;"
-                        + "touch-action:none;user-select:none;aspect-ratio:" + STAGE_ASPECT_RATIO + ";";
                 // The whole screen. container-type lets the top bar size its text in cqw (percent of the screen's width).
                 private const string FRAME_STYLE = "display:flex;flex-direction:column;width:100%;overflow:hidden;border-radius:12px;"
                         + "border:4px solid #1E4634;container-type:inline-size;aspect-ratio:" + STAGE_ASPECT_RATIO + ";";
