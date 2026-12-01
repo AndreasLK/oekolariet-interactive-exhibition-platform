@@ -4,6 +4,10 @@ using EditorService.Sdk.Clients;
 using EditorService.Sdk.Errors;
 using EditorService.Sdk.SortingGames.Responses;
 using Microsoft.AspNetCore.Components;
+using EditorService.Sdk.SortingGames.Requests.CategoryItems;
+using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
+using EditorService.Sdk.SortingGames.Responses.CategoryItems;
+using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
 
 namespace EditorService.Presentation.Pages.Editor
 {
@@ -16,6 +20,9 @@ namespace EditorService.Presentation.Pages.Editor
                 private const int STATUS_LOCKED = 423;
                 private const int STATUS_NOT_FOUND = 404;
                 private const string GAMES_URL = "/games";
+                private const int STATUS_CONFLICT = 409;
+                private const string NEW_CATEGORY_NAME = "Ny kategori";
+                private const string NEW_ITEM_NAME = "Nyt affald";
 
                 private SortingGameDetailsResponse? _game;
                 private bool _isLoading = true;
@@ -104,6 +111,42 @@ namespace EditorService.Presentation.Pages.Editor
                 }
 
                 /// <summary>
+                /// Runs one change with the lock token, then loads the game again, so the page always shows what is saved.
+                /// 409 sends the employee away; other errors are shown as a toast.
+                /// </summary>
+                /// <param name="change">The change to make. Gets the lock token.</param>
+                private async Task RunChangeAsync(Func<Guid, Task> change)
+                {
+                        // 1. Without the lock, no changes are allowed.
+                        if (this.LockKeeper.LockToken is not Guid lockToken)
+                        {
+                                this.SendAway(message: "Du har ikke længere låsen.");
+                                return;
+                        }
+
+                        try
+                        {
+                                // 2. Make the change, then load the game again (the server is the truth).
+                                await change(arg: lockToken);
+                                this._game = await this.Api.GetSortingGameAsync(gameId: this.GameId);
+                        }
+                        catch (EditorApiException exception) when (exception.StatusCode == STATUS_CONFLICT)
+                        {
+                                // The lock is gone or someone else saved in between.
+                                this.SendAway(message: exception.Message);
+                        }
+                        catch (EditorApiException exception)
+                        {
+                                // E.g. 400 because the name is empty. Stay in the editor.
+                                this.Toasts.ShowDanger(messageText: exception.Message);
+                        }
+                        catch (HttpRequestException)
+                        {
+                                this.Toasts.ShowDanger(messageText: "Kan ikke få forbindelse til Editor API'et. Kører det?");
+                        }
+                }
+
+                /// <summary>
                 /// Called by EditLockKeeper when the lock could not be renewed. Sends the employee back to the list.
                 /// </summary>
                 private async Task HandleLockLostAsync(string message)
@@ -145,6 +188,66 @@ namespace EditorService.Presentation.Pages.Editor
                 public async ValueTask DisposeAsync()
                 {
                         await this.LockKeeper.DisposeAsync();
+                }
+
+                /// <summary>Adds "Ny kategori" and selects it, so the employee can rename it right away.</summary>
+                private async Task HandleAddCategoryAsync()
+                {
+                        await this.RunChangeAsync(change: async lockToken =>
+                        {
+                                AddCategoryReceiverRequest request = new(Name: NEW_CATEGORY_NAME, Color: null, ImageId: null);
+                                CategoryReceiverResponse receiver = await this.Api.AddCategoryReceiverAsync(gameId: this.GameId, lockToken: lockToken, request: request);
+                                this._selectedId = receiver.Id;
+                        });
+                }
+
+                /// <summary>Adds "Nyt affald" to a category and selects it.</summary>
+                private async Task HandleAddItemAsync(Guid receiverId)
+                {
+                        await this.RunChangeAsync(change: async lockToken =>
+                        {
+                                AddCategoryItemRequest request = new(CategoryReceiverId: receiverId, Name: NEW_ITEM_NAME, Explanation: null, ImageId: null);
+                                CategoryItemResponse item = await this.Api.AddCategoryItemAsync(gameId: this.GameId, lockToken: lockToken, request: request);
+                                this._selectedId = item.Id;
+                        });
+                }
+
+                /// <summary>Gives a category a new name. Its color and image are sent unchanged.</summary>
+                private async Task HandleRenameCategoryAsync((Guid Id, string Name) rename)
+                {
+                        CategoryReceiverResponse receiver = this._game!.CategoryReceivers.First(predicate: r => r.Id == rename.Id);
+
+                        await this.RunChangeAsync(change: lockToken =>
+                        {
+                                UpdateCategoryReceiverRequest request = new(Name: rename.Name, Color: receiver.Color, ImageId: receiver.ImageId);
+                                return this.Api.UpdateCategoryReceiverAsync(gameId: this.GameId, receiverId: rename.Id, lockToken: lockToken, request: request);
+                        });
+                }
+
+                /// <summary>Deletes a category and its items.</summary>
+                private async Task HandleDeleteCategoryAsync(Guid receiverId)
+                {
+                        await this.RunChangeAsync(change: lockToken => this.Api.RemoveCategoryReceiverAsync(gameId: this.GameId, receiverId: receiverId, lockToken: lockToken));
+                        this._selectedId = null;
+                }
+
+                /// <summary>Gives an item a new name. Its explanation and image are sent unchanged.</summary>
+                private async Task HandleRenameItemAsync((Guid Id, string Name) rename)
+                {
+                        CategoryItemResponse item = this._game!.CategoryItems.First(predicate: i => i.Id == rename.Id);
+
+                        await this.RunChangeAsync(change: lockToken =>
+                        {
+                                UpdateCategoryItemRequest request = new(Name: rename.Name, Explanation: item.Explanation, ImageId: item.ImageId);
+                                return this.Api.UpdateCategoryItemAsync(gameId: this.GameId, itemId: rename.Id, lockToken: lockToken, request: request);
+                        });
+                }
+
+                /// <summary>Deletes an item.</summary>
+                private async Task HandleDeleteItemAsync(Guid itemId)
+                {
+                        await this.RunChangeAsync(change: lockToken => this.Api.RemoveCategoryItemAsync(gameId: this.GameId, itemId: itemId, lockToken: lockToken));
+                        this._selectedId = null;
                 }
         }
 }

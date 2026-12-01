@@ -8,31 +8,42 @@
 }
 else if (this._game is not null)
 {
-    @* Every click, tap or key press inside the editor counts as activity, so the lock is kept. *@
-    <div @onpointerdown="@this.HandleActivity" @onkeydown="@this.HandleActivity">
-        <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
-            … alt det, der står der nu …
-        </Column>
-    </div>
-        <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
-                <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
-                        <ActionButton Text="← Tilbage til spil"
-                                      Variant="ActionButton.ButtonVariant.Outline"
-                                      Size="ActionButton.ButtonSize.Small"
-                                      OnClick="@this.GoBack" />
-                        <EditLockBanner />
-                </Row>
+        @* Every click, tap or key press inside the editor counts as activity, so the lock is kept. *@
+        <div @onpointerdown="@this.HandleActivity" @onkeydown="@this.HandleActivity">
+                <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                        <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                                <ActionButton Text="← Tilbage til spil"
+                                              Variant="ActionButton.ButtonVariant.Outline"
+                                              Size="ActionButton.ButtonSize.Small"
+                                              OnClick="@this.GoBack" />
+                                <EditLockBanner />
+                        </Row>
 
-                <Column Gap="0.5rem">
-                        <Text Value="@this._game.Title" Variant="TypographyVariant.H1" />
-                        <Text Value="@this.Summary" Variant="TypographyVariant.Body" Muted="true" />
+                        <Column Gap="0.5rem">
+                                <Text Value="@this._game.Title" Variant="TypographyVariant.H1" />
+                                <Text Value="@this.Summary" Variant="TypographyVariant.Body" Muted="true" />
+                        </Column>
+
+                        <Divider />
+
+                        @* Panel to the left, stage to the right. *@
+                        <div style="display:grid;grid-template-columns:320px 1fr;gap:1.5rem;align-items:start;width:100%;">
+                                <EditorSidePanel Receivers="@this._game.CategoryReceivers"
+                                                 Items="@this._game.CategoryItems"
+                                                 SelectedId="@this._selectedId"
+                                                 OnSelect="@this.HandleSelect"
+                                                 OnAddCategory="@this.HandleAddCategoryAsync"
+                                                 OnAddItem="@this.HandleAddItemAsync"
+                                                 OnRenameCategory="@this.HandleRenameCategoryAsync"
+                                                 OnDeleteCategory="@this.HandleDeleteCategoryAsync"
+                                                 OnRenameItem="@this.HandleRenameItemAsync"
+                                                 OnDeleteItem="@this.HandleDeleteItemAsync" />
+
+                                <EditorStage Receivers="@this._game.CategoryReceivers"
+                                             Items="@this._game.CategoryItems"
+                                             SelectedId="@this._selectedId"
+                                             OnSelect="@this.HandleSelect" />
+                        </div>
                 </Column>
-
-                <Divider />
-
-        <EditorStage Receivers="@this._game.CategoryReceivers"
-                     Items="@this._game.CategoryItems"
-                     SelectedId="@this._selectedId"
-                     OnSelect="@this.HandleSelect" />
-        </Column>
+        </div>
 }
