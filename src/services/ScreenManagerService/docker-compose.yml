@@ -10,6 +10,8 @@ services:
       - "1435:1433"
     volumes:
       - screenmanager-db-data:/var/opt/mssql
+    networks:
+      - microservices-net
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q \"SELECT 1\" || exit 1"]
       interval: 10s
@@ -42,7 +44,13 @@ services:
       Jwt__Audience: "${JWT_AUDIENCE:-Oekolariet.Platform}"
     ports:
       - "5290:8080"
+    networks:
+      - microservices-net
 
 volumes:
   screenmanager-db-data:
+
+networks:
+  microservices-net:
+    external: true
 
