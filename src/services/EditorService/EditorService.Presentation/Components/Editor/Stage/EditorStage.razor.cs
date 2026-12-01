@@ -116,7 +116,13 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 private async Task StartDragAsync(Guid id, DragMode mode, AreaCorner corner, PointerEventArgs args, PositionResponse? startPosition, AreaResponse? startArea)
                 {
                         // 1. Where is the stage on the screen right now? Needed to turn the pointer into percent.
-                        StageRect rect = await this.GetStageRectAsync();
+                        StageRect? rect = await this.GetStageRectAsync();
+                        if (rect is null)
+                        {
+                                // JavaScript failed, so we cannot turn the pointer into percent. Do not start the drag.
+                                return;
+                        }
+
                         (double startX, double startY) = StageGeometry.ToPercent(rect: rect, clientX: args.ClientX, clientY: args.ClientY);
 
                         // 2. Remember the drag. Nothing is sent to the API until the pointer is released.
@@ -218,19 +224,39 @@ namespace EditorService.Presentation.Components.Editor.Stage
 
                 // ---------- JavaScript ----------
 
-                /// <summary>Asks stage.js where the stage is on the screen. The module is loaded the first time.</summary>
-                private async Task<StageRect> GetStageRectAsync()
+                /// <summary>
+                /// Asks stage.js where the stage is on the screen. The module is loaded the first time.
+                /// Returns null if JavaScript fails, so the drag is simply not started.
+                /// </summary>
+                private async Task<StageRect?> GetStageRectAsync()
                 {
-                        this._module ??= await this.JS.InvokeAsync<IJSObjectReference>(identifier: "import", args: ["./js/stage.js"]);
-                        return await this._module.InvokeAsync<StageRect>(identifier: "getRect", args: [this._stageElement]);
+                        try
+                        {
+                                this._module ??= await this.JS.InvokeAsync<IJSObjectReference>(identifier: "import", args: ["./js/stage.js"]);
+                                return await this._module.InvokeAsync<StageRect>(identifier: "getRect", args: [this._stageElement]);
+                        }
+                        catch (JSException)
+                        {
+                                // stage.js failed, e.g. the file could not be loaded. Without the stage's position we cannot drag.
+                                return null;
+                        }
                 }
 
                 /// <summary>Releases the JavaScript module when the stage is removed.</summary>
                 public async ValueTask DisposeAsync()
                 {
-                        if (this._module is not null)
+                        if (this._module is null)
+                        {
+                                return;
+                        }
+
+                        try
                         {
                                 await this._module.DisposeAsync();
+                        }
+                        catch (JSException)
+                        {
+                                // The page is closing and the module is already gone. Nothing to do.
                         }
                 }
         }
