@@ -1,0 +1,53 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+
+@* The dashed area where one item can appear, with the item's name in the middle. *@
+<div style="@this.Style" @onclick="@this.HandleClickAsync">
+    <span style="padding:4px 10px;border-radius:999px;background:#FFFFFF;color:#1F2A24;font-weight:600;font-size:0.85rem;">@this.Item.Name</span>
+</div>
+
+@code {
+    private const string NORMAL_BORDER = "border:2px dashed rgba(31,42,36,0.5);";
+    private const string SELECTED_BORDER = "border:3px solid #2563EB;";
+
+    /// <summary>The item to show. Comes DOWN from the stage.</summary>
+    [Parameter, EditorRequired]
+    public CategoryItemResponse Item { get; set; } = default!;
+
+    /// <summary>True when this item is selected. Comes DOWN from the stage.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>Raised when the area is clicked. Goes UP with the item's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnSelect { get; set; }
+
+    private string Style
+    {
+        get
+        {
+            // Area is the top-left corner plus width and height, so it maps straight to CSS.
+            string style = "position:absolute;cursor:pointer;border-radius:8px;"
+                    + "display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.35);"
+                    + $"left:{StageCss.Percent(this.Item.SpawnArea.X)};"
+                    + $"top:{StageCss.Percent(this.Item.SpawnArea.Y)};"
+                    + $"width:{StageCss.Percent(this.Item.SpawnArea.Width)};"
+                    + $"height:{StageCss.Percent(this.Item.SpawnArea.Height)};";
+
+            if (this.IsSelected)
+            {
+                style += SELECTED_BORDER;
+            }
+            else
+            {
+                style += NORMAL_BORDER;
+            }
+
+            return style;
+        }
+    }
+
+    private async Task HandleClickAsync()
+    {
+        await this.OnSelect.InvokeAsync(arg: this.Item.Id);
+    }
+}
