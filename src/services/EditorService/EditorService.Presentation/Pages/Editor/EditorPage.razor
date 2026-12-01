@@ -37,7 +37,13 @@ else if (this._game is not null)
                                                  OnRenameCategory="@this.HandleRenameCategoryAsync"
                                                  OnDeleteCategory="@this.HandleDeleteCategoryAsync"
                                                  OnRenameItem="@this.HandleRenameItemAsync"
-                                                 OnDeleteItem="@this.HandleDeleteItemAsync" />
+                                                 OnDeleteItem="@this.HandleDeleteItemAsync"
+                                                 DurationSeconds="@this._game.DurationSeconds"
+                                                 OnDurationChanged="@this.HandleDurationChangedAsync"
+                                                 OnReceiverColorChanged="@this.HandleReceiverColorChangedAsync"
+                                                 OnReceiverScaleChanged="@this.HandleReceiverScaleChangedAsync"
+                                                 OnItemScaleChanged="@this.HandleItemScaleChangedAsync"
+                                                 OnItemSpawnRateChanged="@this.HandleItemSpawnRateChangedAsync" />
 
                                 <EditorStage Receivers="@this._game.CategoryReceivers"
                                              Items="@this._game.CategoryItems"

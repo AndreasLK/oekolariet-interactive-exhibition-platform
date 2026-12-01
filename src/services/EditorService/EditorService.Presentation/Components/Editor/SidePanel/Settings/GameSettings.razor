@@ -1,0 +1,52 @@
+@* Game duration: quick choices plus a free number of seconds. Saved as soon as it changes. *@
+<Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <Text Value="Spilletid" Variant="TypographyVariant.Title" />
+
+    <Row Gap="0.5rem" Wrap="true">
+        @foreach ((int seconds, string label) in PRESETS)
+        {
+            <Pill Text="@label"
+                  Variant="@(seconds == this.DurationSeconds ? Pill.PillVariant.Accent : Pill.PillVariant.Neutral)"
+                  OnClick="@(() => this.OnDurationChanged.InvokeAsync(arg: seconds))" />
+        }
+    </Row>
+
+    <label style="display:flex;align-items:center;gap:8px;">
+        Andet:
+        <input type="number" min="@MIN_SECONDS" max="@MAX_SECONDS" value="@this.DurationSeconds" @onchange="@this.HandleCustomChangedAsync" style="width:90px;" />
+        sekunder
+    </label>
+</Column>
+
+@code {
+    // The same limits as in the domain (DomainConstants). The domain checks them again.
+    private const int MIN_SECONDS = 30;
+    private const int MAX_SECONDS = 600;
+
+    private static readonly (int Seconds, string Label)[] PRESETS =
+    [
+            (30, "30 sek."),
+                (60, "1 min."),
+                (90, "1½ min."),
+                (120, "2 min."),
+                (180, "3 min."),
+                (300, "5 min.")
+    ];
+
+    /// <summary>The current duration in seconds. Comes DOWN from the panel.</summary>
+    [Parameter]
+    public int DurationSeconds { get; set; }
+
+    /// <summary>Raised with the new duration in seconds. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<int> OnDurationChanged { get; set; }
+
+    /// <summary>The employee typed a number and left the field.</summary>
+    private async Task HandleCustomChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int seconds))
+        {
+            await this.OnDurationChanged.InvokeAsync(arg: seconds);
+        }
+    }
+}
