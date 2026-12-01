@@ -1,6 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
+COPY ["src/services/ContentService/ContentService.Sdk/ContentService.Sdk.csproj", "src/services/ContentService/ContentService.Sdk/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Domain/ScreenManagerService.Domain.csproj", "src/services/ScreenManagerService/ScreenManagerService.Domain/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Facade/ScreenManagerService.Facade.csproj", "src/services/ScreenManagerService/ScreenManagerService.Facade/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj", "src/services/ScreenManagerService/ScreenManagerService.Sdk/"]
@@ -10,6 +11,7 @@ COPY ["src/services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerS
 
 RUN dotnet restore "src/services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerService.Api.csproj"
 
+COPY ["src/services/ContentService/ContentService.Sdk/", "src/services/ContentService/ContentService.Sdk/"]
 COPY ["src/services/ScreenManagerService/", "src/services/ScreenManagerService/"]
 RUN dotnet publish "src/services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerService.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
