@@ -50,13 +50,17 @@ public static class InfrastructureServiceCollectionExtensions
                 IConfiguration configuration,
                 bool registerHealthMonitorWorker = true)
         {
-                // Configure EF Core SQL Server with transient fault retries; note that multi-step manual transactions
-                // (such as ScreenCommandRepository.DispatchPendingAsync) must wrap work in Database.CreateExecutionStrategy().
-                string? connectionString = configuration.GetConnectionString(name: PersistenceConstants.CONNECTION_STRING_NAME);
-                services.AddDbContext<ScreenManagerDbContext>(optionsAction: options =>
+                // Configure EF Core SQL Server with transient fault retries; resolve IConfiguration lazily so WebApplicationFactory
+                // overrides applied after Program.cs service registration are respected.
+                // Note that multi-step manual transactions (such as ScreenCommandRepository.DispatchPendingAsync) must wrap work in Database.CreateExecutionStrategy().
+                services.AddDbContext<ScreenManagerDbContext>(optionsAction: (serviceProvider, options) =>
+                {
+                        IConfiguration resolvedConfiguration = serviceProvider.GetRequiredService<IConfiguration>();
+                        string? connectionString = resolvedConfiguration.GetConnectionString(name: PersistenceConstants.CONNECTION_STRING_NAME);
                         options.UseSqlServer(
                                 connectionString: connectionString,
-                                sqlServerOptionsAction: sql => sql.EnableRetryOnFailure(maxRetryCount: PersistenceConstants.DEFAULT_MAX_RETRY_COUNT)));
+                                sqlServerOptionsAction: sql => sql.EnableRetryOnFailure(maxRetryCount: PersistenceConstants.DEFAULT_MAX_RETRY_COUNT));
+                });
 
                 // Register dedicated named HttpClients so connection pooling and handler lifetimes are managed by IHttpClientFactory
                 // without sharing configuration between screen command forwarding and UI editor webhooks.
