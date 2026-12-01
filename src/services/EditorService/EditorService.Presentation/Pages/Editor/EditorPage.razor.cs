@@ -9,6 +9,7 @@ using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Requests;
+using EditorService.Sdk.SortingGames.Responses.Layout;
 
 namespace EditorService.Presentation.Pages.Editor
 {
@@ -124,7 +125,8 @@ namespace EditorService.Presentation.Pages.Editor
                                 this.SendAway(message: "Du har ikke længere låsen.");
                                 return;
                         }
-
+                        // Every change counts as activity, also a resize that started on a corner handle.
+                        this.LockKeeper.MarkActivity();
                         try
                         {
                                 // 2. Make the change, then load the game again (the server is the truth).
@@ -289,6 +291,23 @@ namespace EditorService.Presentation.Pages.Editor
                 {
                         await this.RunChangeAsync(change: lockToken =>
                                 this.Api.ChangeSpawnRateAsync(gameId: this.GameId, itemId: change.Id, lockToken: lockToken, request: new ChangeSpawnRateRequest(Count: change.Count, IntervalSeconds: change.IntervalSeconds)));
+                }
+
+                /// <summary>A category was dragged to a new place on the stage.</summary>
+                private async Task HandleReceiverMovedAsync((Guid Id, double X, double Y) move)
+                {
+                        await this.RunChangeAsync(change: lockToken =>
+                                this.Api.MoveCategoryReceiverAsync(gameId: this.GameId, receiverId: move.Id, lockToken: lockToken, request: new MoveCategoryReceiverRequest(X: move.X, Y: move.Y)));
+                }
+
+                /// <summary>An item's area was moved or resized on the stage.</summary>
+                private async Task HandleAreaChangedAsync((Guid Id, AreaResponse Area) change)
+                {
+                        await this.RunChangeAsync(change: lockToken =>
+                        {
+                                ChangeSpawnAreaRequest request = new(X: change.Area.X, Y: change.Area.Y, Width: change.Area.Width, Height: change.Area.Height);
+                                return this.Api.ChangeSpawnAreaAsync(gameId: this.GameId, itemId: change.Id, lockToken: lockToken, request: request);
+                        });
                 }
         }
 }

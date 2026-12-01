@@ -1,17 +1,38 @@
 @using EditorService.Sdk.SortingGames.Responses.CategoryItems
+@using EditorService.Sdk.SortingGames.Responses.Layout
 
-@* The dashed area where one item can appear, with the item's name in the middle. *@
-<div style="@this.Style" @onclick="@this.HandleClickAsync">
-    <span style="padding:4px 10px;border-radius:999px;background:#FFFFFF;color:#1F2A24;font-weight:600;font-size:0.85rem;">@this.Item.Name</span>
+@* The dashed area where one item can appear. Press inside to move it; press a corner to resize it. *@
+<div style="@this.Style" @onclick="@this.HandleClickAsync" @onpointerdown="@this.OnMoveStart">
+    <span style="padding:4px 10px;border-radius:999px;background:#FFFFFF;color:#1F2A24;font-weight:600;font-size:0.85rem;pointer-events:none;">@this.Item.Name</span>
+
+    @* The four corner handles, only when the item is selected, like in the mockup. *@
+    @if (this.IsSelected)
+    {
+        @foreach (AreaCorner corner in CORNERS)
+        {
+            @* stopPropagation: pressing a corner resizes; it must not also start a move. *@
+            <div style="@HandleStyle(corner: corner)"
+                 @onpointerdown="@(args => this.OnResizeStart.InvokeAsync(arg: (corner, args)))"
+                 @onpointerdown:stopPropagation="true"></div>
+        }
+    }
 </div>
 
 @code {
     private const string NORMAL_BORDER = "border:2px dashed rgba(31,42,36,0.5);";
-    private const string SELECTED_BORDER = "border:3px solid #2563EB;";
+    private const string SELECTED_BORDER = "border:3px dashed #2563EB;";
+    private const string HANDLE_STYLE = "position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);"
+            + "background:#FFFFFF;border:2px solid #2563EB;border-radius:3px;";
+
+    private static readonly AreaCorner[] CORNERS = [AreaCorner.TopLeft, AreaCorner.TopRight, AreaCorner.BottomLeft, AreaCorner.BottomRight];
 
     /// <summary>The item to show. Comes DOWN from the stage.</summary>
     [Parameter, EditorRequired]
     public CategoryItemResponse Item { get; set; } = default!;
+
+    /// <summary>Where to draw the area: the saved one, or the dragged one while dragging. Comes DOWN from the stage.</summary>
+    [Parameter, EditorRequired]
+    public AreaResponse Area { get; set; } = default!;
 
     /// <summary>True when this item is selected. Comes DOWN from the stage.</summary>
     [Parameter]
@@ -21,17 +42,25 @@
     [Parameter]
     public EventCallback<Guid> OnSelect { get; set; }
 
+    /// <summary>Raised when the employee presses inside the area, to move it. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<PointerEventArgs> OnMoveStart { get; set; }
+
+    /// <summary>Raised when the employee presses a corner, to resize the area. Goes UP with the corner.</summary>
+    [Parameter]
+    public EventCallback<(AreaCorner Corner, PointerEventArgs Args)> OnResizeStart { get; set; }
+
     private string Style
     {
         get
         {
             // Area is the top-left corner plus width and height, so it maps straight to CSS.
-            string style = "position:absolute;cursor:pointer;border-radius:8px;"
+            string style = "position:absolute;cursor:move;border-radius:8px;"
                     + "display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.35);"
-                    + $"left:{StageCss.Percent(this.Item.SpawnArea.X)};"
-                    + $"top:{StageCss.Percent(this.Item.SpawnArea.Y)};"
-                    + $"width:{StageCss.Percent(this.Item.SpawnArea.Width)};"
-                    + $"height:{StageCss.Percent(this.Item.SpawnArea.Height)};";
+                    + $"left:{StageCss.Percent(this.Area.X)};"
+                    + $"top:{StageCss.Percent(this.Area.Y)};"
+                    + $"width:{StageCss.Percent(this.Area.Width)};"
+                    + $"height:{StageCss.Percent(this.Area.Height)};";
 
             if (this.IsSelected)
             {
@@ -44,6 +73,20 @@
 
             return style;
         }
+    }
+
+    /// <summary>Places a handle on its corner, with the matching resize cursor.</summary>
+    private static string HandleStyle(AreaCorner corner)
+    {
+        string position = corner switch
+        {
+            AreaCorner.TopLeft => "left:0%;top:0%;cursor:nwse-resize;",
+            AreaCorner.TopRight => "left:100%;top:0%;cursor:nesw-resize;",
+            AreaCorner.BottomLeft => "left:0%;top:100%;cursor:nesw-resize;",
+            _ => "left:100%;top:100%;cursor:nwse-resize;"
+        };
+
+        return HANDLE_STYLE + position;
     }
 
     private async Task HandleClickAsync()
