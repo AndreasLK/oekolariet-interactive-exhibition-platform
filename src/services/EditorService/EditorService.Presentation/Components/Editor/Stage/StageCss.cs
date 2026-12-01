@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace EditorService.Presentation.Components.Editor
+namespace EditorService.Presentation.Components.Editor.Stage
 {
         /// <summary>
         /// Writes numbers for CSS. CSS needs a dot (12.5%), but Danish culture would write a comma (12,5%),

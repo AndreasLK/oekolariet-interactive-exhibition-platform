@@ -1,0 +1,63 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* One category with its items under it. Sends every action UP with the right id; it never calls the API. *@
+<Column Gap="0.25rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <PanelRow Name="@this.Receiver.Name"
+              MaxLength="50"
+              IsSelected="@(this.Receiver.Id == this.SelectedId)"
+              OnSelect="@(() => this.OnSelect.InvokeAsync(arg: this.Receiver.Id))"
+              OnRename="@(name => this.OnRenameCategory.InvokeAsync(arg: (this.Receiver.Id, name)))"
+              OnDelete="@(() => this.OnDeleteCategory.InvokeAsync(arg: this.Receiver.Id))">
+        <Actions>
+            <ActionButton Text="+ Affald"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          OnClick="@(() => this.OnAddItem.InvokeAsync(arg: this.Receiver.Id))" />
+        </Actions>
+    </PanelRow>
+
+    @foreach (CategoryItemResponse item in this.Items)
+    {
+        <PanelRow @key="item.Id"
+                  Name="@item.Name"
+                  MaxLength="100"
+                  IsIndented="true"
+                  IsSelected="@(item.Id == this.SelectedId)"
+                  OnSelect="@(() => this.OnSelect.InvokeAsync(arg: item.Id))"
+                  OnRename="@(name => this.OnRenameItem.InvokeAsync(arg: (item.Id, name)))"
+                  OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: item.Id))" />
+    }
+</Column>
+
+@code {
+    /// <summary>The category to show. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public CategoryReceiverResponse Receiver { get; set; } = default!;
+
+    /// <summary>The items in this category. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CategoryItemResponse> Items { get; set; } = [];
+
+    /// <summary>The selected id, or null. Comes DOWN from the panel.</summary>
+    [Parameter]
+    public Guid? SelectedId { get; set; }
+
+    /// <summary>A row was clicked. Goes UP with its id.</summary>
+    [Parameter] public EventCallback<Guid> OnSelect { get; set; }
+
+    /// <summary>"+ Affald" was clicked. Goes UP with the category's id.</summary>
+    [Parameter] public EventCallback<Guid> OnAddItem { get; set; }
+
+    /// <summary>The category got a new name. Goes UP with its id and the name.</summary>
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameCategory { get; set; }
+
+    /// <summary>The category should be deleted. Goes UP with its id.</summary>
+    [Parameter] public EventCallback<Guid> OnDeleteCategory { get; set; }
+
+    /// <summary>An item got a new name. Goes UP with its id and the name.</summary>
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameItem { get; set; }
+
+    /// <summary>An item should be deleted. Goes UP with its id.</summary>
+    [Parameter] public EventCallback<Guid> OnDeleteItem { get; set; }
+}

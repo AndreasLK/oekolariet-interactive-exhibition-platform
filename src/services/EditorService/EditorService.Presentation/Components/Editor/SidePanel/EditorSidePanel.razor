@@ -1,0 +1,54 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* The panel to the left of the stage: "Tilføj kategori" and one CategoryPanelItem per category. *@
+<Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <ActionButton Text="+ Tilføj kategori"
+                  Variant="ActionButton.ButtonVariant.Solid"
+                  OnClick="@this.OnAddCategory" />
+
+    @foreach (CategoryReceiverResponse receiver in this.Receivers)
+    {
+        <CategoryPanelItem @key="receiver.Id"
+                           Receiver="@receiver"
+                           Items="@this.ItemsIn(receiverId: receiver.Id)"
+                           SelectedId="@this.SelectedId"
+                           OnSelect="@this.OnSelect"
+                           OnAddItem="@this.OnAddItem"
+                           OnRenameCategory="@this.OnRenameCategory"
+                           OnDeleteCategory="@this.OnDeleteCategory"
+                           OnRenameItem="@this.OnRenameItem"
+                           OnDeleteItem="@this.OnDeleteItem" />
+    }
+</Column>
+
+@code {
+    /// <summary>All categories. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CategoryReceiverResponse> Receivers { get; set; } = [];
+
+    /// <summary>All items. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CategoryItemResponse> Items { get; set; } = [];
+
+    /// <summary>The selected id, or null. Comes DOWN from the page.</summary>
+    [Parameter]
+    public Guid? SelectedId { get; set; }
+
+    /// <summary>"Tilføj kategori" was clicked. Goes UP.</summary>
+    [Parameter] public EventCallback OnAddCategory { get; set; }
+
+    // The other events are passed straight UP from CategoryPanelItem to the page.
+    [Parameter] public EventCallback<Guid> OnSelect { get; set; }
+    [Parameter] public EventCallback<Guid> OnAddItem { get; set; }
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameCategory { get; set; }
+    [Parameter] public EventCallback<Guid> OnDeleteCategory { get; set; }
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameItem { get; set; }
+    [Parameter] public EventCallback<Guid> OnDeleteItem { get; set; }
+
+    /// <summary>The items that belong to one category.</summary>
+    private IReadOnlyList<CategoryItemResponse> ItemsIn(Guid receiverId)
+    {
+        return this.Items.Where(predicate: item => item.CategoryReceiverId == receiverId).ToList();
+    }
+}
