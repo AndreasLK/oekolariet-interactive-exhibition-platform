@@ -86,7 +86,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
         /// Gets or sets the callback invoked after at least one image uploads successfully, passing the newly persisted metadata records.
         /// </summary>
         [Parameter]
-        public EventCallback<IReadOnlyList<ContentImageMetadata>> OnUploadCompleted { get; set; }
+        public EventCallback<IReadOnlyList<ContentImageResponse>> OnUploadCompleted { get; set; }
 
         /// <inheritdoc />
         protected override async Task OnParametersSetAsync()
@@ -137,7 +137,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 try
                 {
                         Task<IReadOnlyList<string>> albumsTask = this.ImageClient.ListAlbumsAsync(parentPath: null);
-                        Task<ContentPagedResult<ContentImageMetadata>> imagesTask = this.ImageClient.ListImagesAsync(
+                        Task<ContentPagedResponse<ContentImageResponse>> imagesTask = this.ImageClient.ListImagesAsync(
                                 query: new ContentImageQuery
                                 {
                                         Page = SUGGESTIONS_PAGE,
@@ -158,7 +158,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
 
         private void CollectSuggestedAlbums(
                 IReadOnlyList<string> rootAlbums,
-                IReadOnlyList<ContentImageMetadata> images)
+                IReadOnlyList<ContentImageResponse> images)
         {
                 HashSet<string> uniqueAlbums = new(comparer: StringComparer.OrdinalIgnoreCase);
 
@@ -170,7 +170,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                         }
                 }
 
-                foreach (ContentImageMetadata image in images)
+                foreach (ContentImageResponse image in images)
                 {
                         if (!string.IsNullOrWhiteSpace(value: image.AlbumPath))
                         {
@@ -181,11 +181,11 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 this._suggestedAlbums.AddRange(collection: uniqueAlbums.OrderBy(keySelector: static album => album, comparer: StringComparer.OrdinalIgnoreCase));
         }
 
-        private void CollectSuggestedTags(IReadOnlyList<ContentImageMetadata> images)
+        private void CollectSuggestedTags(IReadOnlyList<ContentImageResponse> images)
         {
                 HashSet<string> uniqueTags = new(comparer: StringComparer.OrdinalIgnoreCase);
 
-                foreach (ContentImageMetadata image in images)
+                foreach (ContentImageResponse image in images)
                 {
                         foreach (string tag in image.Tags)
                         {
@@ -236,14 +236,40 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 this.ApplySelectedFilesAsync(selectedFiles: selectedFiles, isFolderSelection: false);
 
         /// <summary>
-        /// Captures files selected from the hidden folder picker while enforcing the WASM batch cap and generating bounded previews.
+        /// Captures files selected from the hidden folder picker while preserving <c>webkitRelativePath</c> and generating bounded previews.
         /// </summary>
-        private Task HandleFolderImagesSelectedAsync(IReadOnlyList<IBrowserFile> selectedFiles) =>
-                this.ApplySelectedFilesAsync(selectedFiles: selectedFiles, isFolderSelection: true);
+        private async Task HandleFolderImagesSelectedAsync(IReadOnlyList<IBrowserFile> selectedFiles)
+        {
+                IReadOnlyList<string>? relativePaths = await this.TryReadFolderRelativePathsAsync();
+                await this.ApplySelectedFilesAsync(
+                        selectedFiles: selectedFiles,
+                        isFolderSelection: true,
+                        relativePaths: relativePaths);
+        }
+
+        private async Task<IReadOnlyList<string>?> TryReadFolderRelativePathsAsync()
+        {
+                try
+                {
+                        this._folderPickerModule ??= await this.JsRuntime.InvokeAsync<IJSObjectReference>(
+                                identifier: "import",
+                                FOLDER_PICKER_JS_PATH);
+
+                        return await this._folderPickerModule.InvokeAsync<string[]>(
+                                identifier: "getSelectedRelativePaths",
+                                this._hiddenFolderUploadContainer);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+                {
+                        // Non-fatal fallback: if JS interop is unavailable (e.g., headless tests), uploads still succeed under the base album.
+                        return null;
+                }
+        }
 
         private async Task ApplySelectedFilesAsync(
                 IReadOnlyList<IBrowserFile> selectedFiles,
-                bool isFolderSelection)
+                bool isFolderSelection,
+                IReadOnlyList<string>? relativePaths = null)
         {
                 this._pendingFiles.Clear();
                 this._isFolderSelection = isFolderSelection && selectedFiles.Count > 0;
@@ -255,6 +281,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
 
                 long remainingPreviewBytes = MAX_PREVIEW_BYTES_TOTAL;
                 int previewCount = 0;
+                int index = 0;
 
                 foreach (IBrowserFile selectedFile in selectedFiles.Take(count: MAX_FILES_PER_BATCH))
                 {
@@ -271,9 +298,15 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                                 }
                         }
 
+                        string? relativePath = isFolderSelection && relativePaths is not null && index < relativePaths.Count
+                                ? relativePaths[index]
+                                : null;
+
                         this._pendingFiles.Add(item: new SelectedImageFile(
                                 File: selectedFile,
-                                PreviewDataUrl: previewDataUrl));
+                                PreviewDataUrl: previewDataUrl,
+                                RelativePath: relativePath));
+                        index++;
                 }
         }
 
@@ -386,7 +419,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 }
 
                 this._isUploading = true;
-                (List<ContentImageMetadata> Uploaded, int FailedCount) outcome;
+                (List<ContentImageResponse> Uploaded, int FailedCount) outcome;
 
                 try
                 {
@@ -411,7 +444,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
         }
 
         private async Task ReportBatchOutcomeAsync(
-                IReadOnlyList<ContentImageMetadata> uploaded,
+                IReadOnlyList<ContentImageResponse> uploaded,
                 int failedCount)
         {
                 if (uploaded.Count == 0)
