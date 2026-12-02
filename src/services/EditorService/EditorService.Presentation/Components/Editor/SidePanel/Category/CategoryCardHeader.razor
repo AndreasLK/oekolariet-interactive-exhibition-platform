@@ -1,7 +1,7 @@
 @using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
 
 @* The top line of a category card: arrow, color, name with item count, and the delete and add buttons.
-   It only sends events UP; the card decides what happens. *@
+   Double-click on the name renames. It only sends events UP; the card decides what happens. *@
 <div class="card-header" @onclick="@this.HandleSelectAsync">
     @* stopPropagation: clicking the arrow must not also select the category. *@
     <button type="button" class="chevron" @onclick="@this.HandleToggleAsync" @onclick:stopPropagation="true">@this.ChevronText</button>
@@ -9,7 +9,9 @@
     <span class="color" style="@this.ColorStyle"></span>
 
     <div class="title">
-        <span class="name">@this.Receiver.Name</span>
+        <span class="name">
+            <EditableName Name="@this.Receiver.Name" MaxLength="50" OnRename="@this.OnRename" />
+        </span>
         <span class="count">@this.ItemCount stk. affald</span>
     </div>
 
@@ -47,6 +49,9 @@
 
     /// <summary>The "+" button was clicked. Goes UP.</summary>
     [Parameter] public EventCallback OnAddItem { get; set; }
+
+    /// <summary>The category got a new name. Goes UP with the name.</summary>
+    [Parameter] public EventCallback<string> OnRename { get; set; }
 
     // "⌄" when open, "›" when closed, like in the mockup.
     private string ChevronText
