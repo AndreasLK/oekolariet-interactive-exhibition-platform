@@ -1,0 +1,50 @@
+/* The image choices. Layout is ours; the frame colors come from the UI library's theme. */
+.summary-thumb {
+        width: 24px;
+        height: 24px;
+        object-fit: cover;
+        border-radius: var(--ui-radius-sm);
+}
+
+.images {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 0.75rem;
+}
+
+/* One quick choice: a small square with the image. */
+.thumb {
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        overflow: hidden;
+        border: 2px solid var(--ui-border);
+        border-radius: var(--ui-radius-md);
+        background: var(--ui-bg-elevated);
+        cursor: pointer;
+}
+
+        /* The chosen image gets a ring in the theme's text color, like the chosen color. */
+        .thumb.chosen {
+                border: 3px solid var(--ui-text);
+        }
+
+        /* object-fit:cover fills the square without stretching the image. */
+        .thumb img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+        }
+
+.message {
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}
+
+.actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+}

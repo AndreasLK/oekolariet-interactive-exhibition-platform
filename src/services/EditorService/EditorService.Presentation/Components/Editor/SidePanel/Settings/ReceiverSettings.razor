@@ -7,6 +7,12 @@
         <NameSetting Name="@this.Receiver.Name" MaxLength="50" OnNameChanged="@this.OnNameChanged" />
     </Column>
 
+    <ImageSetting ImageId="@this.Receiver.ImageId"
+                  OnImageChosen="@this.OnImageChosen"
+                  OnBrowseGallery="@this.OnBrowseImages"
+                  OnUploadFromComputer="@this.OnUploadImage"
+                  OnRemove="@this.OnRemoveImage" />
+
     <ColorSetting Color="@this.Receiver.Color" OnColorChanged="@this.OnColorChanged" />
 
     <ScaleSetting ScalePercent="@this.Receiver.ScalePercent" OnScaleChanged="@this.OnScaleChanged" />
@@ -28,4 +34,20 @@
     /// <summary>Raised with the new name. Goes UP.</summary>
     [Parameter]
     public EventCallback<string> OnNameChanged { get; set; }
+
+    /// <summary>An image was clicked in the quick choices. Goes UP with the image's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnImageChosen { get; set; }
+
+    /// <summary>"Flere billeder…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnBrowseImages { get; set; }
+
+    /// <summary>"Fra din computer…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnUploadImage { get; set; }
+
+    /// <summary>"Fjern billede" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnRemoveImage { get; set; }
 }
