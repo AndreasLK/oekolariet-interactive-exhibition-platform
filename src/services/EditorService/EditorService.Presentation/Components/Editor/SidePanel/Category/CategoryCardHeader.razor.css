@@ -1,0 +1,49 @@
+/* The top line of a category card. Layout is ours; every color comes from the UI library's theme. */
+.card-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        cursor: pointer;
+}
+
+/* A plain button that only shows the arrow. */
+.chevron {
+        width: 1.5rem;
+        padding: 0;
+        border: none;
+        background: none;
+        color: var(--ui-text-muted);
+        font-size: 1.1rem;
+        cursor: pointer;
+}
+
+/* The small square in the category's own color. */
+.color {
+        width: 2rem;
+        height: 2rem;
+        border-radius: var(--ui-radius-sm);
+        flex-shrink: 0;
+}
+
+/* Name over the count. min-width:0 lets a long name be cut with "…" instead of pushing the buttons out. */
+.title {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+}
+
+.name {
+        font-weight: 600;
+}
+
+.count {
+        font-size: 0.8rem;
+        color: var(--ui-text-muted);
+}
+
+.actions {
+        display: flex;
+        gap: 0.5rem;
+}

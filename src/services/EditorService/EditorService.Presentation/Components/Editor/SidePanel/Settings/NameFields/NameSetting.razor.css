@@ -1,0 +1,26 @@
+/* The name field. Layout is ours; every color comes from the UI library's theme. */
+.name-setting {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+}
+
+.label {
+        font-size: 0.8rem;
+        color: var(--ui-text-muted);
+}
+
+.input {
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius-md);
+        background: var(--ui-bg-elevated);
+        color: var(--ui-text);
+        font: inherit;
+}
+
+        /* Shows where the employee is typing. */
+        .input:focus {
+                outline: none;
+                border-color: var(--ui-accent);
+        }

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using ContentService.Sdk.Common;
@@ -55,18 +56,37 @@ internal static class RefitExceptionMapper
                         return null;
                 }
 
-                byte[] utf8Bytes = Encoding.UTF8.GetBytes(rawContent);
-                if (utf8Bytes.Length <= SdkConstants.MAX_ERROR_BODY_BYTES)
+                // Fast path avoids scanning or allocating when even worst-case UTF-8 expansion fits within the cap.
+                if (Encoding.UTF8.GetMaxByteCount(rawContent.Length) <= SdkConstants.MAX_ERROR_BODY_BYTES)
                 {
                         return rawContent;
                 }
 
-                // Slicing at a fixed byte ceiling can split a trailing multi-byte UTF-8 sequence (yielding U+FFFD);
-                // we accept that minor display artifact in exchange for a strict, predictable memory cap.
-                return Encoding.UTF8.GetString(
-                        bytes: utf8Bytes,
-                        index: 0,
-                        count: SdkConstants.MAX_ERROR_BODY_BYTES);
+                // Avoid GetByteCount on huge strings (every char takes >= 1 byte, so Length > cap guarantees overflow).
+                if (rawContent.Length <= SdkConstants.MAX_ERROR_BODY_BYTES
+                        && Encoding.UTF8.GetByteCount(rawContent) <= SdkConstants.MAX_ERROR_BODY_BYTES)
+                {
+                        return rawContent;
+                }
+
+                // Bound the UTF-8 conversion itself via a pooled 16 KiB buffer so multi-MB error bodies never allocate a full byte[].
+                byte[] buffer = ArrayPool<byte>.Shared.Rent(SdkConstants.MAX_ERROR_BODY_BYTES);
+                try
+                {
+                        Encoder encoder = Encoding.UTF8.GetEncoder();
+                        encoder.Convert(
+                                chars: rawContent.AsSpan(),
+                                bytes: buffer.AsSpan(start: 0, length: SdkConstants.MAX_ERROR_BODY_BYTES),
+                                flush: false,
+                                charsUsed: out _,
+                                bytesUsed: out int bytesUsed,
+                                completed: out _);
+                        return Encoding.UTF8.GetString(bytes: buffer.AsSpan(start: 0, length: bytesUsed));
+                }
+                finally
+                {
+                        ArrayPool<byte>.Shared.Return(buffer);
+                }
         }
 
         /// <summary>

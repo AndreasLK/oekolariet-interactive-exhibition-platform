@@ -1,5 +1,6 @@
 using EditorService.Domain.Common;
 using EditorService.Domain.Exceptions;
+using EditorService.Domain.ValueObjects;
 
 
 namespace EditorService.Domain.Entities.SortingGames
@@ -16,14 +17,23 @@ namespace EditorService.Domain.Entities.SortingGames
                 /// <summary>Gets the name of the category item, e.g. "Milk carton".</summary>
                 public string Name { get; private set; } = string.Empty;
 
-                /// <summary>Gets the explanation shown to the player after answering (F17).</summary>
-                public string Explanation { get; private set; } = string.Empty;
+                /// <summary>Gets the explanation shown to the player after answering (F17), or <see langword="null"/> if there is none.</summary>
+                public string? Explanation { get; private set; }
 
-                /// <summary>Gets the identifier of the image in Content Service.</summary>
-                public Guid ImageId { get; private set; }
+                /// <summary>Gets the identifier of the image in Content Service, or <see langword="null"/> if there is none.</summary>
+                public Guid? ImageId { get; private set; }
 
                 /// <summary>Gets the identifier of the category receiver this item belongs in.</summary>
                 public Guid CategoryReceiverId { get; private set; }
+
+                /// <summary>Gets the size of the item.</summary>
+                public Scale Scale { get; private set; } = null!;
+
+                /// <summary>Gets the area on the screen where the item appears.</summary>
+                public Area SpawnArea { get; private set; } = null!;
+
+                /// <summary>Gets how often the item appears.</summary>
+                public SpawnRate SpawnRate { get; private set; } = null!;
 
                 /// <summary>
                 /// Initializes a new instance of the <see cref="CategoryItemEntity"/> class for EF Core.
@@ -41,26 +51,41 @@ namespace EditorService.Domain.Entities.SortingGames
                 /// <param name="imageId">The identifier of the image in Content Service.</param>
                 /// <param name="categoryReceiverId">The identifier of the correct category receiver.</param>
                 /// <returns>A new <see cref="CategoryItemEntity"/>.</returns>
-                internal static CategoryItemEntity Create(string name, string explanation, Guid imageId, Guid categoryReceiverId)
+                internal static CategoryItemEntity Create(string name, string? explanation, Guid? imageId, Guid categoryReceiverId)
                 {
                         CategoryItemEntity categoryItem = new()
                         {
                                 Id = Guid.NewGuid(),
                                 Name = ValidateName(value: name, maxLength: DomainConstants.MAX_CATEGORY_ITEM_NAME_LENGTH, fieldName: "Category item name"),
-                                Explanation = ValidateName(value: explanation, maxLength: DomainConstants.MAX_EXPLANATION_LENGTH, fieldName: "Explanation"),
-                                ImageId = ValidateReference(id: imageId, fieldName: "Image ID"),
-                                CategoryReceiverId = ValidateReference(id: categoryReceiverId, fieldName: "Category receiver ID")
+                                CategoryReceiverId = ValidateReference(id: categoryReceiverId, fieldName: "Category receiver ID"),
+
+                                // A new item starts with default values. The employee changes them on the editor screen.
+                                Scale = Scale.Normal,
+                                SpawnArea = Area.Default,
+                                SpawnRate = SpawnRate.Default
                         };
+                        // Image and explanation are optional, so they use their own update methods.
+                        categoryItem.UpdateExplanation(explanation: explanation);
+                        categoryItem.UpdateImage(imageId: imageId);
                         return categoryItem;
                 }
 
                 /// <summary>
-                /// Changes the image of the category item.
+                /// Changes the image of the category item. The image is optional.
                 /// </summary>
-                /// <param name="imageId">The identifier of the new image in Content Service.</param>
-                internal void UpdateImage(Guid imageId)
+                /// <param name="imageId">The identifier of the new image in Content Service, or <see langword="null"/>.</param>
+                internal void UpdateImage(Guid? imageId)
                 {
-                        this.ImageId = ValidateReference(id: imageId, fieldName: "Image ID");
+                        if (imageId is null || imageId == Guid.Empty)
+                        {
+                                // No image was given, so the item has no image.
+                                this.ImageId = null;
+                        }
+                        else
+                        {
+                                // An image was given, so save it.
+                                this.ImageId = imageId;
+                        }
                 }
 
                 /// <summary>
@@ -73,12 +98,21 @@ namespace EditorService.Domain.Entities.SortingGames
                 }
 
                 /// <summary>
-                /// Changes the explanation shown to the player.
+                /// Changes the explanation shown to the player. The explanation is optional.
                 /// </summary>
-                /// <param name="explanation">The new explanation.</param>
-                internal void UpdateExplanation(string explanation)
+                /// <param name="explanation">The new explanation, or <see langword="null"/>.</param>
+                internal void UpdateExplanation(string? explanation)
                 {
-                        this.Explanation = ValidateName(value: explanation, maxLength: DomainConstants.MAX_EXPLANATION_LENGTH, fieldName: "Explanation");
+                        if (string.IsNullOrWhiteSpace(value: explanation))
+                        {
+                                // No explanation was given, so the item has no explanation.
+                                this.Explanation = null;
+                        }
+                        else
+                        {
+                                // An explanation was given, so check that it is not too long.
+                                this.Explanation = ValidateName(value: explanation, maxLength: DomainConstants.MAX_EXPLANATION_LENGTH, fieldName: "Explanation");
+                        }
                 }
 
                 /// <summary>
@@ -117,6 +151,48 @@ namespace EditorService.Domain.Entities.SortingGames
                                 throw new DomainValidationException(message: $"{fieldName} cannot be an empty GUID.");
                         }
                         return id;
+                }
+
+                /// <summary>
+                /// Changes the size of the item.
+                /// </summary>
+                /// <param name="scale">The new size. Scale checks itself.</param>
+                internal void Resize(Scale scale)
+                {
+                        if (scale is null)
+                        {
+                                throw new DomainValidationException(message: "Category item size is required.");
+                        }
+
+                        this.Scale = scale;
+                }
+
+                /// <summary>
+                /// Moves or resizes the area where the item appears.
+                /// </summary>
+                /// <param name="spawnArea">The new area. Area checks itself.</param>
+                internal void ChangeSpawnArea(Area spawnArea)
+                {
+                        if (spawnArea is null)
+                        {
+                                throw new DomainValidationException(message: "Category item spawn area is required.");
+                        }
+
+                        this.SpawnArea = spawnArea;
+                }
+
+                /// <summary>
+                /// Changes how often the item appears.
+                /// </summary>
+                /// <param name="spawnRate">The new spawn rate. SpawnRate checks itself.</param>
+                internal void ChangeSpawnRate(SpawnRate spawnRate)
+                {
+                        if (spawnRate is null)
+                        {
+                                throw new DomainValidationException(message: "Category item spawn rate is required.");
+                        }
+
+                        this.SpawnRate = spawnRate;
                 }
         }
 }

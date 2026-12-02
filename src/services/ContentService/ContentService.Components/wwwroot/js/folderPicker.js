@@ -5,3 +5,11 @@ export function openFolderPicker(container) {
     }
 }
 
+export function getSelectedRelativePaths(container) {
+    const input = container?.querySelector('input[type="file"]');
+    if (!input || !input.files) {
+        return [];
+    }
+    return Array.from(input.files).map(file => file.webkitRelativePath || file.name || '');
+}
+

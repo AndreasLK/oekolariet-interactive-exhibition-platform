@@ -49,7 +49,14 @@ namespace EditorService.Application.CommandHandlers.SortingGames.CategoryItems
                                 Name = item.Name,
                                 Explanation = item.Explanation,
                                 ImageId = item.ImageId,
-                                CategoryReceiverId = item.CategoryReceiverId
+                                CategoryReceiverId = item.CategoryReceiverId,
+                                ScalePercent = item.Scale.Percent,
+                                SpawnAreaX = item.SpawnArea.X,
+                                SpawnAreaY = item.SpawnArea.Y,
+                                SpawnAreaWidth = item.SpawnArea.Width,
+                                SpawnAreaHeight = item.SpawnArea.Height,
+                                SpawnCount = item.SpawnRate.Count,
+                                SpawnIntervalSeconds = item.SpawnRate.IntervalSeconds
                         };
                 }
         }

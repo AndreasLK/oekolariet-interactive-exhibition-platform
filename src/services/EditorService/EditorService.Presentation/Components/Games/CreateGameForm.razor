@@ -1,0 +1,36 @@
+@* The form for a new game. Keeps the title while the employee types, and sends it up on "Opret spil". *@
+<Row Gap="0.75rem" Wrap="true" VerticalAlignment="VerticalAlignment.Bottom" Modifier="@UIModifier.New.FillMaxWidth()">
+    <TextInput Label="Titel på nyt spil"
+               Placeholder="fx Affaldssortering"
+               MaxLength="150"
+               Value="@this._title"
+               ValueChanged="@this.HandleTitleChanged" />
+    <ActionButton Text="Opret spil"
+                  Variant="ActionButton.ButtonVariant.Solid"
+                  IsLoading="@this.IsCreating"
+                  IsDisabled="@this.IsCreating"
+                  OnClick="@this.HandleCreateClickedAsync" />
+</Row>
+
+@code {
+    // UI state: only what is being typed. It is not data until "Opret spil" is clicked.
+    private string _title = string.Empty;
+
+    /// <summary>True while the parent is creating the game. Comes DOWN from the parent.</summary>
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    /// <summary>Raised with the title when "Opret spil" is clicked. Goes UP to the parent.</summary>
+    [Parameter]
+    public EventCallback<string> OnCreate { get; set; }
+
+    private void HandleTitleChanged(string value)
+    {
+        this._title = value;
+    }
+
+    private async Task HandleCreateClickedAsync()
+    {
+        await this.OnCreate.InvokeAsync(arg: this._title);
+    }
+}

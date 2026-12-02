@@ -1,0 +1,40 @@
+@page "/"
+
+<PageTitle>Hvad vil du lave i dag? · Økolariet Editor</PageTitle>
+
+<Column Gap="2rem" Modifier="@UIModifier.New.FillMaxWidth()">
+
+        @* Heading *@
+        <Column Gap="0.5rem">
+                <Text Value="TRIN 1" Variant="TypographyVariant.Caption" Muted="true" />
+                <Text Value="Hvad vil du lave i dag?" Variant="TypographyVariant.H1" />
+                <Text Value="Vælg, hvad du vil oprette til skærmene på Økolariet."
+                      Variant="TypographyVariant.Body"
+                      Muted="true" />
+        </Column>
+
+        @* The three activities. Only games have an editor yet. *@
+        <Row Gap="1.5rem" Wrap="true" VerticalAlignment="VerticalAlignment.Top" Modifier="@UIModifier.New.FillMaxWidth()">
+                <ActivityCard Title="Spil"
+              Description="Sorteringsspil med træk og slip og highscore."
+              AccentColor="@GAMES_COLOR"
+              IsAvailable="true"
+              OnSelect="@this.OpenGames">
+        <Illustration><GamesIllustration /></Illustration>
+                </ActivityCard>
+                
+                <ActivityCard Title="Quiz"
+                              Description="Spørgsmål med svarmuligheder og en forklaring bagefter."
+                              AccentColor="@QUIZ_COLOR"
+                              IsAvailable="false">
+                        <Illustration><QuizIllustration /></Illustration>
+                </ActivityCard>
+                
+                <ActivityCard Title="Faktabokse"
+                              Description="Korte tekster med billeder og uden point."
+                              AccentColor="@FACT_BOX_COLOR"
+                              IsAvailable="false">
+                        <Illustration><FactBoxIllustration /></Illustration>
+                </ActivityCard>
+        </Row>
+</Column>

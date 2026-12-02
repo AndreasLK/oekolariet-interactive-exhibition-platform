@@ -1,0 +1,71 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+@using EditorService.Sdk.SortingGames.Responses.Layout
+
+@* One category on the stage, placed by its middle. Pressing it starts a drag; the stage does the rest. *@
+<div style="@this.Style" @onclick="@this.HandleClickAsync" @onpointerdown="@this.OnDragStart">
+    <svg viewBox="0 0 64 80" style="display:block;width:100%;height:auto;pointer-events:none" role="img" aria-label="@this.Receiver.Name">
+        <rect x="0" y="0" width="64" height="10" rx="3" fill="@this.Color" />
+        <rect x="0" y="0" width="64" height="10" rx="3" fill="#000000" fill-opacity="0.2" />
+        <rect x="4" y="10" width="56" height="62" rx="4" fill="@this.Color" />
+        <circle cx="16" cy="74" r="6" fill="#1F2A24" />
+        <circle cx="48" cy="74" r="6" fill="#1F2A24" />
+    </svg>
+    <div style="margin-top:4px;text-align:center;font-weight:600;font-size:0.9rem;color:#1F2A24;">@this.Receiver.Name</div>
+</div>
+
+@code {
+    // A receiver at 100 % is 10 % of the stage's width.
+    private const double BASE_WIDTH_PERCENT = 10;
+    private const string DEFAULT_COLOR = "#6B7280";
+    private const string SELECTED_OUTLINE = "outline:3px solid #2563EB;outline-offset:4px;border-radius:8px;";
+
+    /// <summary>The category to show. Comes DOWN from the stage.</summary>
+    [Parameter, EditorRequired]
+    public CategoryReceiverResponse Receiver { get; set; } = default!;
+
+    /// <summary>Where to draw it: the saved position, or the dragged one while dragging. Comes DOWN from the stage.</summary>
+    [Parameter, EditorRequired]
+    public PositionResponse Position { get; set; } = default!;
+
+    /// <summary>True when this category is selected. Comes DOWN from the stage.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>Raised when the category is clicked. Goes UP with its id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnSelect { get; set; }
+
+    /// <summary>Raised when the employee presses the category, so the stage can start dragging it. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<PointerEventArgs> OnDragStart { get; set; }
+
+    // No color chosen → a grey default container.
+    private string Color => this.Receiver.Color ?? DEFAULT_COLOR;
+
+    private string Style
+    {
+        get
+        {
+            // The width follows the scale: 100 % = 10 % of the stage, 150 % = 15 %.
+            double widthPercent = BASE_WIDTH_PERCENT * this.Receiver.ScalePercent / 100.0;
+
+            // Position is the MIDDLE of the receiver, so we move it back by half its own size.
+            string style = "position:absolute;cursor:grab;transform:translate(-50%,-50%);"
+                    + $"left:{StageCss.Percent(this.Position.X)};"
+                    + $"top:{StageCss.Percent(this.Position.Y)};"
+                    + $"width:{StageCss.Percent(widthPercent)};";
+
+            if (this.IsSelected)
+            {
+                style += SELECTED_OUTLINE;
+            }
+
+            return style;
+        }
+    }
+
+    private async Task HandleClickAsync()
+    {
+        await this.OnSelect.InvokeAsync(arg: this.Receiver.Id);
+    }
+}

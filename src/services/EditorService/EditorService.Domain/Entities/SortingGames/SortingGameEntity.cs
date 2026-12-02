@@ -1,8 +1,7 @@
 using EditorService.Domain.Enums;
 using EditorService.Domain.Exceptions;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using EditorService.Domain.Common;
+using EditorService.Domain.ValueObjects;
 
 namespace EditorService.Domain.Entities.SortingGames
 {
@@ -33,6 +32,8 @@ namespace EditorService.Domain.Entities.SortingGames
                 /// <summary>Gets the category items in the game. Read-only from the outside.</summary>
                 public IReadOnlyList<CategoryItemEntity> CategoryItems => this._categoryItems;
 
+                /// <summary>Gets how long one round of the game lasts, in seconds.</summary>
+                public int DurationSeconds { get; private set; }
                 /// <summary>
                 /// Creates a new sorting game as a draft.
                 /// </summary>
@@ -44,6 +45,8 @@ namespace EditorService.Domain.Entities.SortingGames
                 {
                         SortingGameEntity game = new();
                         game.InitializeGame(title: title, actorId: actorId, now: now);
+                        // A new game starts with the default duration. The employee can change it in the editor.
+                        game.DurationSeconds = DomainConstants.DEFAULT_GAME_DURATION_SECONDS;
                         return game;
                 }
 
@@ -93,15 +96,15 @@ namespace EditorService.Domain.Entities.SortingGames
                 /// Adds a new category item, e.g. a piece of waste, to the game.
                 /// </summary>
                 /// <param name="name">The name of the category item.</param>
-                /// <param name="explanation">The explanation shown to the player.</param>
-                /// <param name="imageId">The identifier of the image in Content Service.</param>
+                /// <param name="explanation">The explanation shown to the player, or <see langword="null"/>.</param>
+                /// <param name="imageId">The identifier of the image in Content Service, or <see langword="null"/>.</param>
                 /// <param name="categoryReceiverId">The identifier of the correct category receiver in this game.</param>
                 /// <param name="lockToken">The token of the lock held by the caller.</param>
                 /// <param name="actorId">The identifier of the actor making the change.</param>
                 /// <param name="now">The current UTC time.</param>
                 /// <returns>The new <see cref="CategoryItemEntity"/>.</returns>
                 /// <exception cref="DomainValidationException">Thrown when the category receiver does not exist in this game.</exception>
-                public CategoryItemEntity AddCategoryItem(string name, string explanation, Guid imageId, Guid categoryReceiverId, Guid lockToken, string actorId, DateTimeOffset now)
+                public CategoryItemEntity AddCategoryItem(string name, string? explanation, Guid? imageId, Guid categoryReceiverId, Guid lockToken, string actorId, DateTimeOffset now)
                 {
                         // 1. Only the person holding the lock may change the game.
                         this.EnsureLockHeld(lockToken: lockToken, now: now);
@@ -203,13 +206,13 @@ namespace EditorService.Domain.Entities.SortingGames
                 /// </summary>
                 /// <param name="categoryItemId">The identifier of the item to change.</param>
                 /// <param name="name">The new name of the item.</param>
-                /// <param name="explanation">The new explanation shown after the item is sorted.</param>
-                /// <param name="imageId">The new image of the item in Content Service.</param>
+                /// <param name="explanation">The explanation shown to the player, or <see langword="null"/>.</param>
+                /// <param name="imageId">The identifier of the image in Content Service, or <see langword="null"/>.</param>
                 /// <param name="lockToken">The token of the lock held by the caller.</param>
                 /// <param name="actorId">The identifier of the actor making the change.</param>
                 /// <param name="now">The current UTC time.</param>
                 /// <exception cref="DomainValidationException">Thrown when the item does not exist in this game, or a value is not valid.</exception>
-                public void UpdateCategoryItem(Guid categoryItemId, string name, string explanation, Guid imageId, Guid lockToken, string actorId, DateTimeOffset now)
+                public void UpdateCategoryItem(Guid categoryItemId, string name, string? explanation, Guid? imageId, Guid lockToken, string actorId, DateTimeOffset now)
                 {
                         // 1. Only the person holding the lock may change the game.
                         this.EnsureLockHeld(lockToken: lockToken, now: now);
@@ -226,6 +229,172 @@ namespace EditorService.Domain.Entities.SortingGames
                         categoryItem.UpdateExplanation(explanation: explanation);
                         categoryItem.UpdateImage(imageId: imageId);
                         this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Changes how long one round of the game lasts.
+                /// </summary>
+                /// <param name="durationSeconds">The new duration in seconds, from 30 to 600.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                /// <exception cref="DomainValidationException">Thrown when the duration is not allowed.</exception>
+                public void ChangeDuration(int durationSeconds, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        // 1. Only the person holding the lock may change the game.
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        // 2. Check the duration.
+                        bool isAllowedDuration = durationSeconds >= DomainConstants.MIN_GAME_DURATION_SECONDS
+                                && durationSeconds <= DomainConstants.MAX_GAME_DURATION_SECONDS;
+
+                        if (!isAllowedDuration)
+                        {
+                                throw new DomainValidationException(message: $"Game duration must be between {DomainConstants.MIN_GAME_DURATION_SECONDS} and {DomainConstants.MAX_GAME_DURATION_SECONDS} seconds.");
+                        }
+
+                        // 3. Change it and mark the game as changed.
+                        this.DurationSeconds = durationSeconds;
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Moves a category receiver to a new place on the screen.
+                /// </summary>
+                /// <param name="categoryReceiverId">The identifier of the category receiver to move.</param>
+                /// <param name="position">The new position of the middle of the category receiver.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                public void MoveCategoryReceiver(Guid categoryReceiverId, Position position, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        // 1. Only the person holding the lock may change the game.
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        // 2. Find the category receiver and move it.
+                        CategoryReceiverEntity categoryReceiver = this.FindCategoryReceiver(categoryReceiverId: categoryReceiverId);
+                        categoryReceiver.MoveTo(position: position);
+
+                        // 3. Mark the game as changed.
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Changes the size of a category receiver.
+                /// </summary>
+                /// <param name="categoryReceiverId">The identifier of the category receiver to resize.</param>
+                /// <param name="scale">The new size.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                public void ResizeCategoryReceiver(Guid categoryReceiverId, Scale scale, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        // 1. Only the person holding the lock may change the game.
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        // 2. Find the category receiver and resize it.
+                        CategoryReceiverEntity categoryReceiver = this.FindCategoryReceiver(categoryReceiverId: categoryReceiverId);
+                        categoryReceiver.Resize(scale: scale);
+
+                        // 3. Mark the game as changed.
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Changes the size of a category item.
+                /// </summary>
+                /// <param name="categoryItemId">The identifier of the category item to resize.</param>
+                /// <param name="scale">The new size.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                public void ResizeCategoryItem(Guid categoryItemId, Scale scale, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        // 1. Only the person holding the lock may change the game.
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        // 2. Find the category item and resize it.
+                        CategoryItemEntity categoryItem = this.FindCategoryItem(categoryItemId: categoryItemId);
+                        categoryItem.Resize(scale: scale);
+
+                        // 3. Mark the game as changed.
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Changes the area on the screen where a category item appears.
+                /// </summary>
+                /// <param name="categoryItemId">The identifier of the category item.</param>
+                /// <param name="spawnArea">The new area.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                public void ChangeCategoryItemSpawnArea(Guid categoryItemId, Area spawnArea, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        // 1. Only the person holding the lock may change the game.
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        // 2. Find the category item and change its area.
+                        CategoryItemEntity categoryItem = this.FindCategoryItem(categoryItemId: categoryItemId);
+                        categoryItem.ChangeSpawnArea(spawnArea: spawnArea);
+
+                        // 3. Mark the game as changed.
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Changes how often a category item appears.
+                /// </summary>
+                /// <param name="categoryItemId">The identifier of the category item.</param>
+                /// <param name="spawnRate">The new spawn rate.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                public void ChangeCategoryItemSpawnRate(Guid categoryItemId, SpawnRate spawnRate, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        // 1. Only the person holding the lock may change the game.
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        // 2. Find the category item and change how often it appears.
+                        CategoryItemEntity categoryItem = this.FindCategoryItem(categoryItemId: categoryItemId);
+                        categoryItem.ChangeSpawnRate(spawnRate: spawnRate);
+
+                        // 3. Mark the game as changed.
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Finds a category receiver in this game.
+                /// </summary>
+                /// <param name="categoryReceiverId">The identifier of the category receiver.</param>
+                /// <returns>The category receiver.</returns>
+                /// <exception cref="DomainValidationException">Thrown when the category receiver does not exist in this game.</exception>
+                private CategoryReceiverEntity FindCategoryReceiver(Guid categoryReceiverId)
+                {
+                        CategoryReceiverEntity? categoryReceiver = this._categoryReceivers.FirstOrDefault(predicate: receiver => receiver.Id == categoryReceiverId);
+                        if (categoryReceiver is null)
+                        {
+                                throw new DomainValidationException(message: "The category receiver does not exist in this game.");
+                        }
+
+                        return categoryReceiver;
+                }
+
+                /// <summary>
+                /// Finds a category item in this game.
+                /// </summary>
+                /// <param name="categoryItemId">The identifier of the category item.</param>
+                /// <returns>The category item.</returns>
+                /// <exception cref="DomainValidationException">Thrown when the category item does not exist in this game.</exception>
+                private CategoryItemEntity FindCategoryItem(Guid categoryItemId)
+                {
+                        CategoryItemEntity? categoryItem = this._categoryItems.FirstOrDefault(predicate: item => item.Id == categoryItemId);
+                        if (categoryItem is null)
+                        {
+                                throw new DomainValidationException(message: "The category item does not exist in this game.");
+                        }
+
+                        return categoryItem;
                 }
         }
 }

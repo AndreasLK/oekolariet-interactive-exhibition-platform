@@ -50,6 +50,8 @@ internal sealed class NullStorageNodeClient : IStorageNodeClient
                 string imageStorageNodeId,
                 Guid imageId,
                 CancellationToken cancellationToken) =>
-                Task.FromResult(false);
+                // Fail closed when peer nodes are configured without a real Dapr client so referenced images are never deleted unchecked.
+                throw new InvalidOperationException(
+                        $"Peer storage node '{peerStorageNodeId}' cannot be queried for template references in standalone mode.");
 }
 
