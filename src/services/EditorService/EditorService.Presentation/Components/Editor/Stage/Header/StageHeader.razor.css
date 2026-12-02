@@ -1,0 +1,53 @@
+/* The visitor's top bar. The stage is the visitor's screen, so it keeps its own colors.
+   Heights are percent of the screen's height; text sizes follow the screen's width (cqw). */
+.bar {
+        flex: 0 0 12%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 2cqw;
+        background: #1E4634;
+        color: #FFFFFF;
+}
+
+.title-group {
+        display: flex;
+        align-items: center;
+        gap: 1.2cqw;
+}
+
+/* The round arrow in a rounded square, like in the mockup. */
+.icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 3.4cqw;
+        height: 3.4cqw;
+        border: 2px solid rgba(255, 255, 255, 0.6);
+        border-radius: 8px;
+        font-size: 2cqw;
+}
+
+.title {
+        font-weight: 700;
+        font-size: 2.4cqw;
+}
+
+.stats {
+        display: flex;
+        align-items: center;
+        gap: 2cqw;
+}
+
+/* The thin line between TID and POINT. */
+.divider {
+        width: 1px;
+        height: 2.4cqw;
+        background: rgba(255, 255, 255, 0.3);
+}
+
+/* The yellow-black warning stripe under the bar. */
+.stripe {
+        flex: 0 0 1.5%;
+        background: repeating-linear-gradient(-45deg, #F2C94C 0 10px, #1F2A24 10px 20px);
+}
