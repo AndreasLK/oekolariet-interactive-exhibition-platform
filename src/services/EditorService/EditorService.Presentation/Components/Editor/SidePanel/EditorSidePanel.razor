@@ -30,7 +30,12 @@
         <ReceiverSettings Receiver="@selectedReceiver"
                           OnColorChanged="@(color => this.OnReceiverColorChanged.InvokeAsync(arg: (selectedReceiver.Id, color)))"
                           OnScaleChanged="@(scale => this.OnReceiverScaleChanged.InvokeAsync(arg: (selectedReceiver.Id, scale)))"
-                          OnNameChanged="@(name => this.OnRenameCategory.InvokeAsync(arg: (selectedReceiver.Id, name)))" />
+                          OnNameChanged="@(name => this.OnRenameCategory.InvokeAsync(arg: (selectedReceiver.Id, name)))"
+                          OnImageChosen="@(imageId => this.OnImageChosen.InvokeAsync(arg: (selectedReceiver.Id, imageId)))"
+                          OnBrowseImages="@(() => this.OnBrowseImages.InvokeAsync(arg: selectedReceiver.Id))"
+                          OnUploadImage="@(() => this.OnUploadImage.InvokeAsync(arg: selectedReceiver.Id))"
+                          OnRemoveImage="@(() => this.OnImageRemoved.InvokeAsync(arg: selectedReceiver.Id))" />
+        
     }
 
     @if (this.SelectedItem is CategoryItemResponse selectedItem)
@@ -40,7 +45,10 @@
                       OnScaleChanged="@(scale => this.OnItemScaleChanged.InvokeAsync(arg: (selectedItem.Id, scale)))"
                       OnSpawnRateChanged="@(rate => this.OnItemSpawnRateChanged.InvokeAsync(arg: (selectedItem.Id, rate.Count, rate.IntervalSeconds)))"
                       OnNameChanged="@(name => this.OnRenameItem.InvokeAsync(arg: (selectedItem.Id, name)))"
-                      OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: selectedItem.Id))" />
+                      OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: selectedItem.Id))" OnImageChosen="@(imageId => this.OnImageChosen.InvokeAsync(arg: (selectedItem.Id, imageId)))"
+                      OnBrowseImages="@(() => this.OnBrowseImages.InvokeAsync(arg: selectedItem.Id))"
+                      OnUploadImage="@(() => this.OnUploadImage.InvokeAsync(arg: selectedItem.Id))"
+                      OnRemoveImage="@(() => this.OnImageRemoved.InvokeAsync(arg: selectedItem.Id))" />
     }
 </Column>
 
@@ -78,6 +86,12 @@
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnReceiverScaleChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnItemScaleChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int Count, int IntervalSeconds)> OnItemSpawnRateChanged { get; set; }
+
+    // Image events, passed UP to the page with the id of the category or item. The page knows which one it is.
+    [Parameter] public EventCallback<(Guid TargetId, Guid ImageId)> OnImageChosen { get; set; }
+    [Parameter] public EventCallback<Guid> OnImageRemoved { get; set; }
+    [Parameter] public EventCallback<Guid> OnBrowseImages { get; set; }
+    [Parameter] public EventCallback<Guid> OnUploadImage { get; set; }
 
     /// <summary>The selected category, or null if something else is selected.</summary>
     private CategoryReceiverResponse? SelectedReceiver => this.Receivers.FirstOrDefault(predicate: receiver => receiver.Id == this.SelectedId);

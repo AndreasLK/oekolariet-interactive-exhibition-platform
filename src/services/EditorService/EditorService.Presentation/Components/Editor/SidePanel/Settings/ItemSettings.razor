@@ -7,6 +7,12 @@
         <NameSetting Name="@this.Item.Name" MaxLength="100" OnNameChanged="@this.OnNameChanged" />
     </Column>
 
+    <ImageSetting ImageId="@this.Item.ImageId"
+                  OnImageChosen="@this.OnImageChosen"
+                  OnBrowseGallery="@this.OnBrowseImages"
+                  OnUploadFromComputer="@this.OnUploadImage"
+                  OnRemove="@this.OnRemoveImage" />
+
     <ScaleSetting ScalePercent="@this.Item.ScalePercent" OnScaleChanged="@this.OnScaleChanged" />
 
     <SpawnRateSetting ItemName="@this.Item.Name" SpawnRate="@this.Item.SpawnRate" OnSpawnRateChanged="@this.OnSpawnRateChanged" />
@@ -38,4 +44,20 @@
     /// <summary>"Slet affald" was clicked. Goes UP.</summary>
     [Parameter]
     public EventCallback OnDelete { get; set; }
+
+    /// <summary>An image was clicked in the quick choices. Goes UP with the image's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnImageChosen { get; set; }
+
+    /// <summary>"Flere billeder…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnBrowseImages { get; set; }
+
+    /// <summary>"Fra din computer…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnUploadImage { get; set; }
+
+    /// <summary>"Fjern billede" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnRemoveImage { get; set; }
 }

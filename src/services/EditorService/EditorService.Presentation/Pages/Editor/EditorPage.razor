@@ -43,7 +43,11 @@ else if (this._game is not null)
                                                  OnReceiverColorChanged="@this.HandleReceiverColorChangedAsync"
                                                  OnReceiverScaleChanged="@this.HandleReceiverScaleChangedAsync"
                                                  OnItemScaleChanged="@this.HandleItemScaleChangedAsync"
-                                                 OnItemSpawnRateChanged="@this.HandleItemSpawnRateChangedAsync" />
+                                                 OnItemSpawnRateChanged="@this.HandleItemSpawnRateChangedAsync"
+                                                 OnImageChosen="@this.HandleImageChosenAsync"
+                                                 OnImageRemoved="@this.HandleImageRemovedAsync"
+                                                 OnBrowseImages="@this.OpenGallery"
+                                                 OnUploadImage="@this.OpenUpload" />
 
                                 <EditorStage Receivers="@this._game.CategoryReceivers"
                                              Items="@this._game.CategoryItems"
@@ -63,5 +67,18 @@ else if (this._game is not null)
                                            Message="@(this._pendingDelete?.Message ?? string.Empty)"
                                            OnConfirm="@this.ConfirmDeleteAsync"
                                            OnCancel="@this.CancelDelete" />
+
+                  @* ContentService's gallery: browse albums and choose an image. *@
+                  <ContentImagePickerModal IsOpen="@this._isGalleryOpen"
+                                           IsOpenChanged="@this.HandleGalleryOpenChanged"
+                                           Title="Vælg billede"
+                                           DefaultAlbumPath="@ImageAlbums.SORTING_GAME"
+                                           OnImageSelected="@this.HandleGalleryImageSelectedAsync" />
+                  
+                  @* ContentService's upload box: choose files on the employee's own computer; they are saved in ContentService. *@
+                  <ContentImageUploadModal IsOpen="@this._isUploadOpen"
+                                           IsOpenChanged="@this.HandleUploadOpenChanged"
+                                           DefaultAlbumPath="@ImageAlbums.SORTING_GAME"
+                                           OnUploadCompleted="@this.HandleUploadCompletedAsync" />
         </div>
 }

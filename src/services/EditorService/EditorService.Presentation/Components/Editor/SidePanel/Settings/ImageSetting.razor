@@ -1,0 +1,149 @@
+@using ContentService.Sdk.Clients
+@using ContentService.Sdk.Exceptions
+
+@* "Billede" for a category or an item: a few images from ContentService to click, like the colors,
+   plus the full gallery, upload from the employee's own computer, and remove.
+   It only reads images itself; every change goes UP to the page, which saves it. *@
+<CollapsibleSection Title="Billede">
+    <Summary>
+        @if (this.ImageId is Guid imageId)
+        {
+            <img class="summary-thumb" src="@this.PreviewUrl(imageId: imageId)" alt="Valgt billede" />
+        }
+        else
+        {
+            <span>Intet</span>
+        }
+    </Summary>
+    <ChildContent>
+        <div class="images">
+            @if (this._loadFailed)
+            {
+                <span class="message">Kunne ikke hente billeder fra ContentService.</span>
+            }
+            else if (this._suggestions.Count == 0)
+            {
+                <span class="message">Ingen billeder i albummet "@ImageAlbums.SORTING_GAME" endnu.</span>
+            }
+            else
+            {
+                @foreach (ContentImageMetadata image in this._suggestions)
+                {
+                    <button type="button"
+                            class="@this.ThumbClass(imageId: image.Id)"
+                            title="@image.FileName"
+                            @onclick="@(() => this.OnImageChosen.InvokeAsync(arg: image.Id))">
+                        <img src="@this.PreviewUrl(imageId: image.Id)" alt="@this.AltText(image: image)" />
+                    </button>
+                }
+            }
+        </div>
+
+        <div class="actions">
+            <ActionButton Text="Flere billeder…"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          OnClick="@this.OnBrowseGallery" />
+            <ActionButton Text="Fra din computer…"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          OnClick="@this.OnUploadFromComputer" />
+            @if (this.ImageId is not null)
+            {
+                <ActionButton Text="Fjern billede"
+                              Variant="ActionButton.ButtonVariant.Outline"
+                              Size="ActionButton.ButtonSize.Small"
+                              OnClick="@this.OnRemove" />
+            }
+        </div>
+    </ChildContent>
+</CollapsibleSection>
+
+@code {
+    // How many images are shown as quick choices.
+    private const int SUGGESTION_COUNT = 6;
+
+    // The quick choices: the newest images in the sorting game's album.
+    private IReadOnlyList<ContentImageMetadata> _suggestions = [];
+
+    // True if ContentService could not be reached, e.g. when it is not running or CORS is not set up.
+    private bool _loadFailed;
+
+    /// <summary>Reads images and builds their URLs. Only reading happens here.</summary>
+    [Inject]
+    private IContentServiceImageClient ImageClient { get; set; } = default!;
+
+    /// <summary>The chosen image's id, or null. Comes DOWN from the settings.</summary>
+    [Parameter]
+    public Guid? ImageId { get; set; }
+
+    /// <summary>A quick choice was clicked. Goes UP with the image's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnImageChosen { get; set; }
+
+    /// <summary>"Flere billeder…" was clicked. Goes UP; the page opens the gallery.</summary>
+    [Parameter]
+    public EventCallback OnBrowseGallery { get; set; }
+
+    /// <summary>"Fra din computer…" was clicked. Goes UP; the page opens the upload box.</summary>
+    [Parameter]
+    public EventCallback OnUploadFromComputer { get; set; }
+
+    /// <summary>"Fjern billede" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>Loads the quick choices once, when the section is shown.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        ContentImageQuery query = new()
+        {
+            PageSize = SUGGESTION_COUNT,
+            AlbumPath = ImageAlbums.SORTING_GAME
+        };
+
+        try
+        {
+            ContentPagedResult<ContentImageMetadata> result = await this.ImageClient.ListImagesAsync(query: query);
+            this._suggestions = result.Items;
+        }
+        catch (HttpRequestException)
+        {
+            // ContentService is not running, or the browser was not allowed to call it (CORS).
+            this._loadFailed = true;
+        }
+        catch (ContentServiceApiException)
+        {
+            // ContentService answered with an error.
+            this._loadFailed = true;
+        }
+    }
+
+    // The small preview image from ContentService, e.g. "http://localhost:49398/api/images/{id}/preview".
+    private string PreviewUrl(Guid imageId)
+    {
+        return this.ImageClient.GetImagePreviewUri(imageId: imageId).ToString();
+    }
+
+    // The chosen image gets a ring, like the chosen color.
+    private string ThumbClass(Guid imageId)
+    {
+        if (imageId == this.ImageId)
+        {
+            return "thumb chosen";
+        }
+
+        return "thumb";
+    }
+
+    // The image's description for screen readers, or its file name if it has none.
+    private string AltText(ContentImageMetadata image)
+    {
+        if (string.IsNullOrWhiteSpace(value: image.AltText))
+        {
+            return image.FileName;
+        }
+
+        return image.AltText;
+    }
+}
