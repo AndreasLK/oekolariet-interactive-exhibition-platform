@@ -3,7 +3,7 @@
     @if (this.Illustration is not null)
     {
         @* Grey and faded when the activity is not ready, so "Spil" stands out. *@
-        <div style="@this.IllustrationStyle">@this.Illustration</div>
+        <div class="@this.IllustrationClass">@this.Illustration</div>
     }
     <Row HorizontalArrangement="Arrangement.SpaceBetween"
          VerticalAlignment="VerticalAlignment.Center"
@@ -18,7 +18,7 @@
 
     <Text Value="@this.Description" Variant="TypographyVariant.Body" Muted="true" />
 
-    <ActionButton Text="@(this.IsAvailable ? "Vælg" : "Ikke klar endnu")"
+    <ActionButton Text="@this.ButtonText"
                   Variant="ActionButton.ButtonVariant.Solid"
                   IsDisabled="@(!this.IsAvailable)"
                   OnClick="@this.HandleSelectClickedAsync" />
@@ -34,10 +34,33 @@
     [Parameter]
     public RenderFragment? Illustration { get; set; }
 
-    // A card that is not ready gets a grey, faded drawing.
-    private string IllustrationStyle => this.IsAvailable
-            ? "width:100%;"
-            : "width:100%;filter:grayscale(1);opacity:0.6;";
+    // A card that is not ready gets a grey, faded drawing (see the CSS).
+    private string IllustrationClass
+    {
+        get
+        {
+            if (this.IsAvailable)
+            {
+                return "illustration";
+            }
+
+            return "illustration unavailable";
+        }
+    }
+
+    // "Vælg" when the activity can be used, otherwise "Ikke klar endnu".
+    private string ButtonText
+    {
+        get
+        {
+            if (this.IsAvailable)
+            {
+                return "Vælg";
+            }
+
+            return "Ikke klar endnu";
+        }
+    }
 
     /// <summary>The name of the activity, e.g. "Spil". Comes DOWN from the parent.</summary>
     [Parameter, EditorRequired]

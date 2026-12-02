@@ -3,11 +3,11 @@
 
 @* The screen: the visitor's top bar, then the play area. Only the play area can be dragged in,
    so nothing can be placed under the top bar. *@
-<div style="@FRAME_STYLE">
+<div class="frame">
         <StageHeader Title="@this.Title" DurationSeconds="@this.DurationSeconds" />
 
         <div @ref="this._stageElement"
-             style="@PLAY_AREA_STYLE"
+             class="play-area"
              @onpointermove="@this.HandlePointerMove"
              @onpointerup="@this.HandlePointerUpAsync"
              @onpointerleave="@this.HandlePointerUpAsync">

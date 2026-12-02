@@ -1,0 +1,62 @@
+/* The dashed area where an item can appear. The stage is the visitor's screen, so it keeps its own colors.
+   Its place and size come from the data and are set in style. */
+.area {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed rgba(31, 42, 36, 0.5);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.35);
+        cursor: move;
+}
+
+        .area.selected {
+                border: 3px dashed #2563EB;
+        }
+
+/* The item's name in a white pill. pointer-events:none so pressing it still moves the area. */
+.label {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #FFFFFF;
+        color: #1F2A24;
+        font-weight: 600;
+        font-size: 0.85rem;
+        pointer-events: none;
+}
+
+/* A small square on a corner, used to resize the area. */
+.handle {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        transform: translate(-50%, -50%);
+        background: #FFFFFF;
+        border: 2px solid #2563EB;
+        border-radius: 3px;
+}
+
+        .handle.top-left {
+                left: 0%;
+                top: 0%;
+                cursor: nwse-resize;
+        }
+
+        .handle.top-right {
+                left: 100%;
+                top: 0%;
+                cursor: nesw-resize;
+        }
+
+        .handle.bottom-left {
+                left: 0%;
+                top: 100%;
+                cursor: nesw-resize;
+        }
+
+        .handle.bottom-right {
+                left: 100%;
+                top: 100%;
+                cursor: nwse-resize;
+        }

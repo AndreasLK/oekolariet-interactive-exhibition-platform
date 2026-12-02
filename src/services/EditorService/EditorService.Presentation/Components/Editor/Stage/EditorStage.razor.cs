@@ -14,16 +14,6 @@ namespace EditorService.Presentation.Components.Editor.Stage
         /// </summary>
         public sealed partial class EditorStage : ComponentBase, IAsyncDisposable
         {
-                // The shape of the exhibition screen. 16:9 is an assumption; change this one line if the screen is different.
-                private const string STAGE_ASPECT_RATIO = "16 / 9";
-
-                // The whole screen. container-type lets the top bar size its text in cqw (percent of the screen's width).
-                private const string FRAME_STYLE = "display:flex;flex-direction:column;width:100%;overflow:hidden;border-radius:12px;"
-                        + "border:4px solid #1E4634;container-type:inline-size;aspect-ratio:" + STAGE_ASPECT_RATIO + ";";
-
-                // The play area under the top bar. All positions are in percent of THIS area, not the whole screen.
-                // touch-action:none stops the page from scrolling while dragging on a touch screen.
-                private const string PLAY_AREA_STYLE = "position:relative;flex:1 1 auto;background:#E8F3EA;touch-action:none;user-select:none;";
                 private ElementReference _stageElement;
                 private IJSObjectReference? _module;
 

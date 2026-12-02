@@ -27,7 +27,7 @@ else if (this._game is not null)
                         <Divider />
 
                         @* Panel to the left, stage to the right. *@
-                        <div style="display:grid;grid-template-columns:320px 1fr;gap:1.5rem;align-items:start;width:100%;">
+                        <div class="editor-grid">
                                 <EditorSidePanel Receivers="@this._game.CategoryReceivers"
                                                  Items="@this._game.CategoryItems"
                                                  SelectedId="@this._selectedId"

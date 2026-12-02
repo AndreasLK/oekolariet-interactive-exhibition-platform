@@ -140,7 +140,12 @@ namespace EditorService.Presentation.Pages.Games
                 /// <summary>The chosen filter is highlighted, the others are neutral.</summary>
                 private Pill.PillVariant FilterVariant(GameFilter filter)
                 {
-                        return filter == this._filter ? Pill.PillVariant.Accent : Pill.PillVariant.Neutral;
+                        if (filter == this._filter)
+                        {
+                                return Pill.PillVariant.Accent;
+                        }
+
+                        return Pill.PillVariant.Neutral;
                 }
 
                 /// <summary>Raised by GameList. Opens a game in the editor.</summary>

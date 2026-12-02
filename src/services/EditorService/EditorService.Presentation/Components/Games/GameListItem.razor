@@ -19,10 +19,8 @@
     private const double ROW_PADDING_PX = 16;
     private const double ROW_BORDER_RADIUS_PX = 12;
     private const double ROW_BORDER_THICKNESS_PX = 1;
-    /// <summary>
-    /// The border color from the ALKsPersonalUI theme ("pui" = Personal UI).
-    /// Scaffold sets the value, so the border follows the theme and matches the panels in ContentService.
-    /// </summary>
+
+    // The border color from the UI library's theme, so the border follows the theme.
     private const string ROW_BORDER_COLOR = "var(--ui-border)";
 
     /// <summary>The game to show. Comes DOWN from the parent.</summary>
@@ -35,9 +33,33 @@
 
     private bool IsPublished => this.Game.Status == "Published";
 
-    private string StatusText => this.IsPublished ? "Publiceret" : "Kladde";
+    // "Publiceret" or "Kladde", shown in the pill.
+    private string StatusText
+    {
+        get
+        {
+            if (this.IsPublished)
+            {
+                return "Publiceret";
+            }
 
-    private Pill.PillVariant StatusVariant => this.IsPublished ? Pill.PillVariant.Success : Pill.PillVariant.Neutral;
+            return "Kladde";
+        }
+    }
+
+    // Green pill for a published game, neutral for a draft.
+    private Pill.PillVariant StatusVariant
+    {
+        get
+        {
+            if (this.IsPublished)
+            {
+                return Pill.PillVariant.Success;
+            }
+
+            return Pill.PillVariant.Neutral;
+        }
+    }
 
     // A thin frame around each game, the same style as the panels in ContentService.
     private UIModifier RowModifier => UIModifier.New

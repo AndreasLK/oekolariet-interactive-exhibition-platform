@@ -1,0 +1,25 @@
+/* The stage is the visitor's screen, so it keeps its own colors. */
+
+/* The whole screen. The shape of the exhibition screen is 16:9 (an assumption);
+   change aspect-ratio here if the screen is different.
+   container-type lets the top bar size its text in cqw (percent of the screen's width). */
+.frame {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 4px solid #1E4634;
+        container-type: inline-size;
+        aspect-ratio: 16 / 9;
+}
+
+/* The play area under the top bar. All positions are in percent of THIS area, not the whole screen.
+   touch-action:none stops the page from scrolling while dragging on a touch screen. */
+.play-area {
+        position: relative;
+        flex: 1 1 auto;
+        background: #E8F3EA;
+        touch-action: none;
+        user-select: none;
+}

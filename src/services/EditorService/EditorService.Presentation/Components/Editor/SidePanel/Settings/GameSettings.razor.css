@@ -1,0 +1,10 @@
+/* "Andet: [  ] sekunder" on one line. */
+.custom {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+}
+
+.seconds {
+        width: 90px;
+}

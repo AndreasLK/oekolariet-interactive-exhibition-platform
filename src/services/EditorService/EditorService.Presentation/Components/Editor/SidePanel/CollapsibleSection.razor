@@ -1,17 +1,17 @@
 @* A section in the side panel that folds out when its header is clicked, like in the mockup.
    Shows a short summary on the right while it is closed. *@
-<div style="border:1px solid var(--ui-border);border-radius:10px;padding:10px 12px;">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;" @onclick="@this.Toggle">
-        <span style="font-weight:600;">@this.Title</span>
-        <span style="display:flex;align-items:center;gap:8px;opacity:0.8;">
+<div class="section">
+    <div class="header" @onclick="@this.Toggle">
+        <span class="title">@this.Title</span>
+        <span class="summary">
             @this.Summary
-            <span style="@this.ChevronStyle">▾</span>
+            <span class="@this.ChevronClass">▾</span>
         </span>
     </div>
 
     @if (this._isOpen)
     {
-        <div style="padding-top:12px;">@this.ChildContent</div>
+        <div class="content">@this.ChildContent</div>
     }
 </div>
 
@@ -35,10 +35,19 @@
     [Parameter]
     public bool StartOpen { get; set; }
 
-    // The arrow points down when closed and up when open.
-    private string ChevronStyle => this._isOpen
-            ? "display:inline-block;transform:rotate(180deg);"
-            : "display:inline-block;";
+    // The arrow points down when closed and is turned up when open (see the CSS).
+    private string ChevronClass
+    {
+        get
+        {
+            if (this._isOpen)
+            {
+                return "chevron open";
+            }
+
+            return "chevron";
+        }
+    }
 
     protected override void OnInitialized()
     {
