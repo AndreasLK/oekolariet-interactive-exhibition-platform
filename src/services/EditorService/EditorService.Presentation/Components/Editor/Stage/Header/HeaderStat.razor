@@ -1,5 +1,12 @@
-﻿<h3>HeaderStat</h3>
+@* One number in the top bar with its label, e.g. "TID 1:30" or "POINT 000". *@
+<span class="stat">@this.Label <strong class="value">@this.Value</strong></span>
 
 @code {
+    /// <summary>The small text before the number, e.g. "TID". Comes DOWN from the header.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
 
+    /// <summary>The number to show, e.g. "1:30". Comes DOWN from the header.</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
 }

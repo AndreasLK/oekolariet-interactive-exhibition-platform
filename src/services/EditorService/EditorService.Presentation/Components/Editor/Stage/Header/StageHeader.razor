@@ -1,5 +1,34 @@
-﻿<h3>StageHeader</h3>
+@* The visitor's top bar: title, time and points, with the yellow-black stripe under it, like in the mockup.
+   Part of the visitor's frame. Its height is a percent of the screen, so the play area has the same shape on every screen. *@
+<div class="bar">
+    <div class="title-group">
+        <span class="icon">↻</span>
+        <span class="title">@this.Title</span>
+    </div>
+    <div class="stats">
+        <HeaderStat Label="TID" Value="@this.TimeText" />
+        <span class="divider"></span>
+        <HeaderStat Label="POINT" Value="@this.PointsText" />
+    </div>
+</div>
+<div class="stripe"></div>
 
 @code {
+    /// <summary>The game's title. Comes DOWN from the stage.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
 
+    /// <summary>The game duration in seconds, shown as m:ss. Comes DOWN from the stage.</summary>
+    [Parameter]
+    public int DurationSeconds { get; set; }
+
+    /// <summary>The points. Always 0 in the editor; they count in the preview and on the screen.</summary>
+    [Parameter]
+    public int Points { get; set; }
+
+    // E.g. 90 → "1:30".
+    private string TimeText => $"{this.DurationSeconds / 60}:{this.DurationSeconds % 60:00}";
+
+    // E.g. 7 → "007".
+    private string PointsText => this.Points.ToString(format: "000");
 }

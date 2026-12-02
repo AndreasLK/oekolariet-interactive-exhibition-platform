@@ -1,0 +1,11 @@
+/* The stage is the visitor's screen, so it keeps its own colors and sizes.
+   cqw follows the width of the screen frame, so the text scales with the screen. */
+.stat {
+        font-size: 1.4cqw;
+        letter-spacing: 0.08em;
+}
+
+.value {
+        font-size: 2.4cqw;
+        letter-spacing: 0;
+}
