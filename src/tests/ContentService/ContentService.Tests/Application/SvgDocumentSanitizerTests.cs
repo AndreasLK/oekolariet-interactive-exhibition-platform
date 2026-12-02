@@ -129,5 +129,30 @@ public sealed class SvgDocumentSanitizerTests
                         rawPayload: rawBytes,
                         maxOutputBytes: DomainConstants.MAX_IMAGE_SIZE_BYTES));
         }
+
+        /// <summary>
+        /// Verifies non-<c>&lt;style&gt;</c> text nodes (such as <c>&lt;text&gt;</c> and <c>&lt;title&gt;</c>) preserve
+        /// benign characters that would be rejected inside CSS blocks.
+        /// </summary>
+        [Fact]
+        public void Sanitize_TextElementWithBackslashOrDataPrefix_PreservesTextContent()
+        {
+                const string svgWithText =
+                        """
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+                          <title>data: exhibition diagram</title>
+                          <text x="10" y="20">100% \ 2</text>
+                        </svg>
+                        """;
+                byte[] rawBytes = Encoding.UTF8.GetBytes(s: svgWithText);
+
+                byte[] sanitizedBytes = SvgDocumentSanitizer.Sanitize(
+                        rawPayload: rawBytes,
+                        maxOutputBytes: DomainConstants.MAX_IMAGE_SIZE_BYTES);
+                string sanitizedXml = Encoding.UTF8.GetString(bytes: sanitizedBytes);
+
+                Assert.Contains(expectedSubstring: "data: exhibition diagram", actualString: sanitizedXml, comparisonType: StringComparison.Ordinal);
+                Assert.Contains(expectedSubstring: "100% \\ 2", actualString: sanitizedXml, comparisonType: StringComparison.Ordinal);
+        }
 }
 

@@ -103,6 +103,7 @@ public static class SvgDocumentSanitizer
         {
                 bool hasRootElement = false;
                 int? skipSubtreeDepth = null;
+                int? styleElementDepth = null;
                 int nodeCount = 0;
 
                 while (reader.Read())
@@ -122,11 +123,26 @@ public static class SvgDocumentSanitizer
 
                         if (reader.NodeType == XmlNodeType.Element)
                         {
+                                bool isStyleStart = !reader.IsEmptyElement
+                                        && string.Equals(a: reader.LocalName, b: SvgSanitizerAllowlist.STYLE_ELEMENT_NAME, comparisonType: StringComparison.Ordinal)
+                                        && string.Equals(a: reader.NamespaceURI, b: SvgSanitizerAllowlist.SVG_NAMESPACE, comparisonType: StringComparison.Ordinal);
+
                                 skipSubtreeDepth = ProcessStartElement(reader: reader, writer: writer, hasRootElement: ref hasRootElement);
+
+                                if (!skipSubtreeDepth.HasValue && isStyleStart && !styleElementDepth.HasValue)
+                                {
+                                        styleElementDepth = reader.Depth;
+                                }
+
                                 continue;
                         }
 
-                        ProcessNonElementNode(reader: reader, writer: writer);
+                        ProcessNonElementNode(reader: reader, writer: writer, isInsideStyleElement: styleElementDepth.HasValue);
+
+                        if (reader.NodeType == XmlNodeType.EndElement && styleElementDepth.HasValue && reader.Depth == styleElementDepth.Value)
+                        {
+                                styleElementDepth = null;
+                        }
                 }
 
                 if (!hasRootElement)
@@ -272,7 +288,7 @@ public static class SvgDocumentSanitizer
         /// <summary>
         /// Writes safe text, whitespace, or closing elements while filtering unsafe <c>&lt;style&gt;</c> blocks and CDATA.
         /// </summary>
-        private static void ProcessNonElementNode(XmlReader reader, XmlWriter writer)
+        private static void ProcessNonElementNode(XmlReader reader, XmlWriter writer, bool isInsideStyleElement)
         {
                 switch (reader.NodeType)
                 {
@@ -281,7 +297,7 @@ public static class SvgDocumentSanitizer
                                 break;
                         case XmlNodeType.Text:
                         case XmlNodeType.CDATA:
-                                WriteSafeText(value: reader.Value, writer: writer);
+                                WriteSafeText(value: reader.Value, writer: writer, isInsideStyleElement: isInsideStyleElement);
                                 break;
                         case XmlNodeType.Whitespace:
                         case XmlNodeType.SignificantWhitespace:
@@ -291,11 +307,11 @@ public static class SvgDocumentSanitizer
         }
 
         /// <summary>
-        /// Emits text content only if it passes CSS/paint safety checks (preventing unsafe <c>&lt;style&gt;</c> rules).
+        /// Emits text content, enforcing CSS/paint safety checks only inside <c>&lt;style&gt;</c> elements.
         /// </summary>
-        private static void WriteSafeText(string value, XmlWriter writer)
+        private static void WriteSafeText(string value, XmlWriter writer, bool isInsideStyleElement)
         {
-                if (!SvgSanitizerAllowlist.IsSafeCssOrPaintValue(cssText: value))
+                if (isInsideStyleElement && !SvgSanitizerAllowlist.IsSafeCssOrPaintValue(cssText: value))
                 {
                         return;
                 }
