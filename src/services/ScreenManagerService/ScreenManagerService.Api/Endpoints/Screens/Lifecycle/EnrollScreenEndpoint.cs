@@ -49,6 +49,7 @@ public static class EnrollScreenEndpoint
         private static async Task<IResult> HandleAsync(
                 EnrollScreenRequest request,
                 IEnrollScreenCommandHandler handler,
+                HttpContext httpContext,
                 CancellationToken cancellationToken)
         {
                 FacadeRequests.EnrollScreenRequest command = ScreenRegistrationMapper.ToCommand(request: request);
@@ -59,7 +60,7 @@ public static class EnrollScreenEndpoint
                 // Secret is omitted on 200 OK because only its one-way hash is stored and re-exposing it on an anonymous route
                 // would allow anyone knowing a NodeId/MacAddress to hijack an already-enrolled screen.
                 return result.IsNewRegistration
-                        ? Results.Created(uri: $"/api/v1/screens/{result.ScreenId}", value: response)
+                        ? Results.Created(uri: $"{httpContext.Request.PathBase}/api/v1/screens/{result.ScreenId}", value: response)
                         : Results.Ok(value: response);
         }
 }
