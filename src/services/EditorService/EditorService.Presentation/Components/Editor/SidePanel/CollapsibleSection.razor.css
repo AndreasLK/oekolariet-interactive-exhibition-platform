@@ -1,0 +1,39 @@
+/* A foldable section. Layout is ours; every color comes from the UI library's theme. */
+.section {
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius-md);
+        padding: 10px 12px;
+}
+
+/* The clickable line: title on the left, summary and arrow on the right. */
+.header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        cursor: pointer;
+}
+
+.title {
+        font-weight: 600;
+}
+
+.summary {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--ui-text-muted);
+}
+
+.chevron {
+        display: inline-block;
+}
+
+        /* Turned up when the section is open. */
+        .chevron.open {
+                transform: rotate(180deg);
+        }
+
+.content {
+        padding-top: 12px;
+}
