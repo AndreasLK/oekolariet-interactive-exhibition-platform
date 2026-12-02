@@ -30,7 +30,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
         private const int SINGLE_LINE_MAX_LINES = 1;
         private const int SUGGESTIONS_PAGE = 1;
         private const int SUGGESTIONS_PAGE_SIZE = 100;
-        private const string ACCEPTED_IMAGE_EXTENSIONS = ".png,.jpg,.jpeg,.webp";
+        private const string ACCEPTED_IMAGE_EXTENSIONS = ".png,.jpg,.jpeg,.webp,.svg";
         private const string FOLDER_PICKER_JS_PATH = "./_content/ContentService.Components/js/folderPicker.js";
 
         private readonly List<SelectedImageFile> _pendingFiles = [];
@@ -322,6 +322,9 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                                 rawContentType: file.ContentType,
                                 fileName: file.Name);
                         string base64 = Convert.ToBase64String(inArray: buffer.ToArray());
+
+                        // Security boundary: data:image/svg+xml;base64,... is only safe here because it renders inside an <img> tag (ALKsPersonalUI Image),
+                        // where browsers disable script execution; never inject unsanitized client SVG bytes into inline <svg>, <object>, or <iframe>.
                         return $"data:{contentType};base64,{base64}";
                 }
                 catch (Exception)

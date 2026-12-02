@@ -8,7 +8,7 @@ namespace ContentService.Tests.Components;
 public sealed class ImageContentTypeNormalizerTests
 {
         /// <summary>
-        /// Verifies browser-reported MIME types normalize to ContentService's canonical raster allowlist.
+        /// Verifies browser-reported MIME types normalize to ContentService's canonical image allowlist.
         /// </summary>
         /// <param name="rawContentType">The browser-supplied MIME type.</param>
         /// <param name="fileName">The uploaded file name.</param>
@@ -18,6 +18,12 @@ public sealed class ImageContentTypeNormalizerTests
         [InlineData("IMAGE/PNG ", "diagram.PNG", "image/png")]
         [InlineData("", "banner.webp", "image/webp")]
         [InlineData("application/octet-stream", "chart.jpeg", "image/jpeg")]
+        [InlineData("image/svg+xml; charset=utf-8", "logo.svg", "image/svg+xml")]
+        [InlineData("image/svg", "icon.svg", "image/svg+xml")]
+        [InlineData("text/xml", "illustration.svg", "image/svg+xml")]
+        [InlineData("application/xml", "diagram.svg", "image/svg+xml")]
+        [InlineData("", "vector.svg", "image/svg+xml")]
+        [InlineData("application/octet-stream", "badge.svg", "image/svg+xml")]
         [InlineData("", "notes.txt", "application/octet-stream")]
         public void Normalize_NormalizesBrowserVariantsAndFallbacks(
                 string rawContentType,

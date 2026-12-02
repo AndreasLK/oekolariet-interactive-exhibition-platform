@@ -66,11 +66,11 @@ public sealed class ImageEntityTests
         }
 
         /// <summary>
-        /// Verifies that disallowed MIME types such as SVG (XSS risk) or GIF are rejected.
+        /// Verifies that disallowed MIME types such as HTML or GIF are rejected.
         /// </summary>
         /// <param name="disallowedContentType">A disallowed MIME type.</param>
         [Theory]
-        [InlineData("image/svg+xml")]
+        [InlineData("text/html")]
         [InlineData("image/gif")]
         [InlineData("")]
         public void Create_WhenContentTypeDisallowed_ThrowsDomainValidationException(string disallowedContentType)
