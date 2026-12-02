@@ -32,6 +32,15 @@ namespace EditorService.Presentation.Pages.Editor
                 // The receiver or item the employee clicked last. The side panel will use it in the next step.
                 private Guid? _selectedId;
 
+                // What the employee is about to delete. Null when the confirm box is closed.
+                private PendingDelete? _pendingDelete;
+
+                /// <summary>A delete waiting for "Slet" in the confirm box.</summary>
+                /// <param name="Title">The question, e.g. "Slet affaldet "banan"?".</param>
+                /// <param name="Message">The text under the question.</param>
+                /// <param name="DeleteAsync">The delete to run when the employee confirms.</param>
+                private sealed record PendingDelete(string Title, string Message, Func<Task> DeleteAsync);
+
                 /// <summary>The game to edit, from the URL.</summary>
                 [Parameter]
                 public Guid GameId { get; set; }
@@ -227,8 +236,26 @@ namespace EditorService.Presentation.Pages.Editor
                         });
                 }
 
-                /// <summary>Deletes a category and its items.</summary>
-                private async Task HandleDeleteCategoryAsync(Guid receiverId)
+                /// <summary>Asks before deleting a category, because its items are deleted too.</summary>
+                private void AskDeleteCategory(Guid receiverId)
+                {
+                        CategoryReceiverResponse receiver = this._game!.CategoryReceivers.First(predicate: r => r.Id == receiverId);
+                        int itemCount = this._game.CategoryItems.Count(predicate: i => i.CategoryReceiverId == receiverId);
+
+                        string message = "Det kan ikke fortrydes.";
+                        if (itemCount > 0)
+                        {
+                                message = $"Kategorien og dens {itemCount} stk. affald bliver slettet. Det kan ikke fortrydes.";
+                        }
+
+                        this._pendingDelete = new PendingDelete(
+                                Title: $"Slet kategorien \"{receiver.Name}\"?",
+                                Message: message,
+                                DeleteAsync: () => this.DeleteCategoryAsync(receiverId: receiverId));
+                }
+
+                /// <summary>Deletes a category and its items. Only called after the employee confirmed.</summary>
+                private async Task DeleteCategoryAsync(Guid receiverId)
                 {
                         await this.RunChangeAsync(change: lockToken => this.Api.RemoveCategoryReceiverAsync(gameId: this.GameId, receiverId: receiverId, lockToken: lockToken));
                         this._selectedId = null;
@@ -246,11 +273,41 @@ namespace EditorService.Presentation.Pages.Editor
                         });
                 }
 
-                /// <summary>Deletes an item.</summary>
-                private async Task HandleDeleteItemAsync(Guid itemId)
+                /// <summary>Asks before deleting an item.</summary>
+                private void AskDeleteItem(Guid itemId)
+                {
+                        CategoryItemResponse item = this._game!.CategoryItems.First(predicate: i => i.Id == itemId);
+
+                        this._pendingDelete = new PendingDelete(
+                                Title: $"Slet affaldet \"{item.Name}\"?",
+                                Message: "Det kan ikke fortrydes.",
+                                DeleteAsync: () => this.DeleteItemAsync(itemId: itemId));
+                }
+
+                /// <summary>Deletes an item. Only called after the employee confirmed.</summary>
+                private async Task DeleteItemAsync(Guid itemId)
                 {
                         await this.RunChangeAsync(change: lockToken => this.Api.RemoveCategoryItemAsync(gameId: this.GameId, itemId: itemId, lockToken: lockToken));
                         this._selectedId = null;
+                }
+
+                /// <summary>"Slet" in the confirm box: closes the box, then runs the delete it was holding.</summary>
+                private async Task ConfirmDeleteAsync()
+                {
+                        if (this._pendingDelete is not PendingDelete pending)
+                        {
+                                return;
+                        }
+
+                        // Close the box first, so it is gone while the delete runs.
+                        this._pendingDelete = null;
+                        await pending.DeleteAsync();
+                }
+
+                /// <summary>"Annuller", Escape or the backdrop: forget the delete and close the box.</summary>
+                private void CancelDelete()
+                {
+                        this._pendingDelete = null;
                 }
 
                 /// <summary>Changes the game duration.</summary>

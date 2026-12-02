@@ -35,9 +35,9 @@ else if (this._game is not null)
                                                  OnAddCategory="@this.HandleAddCategoryAsync"
                                                  OnAddItem="@this.HandleAddItemAsync"
                                                  OnRenameCategory="@this.HandleRenameCategoryAsync"
-                                                 OnDeleteCategory="@this.HandleDeleteCategoryAsync"
+                                                 OnDeleteCategory="@this.AskDeleteCategory"
                                                  OnRenameItem="@this.HandleRenameItemAsync"
-                                                 OnDeleteItem="@this.HandleDeleteItemAsync"
+                                                 OnDeleteItem="@this.AskDeleteItem"
                                                  DurationSeconds="@this._game.DurationSeconds"
                                                  OnDurationChanged="@this.HandleDurationChangedAsync"
                                                  OnReceiverColorChanged="@this.HandleReceiverColorChangedAsync"
@@ -53,7 +53,15 @@ else if (this._game is not null)
                                              OnAreaChanged="@this.HandleAreaChangedAsync"
                                              Title="@this._game.Title"
                                              DurationSeconds="@this._game.DurationSeconds" />
+
+                              
                         </div>
                 </Column>
+                            @* The "Are you sure?" box, for an item or receiver. Open while a delete is waiting for an answer. *@
+                            <ConfirmDialog IsOpen="@(this._pendingDelete is not null)"
+                                           Title="@(this._pendingDelete?.Title ?? string.Empty)"
+                                           Message="@(this._pendingDelete?.Message ?? string.Empty)"
+                                           OnConfirm="@this.ConfirmDeleteAsync"
+                                           OnCancel="@this.CancelDelete" />
         </div>
 }
