@@ -1,0 +1,37 @@
+/* One item row. Layout is ours; every color comes from the UI library's theme. */
+.item-row {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: var(--ui-radius-md);
+        cursor: pointer;
+}
+
+        .item-row:hover {
+                background: var(--ui-bg-elevated);
+        }
+
+        /* The selected item gets a light green background, like in the mockup: 20% of the theme's success color. */
+        .item-row.selected {
+                background: color-mix(in srgb, var(--ui-success) 20%, transparent);
+        }
+
+.dot {
+        width: 8px;
+        height: 8px;
+        border-radius: var(--ui-radius-pill);
+        background: var(--ui-success);
+        flex-shrink: 0;
+}
+
+/* The name takes the free space, so the rate is pushed to the right edge. */
+.name {
+        flex: 1;
+}
+
+.rate {
+        font-size: 0.8rem;
+        color: var(--ui-text-muted);
+        white-space: nowrap;
+}

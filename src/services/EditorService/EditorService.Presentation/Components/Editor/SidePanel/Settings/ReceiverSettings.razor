@@ -1,10 +1,10 @@
 @using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
 
-@* Settings for the selected category: color and size. Saved as soon as they change. *@
+@* Settings for the selected category: name, color and size. Saved as soon as they change. *@
 <Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
-    <Column Gap="0.25rem">
+     <Column Gap="0.5rem">
         <Text Value="VALGT SKRALDESPAND" Variant="TypographyVariant.Caption" Muted="true" />
-        <Text Value="@this.Receiver.Name" Variant="TypographyVariant.Title" />
+        <NameSetting Name="@this.Receiver.Name" MaxLength="50" OnNameChanged="@this.OnNameChanged" />
     </Column>
 
     <CollapsibleSection Title="Farve" StartOpen="true">
@@ -65,6 +65,10 @@
     /// <summary>Raised with the new size in percent. Goes UP.</summary>
     [Parameter]
     public EventCallback<int> OnScaleChanged { get; set; }
+
+    /// <summary>Raised with the new name. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnNameChanged { get; set; }
 
     private string CurrentColor => this.Receiver.Color ?? DEFAULT_COLOR;
 

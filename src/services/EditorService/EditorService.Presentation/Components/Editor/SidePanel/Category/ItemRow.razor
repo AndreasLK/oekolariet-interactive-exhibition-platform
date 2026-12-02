@@ -1,0 +1,45 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+
+@* One item in a category card: a dot, the name and how often it appears.
+   The row is only for selecting; the item is edited in the settings below the list. *@
+<div class="item-row @this.SelectedClass" @onclick="@this.HandleClickAsync">
+    <span class="dot"></span>
+    <span class="name">@this.Item.Name</span>
+    <span class="rate">@this.RateText</span>
+</div>
+
+@code {
+    /// <summary>The item to show. Comes DOWN from the card.</summary>
+    [Parameter, EditorRequired]
+    public CategoryItemResponse Item { get; set; } = default!;
+
+    /// <summary>True when this item is selected. Comes DOWN from the card.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>The row was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnSelect { get; set; }
+
+    // E.g. "3× / 10 s": appears 3 times every 10 seconds.
+    private string RateText => $"{this.Item.SpawnRate.Count}× / {this.Item.SpawnRate.IntervalSeconds} s";
+
+    // The CSS class that gives the selected row its green background.
+    private string SelectedClass
+    {
+        get
+        {
+            if (this.IsSelected)
+            {
+                return "selected";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    private async Task HandleClickAsync()
+    {
+        await this.OnSelect.InvokeAsync();
+    }
+}

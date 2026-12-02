@@ -1,0 +1,21 @@
+/* A category card. Layout is ours; every color comes from the UI library's theme. */
+.category-card {
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius-lg);
+        background: var(--ui-bg-surface);
+}
+
+        /* Green and thicker when open or selected. The extra thickness is a shadow,
+   so the content does not move 1px when the frame changes. */
+        .category-card.highlighted {
+                border-color: var(--ui-success);
+                box-shadow: 0 0 0 1px var(--ui-success);
+        }
+
+/* The items sit under the name, not under the arrow. */
+.items {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0 0.75rem 0.75rem 2.75rem;
+}

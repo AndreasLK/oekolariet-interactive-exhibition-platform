@@ -1,7 +1,7 @@
 @using EditorService.Sdk.SortingGames.Responses.CategoryItems
 @using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
 
-@* The panel to the left of the stage: "Tilføj kategori" and one CategoryPanelItem per category. *@
+@* The panel to the left of the stage: "Tilføj kategori" and one CategoryCard per category. *@
 <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
     <ActionButton Text="+ Tilføj kategori"
                   Variant="ActionButton.ButtonVariant.Solid"
@@ -9,16 +9,13 @@
 
     @foreach (CategoryReceiverResponse receiver in this.Receivers)
     {
-        <CategoryPanelItem @key="receiver.Id"
-                           Receiver="@receiver"
-                           Items="@this.ItemsIn(receiverId: receiver.Id)"
-                           SelectedId="@this.SelectedId"
-                           OnSelect="@this.OnSelect"
-                           OnAddItem="@this.OnAddItem"
-                           OnRenameCategory="@this.OnRenameCategory"
-                           OnDeleteCategory="@this.OnDeleteCategory"
-                           OnRenameItem="@this.OnRenameItem"
-                           OnDeleteItem="@this.OnDeleteItem" />
+        <CategoryCard @key="receiver.Id"
+                      Receiver="@receiver"
+                      Items="@this.ItemsIn(receiverId: receiver.Id)"
+                      SelectedId="@this.SelectedId"
+                      OnSelect="@this.OnSelect"
+                      OnAddItem="@this.OnAddItem"
+                      OnDeleteCategory="@this.OnDeleteCategory" />
     }
     <Divider />
 
@@ -29,7 +26,8 @@
         <Divider />
         <ReceiverSettings Receiver="@selectedReceiver"
                           OnColorChanged="@(color => this.OnReceiverColorChanged.InvokeAsync(arg: (selectedReceiver.Id, color)))"
-                          OnScaleChanged="@(scale => this.OnReceiverScaleChanged.InvokeAsync(arg: (selectedReceiver.Id, scale)))" />
+                          OnScaleChanged="@(scale => this.OnReceiverScaleChanged.InvokeAsync(arg: (selectedReceiver.Id, scale)))"
+                          OnNameChanged="@(name => this.OnRenameCategory.InvokeAsync(arg: (selectedReceiver.Id, name)))" />
     }
 
     @if (this.SelectedItem is CategoryItemResponse selectedItem)
@@ -37,7 +35,9 @@
         <Divider />
         <ItemSettings Item="@selectedItem"
                       OnScaleChanged="@(scale => this.OnItemScaleChanged.InvokeAsync(arg: (selectedItem.Id, scale)))"
-                      OnSpawnRateChanged="@(rate => this.OnItemSpawnRateChanged.InvokeAsync(arg: (selectedItem.Id, rate.Count, rate.IntervalSeconds)))" />
+                      OnSpawnRateChanged="@(rate => this.OnItemSpawnRateChanged.InvokeAsync(arg: (selectedItem.Id, rate.Count, rate.IntervalSeconds)))"
+                      OnNameChanged="@(name => this.OnRenameItem.InvokeAsync(arg: (selectedItem.Id, name)))"
+                      OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: selectedItem.Id))" />
     }
 </Column>
 
@@ -57,7 +57,7 @@
     /// <summary>"Tilføj kategori" was clicked. Goes UP.</summary>
     [Parameter] public EventCallback OnAddCategory { get; set; }
 
-    // The other events are passed straight UP from CategoryPanelItem to the page.
+    // The other events are passed straight UP from CategoryCard and the settings to the page.
     [Parameter] public EventCallback<Guid> OnSelect { get; set; }
     [Parameter] public EventCallback<Guid> OnAddItem { get; set; }
     [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameCategory { get; set; }
