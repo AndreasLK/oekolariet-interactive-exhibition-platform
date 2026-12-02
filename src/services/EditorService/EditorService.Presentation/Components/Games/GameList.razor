@@ -1,0 +1,38 @@
+@using EditorService.Sdk.Games.Responses
+
+@* The list of games: a loader, an empty message, or one GameListItem per game. *@
+@if (this.IsLoading)
+{
+        <OrbitalLoader LoadingText="Henter spil..." />
+}
+else if (this.Games.Count == 0)
+{
+    <ALKsPersonalUI.Layout.Text Value="@this.EmptyText" Variant="TypographyVariant.Body" Muted="true" />
+}
+else
+{
+        <Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                @foreach (GameResponse game in this.Games)
+                {
+                        <GameListItem Game="@game" OnOpen="@this.OnOpen" />
+                }
+        </Column>
+}
+
+@code {
+        /// <summary>The games to show, already filtered by the parent. Comes DOWN from the parent.</summary>
+        [Parameter, EditorRequired]
+        public IReadOnlyList<GameResponse> Games { get; set; } = [];
+
+        /// <summary>True while the parent loads the games. Comes DOWN from the parent.</summary>
+        [Parameter]
+        public bool IsLoading { get; set; }
+
+        /// <summary>The text shown when there are no games. Comes DOWN from the parent.</summary>
+        [Parameter]
+        public string EmptyText { get; set; } = "Der er ingen spil endnu.";
+
+        /// <summary>Raised when a game should be opened. Passed straight UP from GameListItem to the parent.</summary>
+        [Parameter]
+        public EventCallback<Guid> OnOpen { get; set; }
+}

@@ -60,11 +60,25 @@ builder.Services.AddProblemDetails();
 // Health check: lets Docker ask "are you alive?" on /health.
 builder.Services.AddHealthChecks();
 
+// CORS: lets the editor UI, which runs in the browser on another port, call this API.
+// The allowed addresses come from appsettings, so Docker and production can use other addresses.
+string[] allowedOrigins = builder.Configuration.GetSection(key: "Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(setupAction: options =>
+{
+        options.AddPolicy(name: "EditorUi", configurePolicy: policy => policy
+                .WithOrigins(origins: allowedOrigins)
+                .AllowAnyHeader()                                 // Needed for the X-Lock-Token header.
+                .AllowAnyMethod()                                 // GET, POST, PUT and DELETE.
+                .WithExposedHeaders(exposedHeaders: "Location")); // So the UI can read the Location header after 201 Created.
+});
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
 
 app.UseHttpsRedirection();
+
+app.UseCors(policyName: "EditorUi");
 
 app.UseAuthorization();
 

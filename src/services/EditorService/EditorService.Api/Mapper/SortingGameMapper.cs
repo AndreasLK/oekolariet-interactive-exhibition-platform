@@ -8,6 +8,7 @@ using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
+using EditorService.Sdk.SortingGames.Responses.Layout;
 
 namespace EditorService.Api.Mapper
 {
@@ -71,7 +72,16 @@ namespace EditorService.Api.Mapper
                 /// <returns>The response.</returns>
                 public static CategoryReceiverResponse ToResponse(CategoryReceiverDto dto)
                 {
-                        return new CategoryReceiverResponse(Id: dto.Id, Name: dto.Name, Color: dto.Color, ImageId: dto.ImageId);
+                        // The DTO is flat. The response groups X and Y into a position, so the JSON is easy to read.
+                        PositionResponse position = new(X: dto.PositionX, Y: dto.PositionY);
+
+                        return new CategoryReceiverResponse(
+                                Id: dto.Id,
+                                Name: dto.Name,
+                                Color: dto.Color,
+                                ImageId: dto.ImageId,
+                                Position: position,
+                                ScalePercent: dto.ScalePercent);
                 }
 
                 /// <summary>Turns an item from the handler into a response for the editor.</summary>
@@ -79,7 +89,19 @@ namespace EditorService.Api.Mapper
                 /// <returns>The response.</returns>
                 public static CategoryItemResponse ToResponse(CategoryItemDto dto)
                 {
-                        return new CategoryItemResponse(Id: dto.Id, Name: dto.Name, Explanation: dto.Explanation, ImageId: dto.ImageId, CategoryReceiverId: dto.CategoryReceiverId);
+                        // The DTO is flat. The response groups the area and the spawn rate, so the JSON is easy to read.
+                        AreaResponse spawnArea = new(X: dto.SpawnAreaX, Y: dto.SpawnAreaY, Width: dto.SpawnAreaWidth, Height: dto.SpawnAreaHeight);
+                        SpawnRateResponse spawnRate = new(Count: dto.SpawnCount, IntervalSeconds: dto.SpawnIntervalSeconds);
+
+                        return new CategoryItemResponse(
+                                Id: dto.Id,
+                                Name: dto.Name,
+                                Explanation: dto.Explanation,
+                                ImageId: dto.ImageId,
+                                CategoryReceiverId: dto.CategoryReceiverId,
+                                ScalePercent: dto.ScalePercent,
+                                SpawnArea: spawnArea,
+                                SpawnRate: spawnRate);
                 }
 
                 /// <summary>Turns a whole sorting game from the queries into a response for the editor.</summary>
@@ -93,6 +115,7 @@ namespace EditorService.Api.Mapper
                                 Status: dto.Status,
                                 TemplateId: dto.TemplateId,
                                 ThemeId: dto.ThemeId,
+                                DurationSeconds: dto.DurationSeconds,
                                 // Each category and item uses the two ToResponse methods above.
                                 CategoryReceivers: dto.CategoryReceivers.Select(selector: ToResponse).ToList(),
                                 CategoryItems: dto.CategoryItems.Select(selector: ToResponse).ToList());

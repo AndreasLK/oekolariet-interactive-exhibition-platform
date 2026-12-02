@@ -1,14 +1,15 @@
 using EditorService.Application.CommandHandlers.EditLocks;
 using EditorService.Application.CommandHandlers.Games;
 using EditorService.Application.CommandHandlers.SortingGames;
+using EditorService.Application.CommandHandlers.SortingGames.CategoryItems;
 using EditorService.Application.CommandHandlers.SortingGames.CategoryRecievers;
 using EditorService.Application.Interfaces.CommandHandlers.EditLocks;
 using EditorService.Application.Interfaces.CommandHandlers.Games;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using EditorService.Application.Interfaces.CommandHandlers.SortingGames;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames.CategoryItems;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames.CategoryRecievers;
-using EditorService.Application.CommandHandlers.SortingGames.CategoryItems;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EditorService.Application.DependencyInjection
 {
@@ -51,7 +52,13 @@ namespace EditorService.Application.DependencyInjection
                         services.AddScoped<IRenewLockCommandHandler, RenewLockCommandHandler>();
                         services.AddScoped<IReleaseLockCommandHandler, ReleaseLockCommandHandler>();
 
-
+                        // Layout: where things are, how big they are, and how long the game lasts
+                        services.AddScoped<IMoveCategoryReceiverCommandHandler, MoveCategoryReceiverCommandHandler>();
+                        services.AddScoped<IResizeCategoryReceiverCommandHandler, ResizeCategoryReceiverCommandHandler>();
+                        services.AddScoped<IResizeCategoryItemCommandHandler, ResizeCategoryItemCommandHandler>();
+                        services.AddScoped<IChangeSpawnAreaCommandHandler, ChangeSpawnAreaCommandHandler>();
+                        services.AddScoped<IChangeSpawnRateCommandHandler, ChangeSpawnRateCommandHandler>();
+                        services.AddScoped<IChangeDurationCommandHandler, ChangeDurationCommandHandler>();
 
                         return services;
                 }

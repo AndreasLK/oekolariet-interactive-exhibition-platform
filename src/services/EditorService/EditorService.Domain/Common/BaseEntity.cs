@@ -79,5 +79,14 @@ namespace EditorService.Domain.Common
 
                         return trimmedActorId;
                 }
+
+                /// <summary>
+                /// Gives the entity a new concurrency stamp, so a parallel save of the same version fails.
+                /// Used when something changes that is not an edit, e.g. the edit lock.
+                /// </summary>
+                protected void RenewConcurrencyStamp()
+                {
+                        this.ConcurrencyStamp = Guid.NewGuid();
+                }
         }
 }

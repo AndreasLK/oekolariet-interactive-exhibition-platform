@@ -1,3 +1,14 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-@Body
+@* The frame around every page: theme colors, top bar, and toast messages. *@
+<Scaffold EnableToasts="true"
+          Modifier="@(UIModifier.New.AlignItems(HorizontalAlignment.Center).Padding(24))">
+    <TopBar>
+        <Navbar Title="Økolariet Editor" BrandHref="/" />
+    </TopBar>
+    <ChildContent>
+        <Column Modifier="@(UIModifier.New.FillMaxWidth().MaxWidth(1280))" Gap="1.5rem">
+            @Body
+        </Column>
+    </ChildContent>
+</Scaffold>

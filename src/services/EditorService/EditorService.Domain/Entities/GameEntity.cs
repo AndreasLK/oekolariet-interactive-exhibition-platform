@@ -66,6 +66,7 @@ namespace EditorService.Domain.Entities
 
                         // 3. The caller already holds the lock: renew it and return the same token.
                         this.EditLock.Renew(now: now);
+                        this.RenewConcurrencyStamp();
                         return this.EditLock.LockToken;
 
                 }
@@ -79,6 +80,7 @@ namespace EditorService.Domain.Entities
                 {
                         EditLockEntity editLock = this.EnsureLockHeld(lockToken: lockToken, now: now);
                         editLock.Renew(now: now);
+                        this.RenewConcurrencyStamp();
                 }
 
                 /// <summary>
@@ -93,6 +95,7 @@ namespace EditorService.Domain.Entities
                         }
 
                         this.EditLock = null;
+                        this.RenewConcurrencyStamp();
                 }
 
                 /// <summary>

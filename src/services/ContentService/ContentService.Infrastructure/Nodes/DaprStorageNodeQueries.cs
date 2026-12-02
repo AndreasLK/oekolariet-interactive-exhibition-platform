@@ -206,7 +206,14 @@ internal sealed class DaprStorageNodeQueries
                         options: DaprNodeRequestSender.JSON_OPTIONS,
                         cancellationToken: cancellationToken);
 
-                return payload?.IsReferenced ?? false;
+                if (payload is null)
+                {
+                        // Fail closed: an empty or null HTTP 200 payload must never be treated as confirmation that an image is unreferenced.
+                        throw new InvalidOperationException(
+                                $"Peer storage node '{peerStorageNodeId}' returned an empty template-reference payload for image '{imageId}'.");
+                }
+
+                return payload.IsReferenced;
         }
 }
 

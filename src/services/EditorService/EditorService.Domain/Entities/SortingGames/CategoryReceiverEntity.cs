@@ -1,5 +1,6 @@
 using EditorService.Domain.Common;
 using EditorService.Domain.Exceptions;
+using EditorService.Domain.ValueObjects;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -33,6 +34,12 @@ namespace EditorService.Domain.Entities.SortingGames
                 /// <summary>Gets the identifier of the image in Content Service, or <see langword="null"/> if it uses a color.</summary>
                 public Guid? ImageId { get; private set; }
 
+                /// <summary>Gets the position of the middle of the category receiver on the screen.</summary>
+                public Position Position { get; private set; } = null!;
+
+                /// <summary>Gets the size of the category receiver.</summary>
+                public Scale Scale { get; private set; } = null!;
+
                 /// <summary>
                 /// Creates a new category receiver after checking all values.
                 /// </summary>
@@ -45,7 +52,12 @@ namespace EditorService.Domain.Entities.SortingGames
                         CategoryReceiverEntity category = new()
                         {
                                 Id = Guid.NewGuid(),
-                                Name = ValidateName(value: name, maxLength: DomainConstants.MAX_CATEGORY_RECEIVER_NAME_LENGTH, fieldName: "Category receiver name")
+                                Name = ValidateName(value: name, maxLength: DomainConstants.MAX_CATEGORY_RECEIVER_NAME_LENGTH, fieldName: "Category receiver name"),
+
+                                // A new category receiver starts in the middle of the screen at normal size.
+                                // The employee moves and resizes it on the editor screen afterwards.
+                                Position = new Position(x: DomainConstants.DEFAULT_RECEIVER_POSITION_PERCENT, y: DomainConstants.DEFAULT_RECEIVER_POSITION_PERCENT),
+                                Scale = Scale.Normal
                         };
 
                         category.UpdateAppearance(color: color, imageId: imageId);
@@ -62,31 +74,66 @@ namespace EditorService.Domain.Entities.SortingGames
                 }
 
                 /// <summary>
-                /// Changes how the category receiver looks on the screen: a color, an image, or both.
+                /// Changes how the category receiver looks: a color, an image, both, or none.
+                /// Without a color or an image, the game shows a default container.
                 /// </summary>
                 /// <param name="color">The new color, or <see langword="null"/>.</param>
-                /// <param name="imageId">The new image identifier, or <see langword="null"/>.</param>
+                /// <param name="imageId">The new image identifier in Content Service, or <see langword="null"/>.</param>
                 internal void UpdateAppearance(string? color, Guid? imageId)
                 {
-                        // Treat an empty color the same as no color.
-                        bool hasColor = !string.IsNullOrWhiteSpace(value: color);
-                        bool hasImage = imageId is not null && imageId != Guid.Empty;
-
-                        // The player must be able to see the category receiver, so it needs a color or an image.
-                        if (!hasColor && !hasImage)
+                        // 1. Color is optional.
+                        if (string.IsNullOrWhiteSpace(value: color))
                         {
-                                throw new DomainValidationException(message: "A category receiver must have a color, an image, or both.");
+                                // No color was given, so the category receiver has no color.
+                                this.Color = null;
+                        }
+                        else
+                        {
+                                // A color was given, so check that it is not too long.
+                                this.Color = ValidateName(value: color, maxLength: DomainConstants.MAX_COLOR_LENGTH, fieldName: "Category receiver color");
                         }
 
-                        // Validate first, then set, so the category receiver is never left half-changed.
-                        string? validatedColor = hasColor
-                                ? ValidateName(value: color!, maxLength: DomainConstants.MAX_COLOR_LENGTH, fieldName: "Category receiver color")
-                                : null;
-
-                        this.Color = validatedColor;
-                        this.ImageId = hasImage ? imageId : null;
+                        // 2. Image is optional.
+                        if (imageId is null || imageId == Guid.Empty)
+                        {
+                                // No image was given, so the category receiver has no image.
+                                this.ImageId = null;
+                        }
+                        else
+                        {
+                                // An image was given, so save it.
+                                this.ImageId = imageId;
+                        }
                 }
 
+                /// <summary>
+                /// Moves the category receiver to a new place on the screen.
+                /// </summary>
+                /// <param name="position">The new position of the middle of the category receiver.</param>
+                internal void MoveTo(Position position)
+                {
+                        // Position checks itself, so we only need to check that it is there.
+                        if (position is null)
+                        {
+                                throw new DomainValidationException(message: "Category receiver position is required.");
+                        }
+
+                        this.Position = position;
+                }
+
+                /// <summary>
+                /// Changes the size of the category receiver.
+                /// </summary>
+                /// <param name="scale">The new size. Scale checks itself.</param>
+                internal void Resize(Scale scale)
+                {
+                        if (scale is null)
+                        {
+                                throw new DomainValidationException(message: "Category receiver size is required.");
+                        }
+
+                        this.Scale = scale;
+                }
                 /// <summary>
                 /// Checks that a text is not empty and not too long, and returns it without spaces at the ends.
                 /// </summary>
@@ -94,6 +141,7 @@ namespace EditorService.Domain.Entities.SortingGames
                 /// <param name="maxLength">The maximum number of characters allowed.</param>
                 /// <param name="fieldName">The name of the field, used in the error message.</param>
                 /// <returns>The trimmed text.</returns>
+
                 private static string ValidateName(string value, int maxLength, string fieldName)
                 {
                         if (string.IsNullOrWhiteSpace(value: value))

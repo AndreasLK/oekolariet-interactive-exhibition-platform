@@ -9,6 +9,10 @@
         </PropertyGroup>
 
         <ItemGroup>
+                <InternalsVisibleTo Include="ContentService.Tests" />
+        </ItemGroup>
+
+        <ItemGroup>
                 <PackageReference Include="Asp.Versioning.Http" Version="10.2.3" />
                 <PackageReference Include="Asp.Versioning.OpenApi" Version="10.2.3" />
                 <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
@@ -23,6 +27,7 @@
                 <ProjectReference Include="..\ContentService.Domain\ContentService.Domain.csproj" />
                 <ProjectReference Include="..\ContentService.Facade\ContentService.Facade.csproj" />
                 <ProjectReference Include="..\ContentService.Infrastructure\ContentService.Infrastructure.csproj" />
+                <ProjectReference Include="..\ContentService.Sdk\ContentService.Sdk.csproj" />
         </ItemGroup>
 
 </Project>

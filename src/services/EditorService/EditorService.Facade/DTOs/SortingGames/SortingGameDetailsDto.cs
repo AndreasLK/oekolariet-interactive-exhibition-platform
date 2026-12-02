@@ -31,5 +31,8 @@ namespace EditorService.Facade.DTOs.SortingGames
 
                 /// <summary>All items in the game. Each item points to its category with CategoryReceiverId.</summary>
                 public required IReadOnlyList<CategoryItemDto> CategoryItems { get; init; }
+
+                /// <summary>How long one round of the game lasts, in seconds.</summary>
+                public required int DurationSeconds { get; init; }
         }
 }

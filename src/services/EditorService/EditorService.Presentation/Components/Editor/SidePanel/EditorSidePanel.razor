@@ -1,0 +1,93 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* The panel to the left of the stage: "Tilføj kategori" and one CategoryCard per category. *@
+<Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <ActionButton Text="+ Tilføj kategori"
+                  Variant="ActionButton.ButtonVariant.Solid"
+                  OnClick="@this.OnAddCategory" />
+
+    @foreach (CategoryReceiverResponse receiver in this.Receivers)
+    {
+        <CategoryCard @key="receiver.Id"
+                      Receiver="@receiver"
+                      Items="@this.ItemsIn(receiverId: receiver.Id)"
+                      SelectedId="@this.SelectedId"
+                      OnSelect="@this.OnSelect"
+                      OnAddItem="@this.OnAddItem"
+                      OnDeleteCategory="@this.OnDeleteCategory"
+                      OnRenameItem="@this.OnRenameItem"
+                      OnDeleteItem="@this.OnDeleteItem"
+                      OnRenameCategory="@this.OnRenameCategory" />
+    }
+    <Divider />
+
+    <GameSettings DurationSeconds="@this.DurationSeconds" OnDurationChanged="@this.OnDurationChanged" />
+
+    @if (this.SelectedReceiver is CategoryReceiverResponse selectedReceiver)
+    {
+        <Divider />
+        <ReceiverSettings Receiver="@selectedReceiver"
+                          OnColorChanged="@(color => this.OnReceiverColorChanged.InvokeAsync(arg: (selectedReceiver.Id, color)))"
+                          OnScaleChanged="@(scale => this.OnReceiverScaleChanged.InvokeAsync(arg: (selectedReceiver.Id, scale)))"
+                          OnNameChanged="@(name => this.OnRenameCategory.InvokeAsync(arg: (selectedReceiver.Id, name)))" />
+    }
+
+    @if (this.SelectedItem is CategoryItemResponse selectedItem)
+    {
+        <Divider />
+        <ItemSettings Item="@selectedItem"
+                      OnScaleChanged="@(scale => this.OnItemScaleChanged.InvokeAsync(arg: (selectedItem.Id, scale)))"
+                      OnSpawnRateChanged="@(rate => this.OnItemSpawnRateChanged.InvokeAsync(arg: (selectedItem.Id, rate.Count, rate.IntervalSeconds)))"
+                      OnNameChanged="@(name => this.OnRenameItem.InvokeAsync(arg: (selectedItem.Id, name)))"
+                      OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: selectedItem.Id))" />
+    }
+</Column>
+
+@code {
+    /// <summary>All categories. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CategoryReceiverResponse> Receivers { get; set; } = [];
+
+    /// <summary>All items. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CategoryItemResponse> Items { get; set; } = [];
+
+    /// <summary>The selected id, or null. Comes DOWN from the page.</summary>
+    [Parameter]
+    public Guid? SelectedId { get; set; }
+
+    /// <summary>"Tilføj kategori" was clicked. Goes UP.</summary>
+    [Parameter] public EventCallback OnAddCategory { get; set; }
+
+    // The other events are passed straight UP from CategoryCard and the settings to the page.
+    [Parameter] public EventCallback<Guid> OnSelect { get; set; }
+    [Parameter] public EventCallback<Guid> OnAddItem { get; set; }
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameCategory { get; set; }
+    [Parameter] public EventCallback<Guid> OnDeleteCategory { get; set; }
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameItem { get; set; }
+    [Parameter] public EventCallback<Guid> OnDeleteItem { get; set; }
+
+    /// <summary>The game duration in seconds. Comes DOWN from the page.</summary>
+    [Parameter]
+    public int DurationSeconds { get; set; }
+
+    // Settings events, passed UP to the page with the id of what was changed.
+    [Parameter] public EventCallback<int> OnDurationChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, string Color)> OnReceiverColorChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnReceiverScaleChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnItemScaleChanged { get; set; }
+    [Parameter] public EventCallback<(Guid Id, int Count, int IntervalSeconds)> OnItemSpawnRateChanged { get; set; }
+
+    /// <summary>The selected category, or null if something else is selected.</summary>
+    private CategoryReceiverResponse? SelectedReceiver => this.Receivers.FirstOrDefault(predicate: receiver => receiver.Id == this.SelectedId);
+
+    /// <summary>The selected item, or null if something else is selected.</summary>
+    private CategoryItemResponse? SelectedItem => this.Items.FirstOrDefault(predicate: item => item.Id == this.SelectedId);
+
+    /// <summary>The items that belong to one category.</summary>
+    private IReadOnlyList<CategoryItemResponse> ItemsIn(Guid receiverId)
+    {
+        return this.Items.Where(predicate: item => item.CategoryReceiverId == receiverId).ToList();
+    }
+}

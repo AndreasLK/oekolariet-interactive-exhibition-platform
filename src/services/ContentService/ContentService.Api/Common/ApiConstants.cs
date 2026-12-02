@@ -196,6 +196,13 @@ internal static class ApiConstants
         public const string INLINE_DISPOSITION_TYPE = "inline";
 
         /// <summary>
+        /// Restrictive Content-Security-Policy applied to SVG responses to block script execution and external fetches on direct navigation.
+        /// </summary>
+        // Pro: Neutralizes script execution, external resource loads, and base-URI hijacking even if a user navigates directly to /content or /preview.
+        // Con: Allows 'unsafe-inline' styles so sanitized SVG <style> / style="..." rules render; raster-in-SVG external images remain blocked.
+        public const string SVG_CONTENT_SECURITY_POLICY_HEADER_VALUE = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; sandbox";
+
+        /// <summary>
         /// Distinguishes client-aborted image downloads from server faults so cancelled streams do not pollute 5xx error logs or metrics.
         /// </summary>
         public const int CLIENT_CLOSED_REQUEST_STATUS_CODE = 499;
