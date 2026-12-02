@@ -25,9 +25,22 @@
         flex-shrink: 0;
 }
 
-/* The name takes the free space, so the rate is pushed to the right edge. */
+/* The name takes the free space, so the rate is pushed to the right edge.
+   min-width:0 lets a long name be cut with "…" instead of pushing the rest out. */
 .name {
         flex: 1;
+        min-width: 0;
+}
+
+/* The trash can is hidden but keeps its place, so the row does not jump when it appears. */
+.delete {
+        visibility: hidden;
+}
+
+/* Shown when the mouse is over the row, or when the row is selected (touch screens have no hover). */
+.item-row:hover .delete,
+.item-row.selected .delete {
+        visibility: visible;
 }
 
 .rate {

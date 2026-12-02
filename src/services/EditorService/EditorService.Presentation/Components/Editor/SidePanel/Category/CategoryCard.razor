@@ -10,7 +10,8 @@
                         OnToggle="@this.ToggleOpen"
                         OnSelect="@(() => this.OnSelect.InvokeAsync(arg: this.Receiver.Id))"
                         OnDelete="@(() => this.OnDeleteCategory.InvokeAsync(arg: this.Receiver.Id))"
-                        OnAddItem="@(() => this.OnAddItem.InvokeAsync(arg: this.Receiver.Id))" />
+                        OnAddItem="@(() => this.OnAddItem.InvokeAsync(arg: this.Receiver.Id))"
+                        OnRename="@(name => this.OnRenameCategory.InvokeAsync(arg: (this.Receiver.Id, name)))" />
 
     @if (this._isOpen)
     {
@@ -20,7 +21,9 @@
                 <ItemRow @key="item.Id"
                          Item="@item"
                          IsSelected="@(item.Id == this.SelectedId)"
-                         OnSelect="@(() => this.OnSelect.InvokeAsync(arg: item.Id))" />
+                         OnSelect="@(() => this.OnSelect.InvokeAsync(arg: item.Id))"
+                         OnRename="@(name => this.OnRenameItem.InvokeAsync(arg: (item.Id, name)))"
+                         OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: item.Id))" />
             }
         </div>
     }
@@ -47,6 +50,15 @@
 
     /// <summary>The delete button was clicked. Goes UP with the category's id.</summary>
     [Parameter] public EventCallback<Guid> OnDeleteCategory { get; set; }
+
+    /// <summary>An item got a new name. Goes UP with its id and the name.</summary>
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameItem { get; set; }
+
+    /// <summary>An item should be deleted. Goes UP with its id.</summary>
+    [Parameter] public EventCallback<Guid> OnDeleteItem { get; set; }
+
+    /// <summary>The category got a new name. Goes UP with its id and the name.</summary>
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameCategory { get; set; }
 
     // UI state: is the card folded out? Starts closed, like in the mockup.
     private bool _isOpen;
