@@ -1,0 +1,50 @@
+@* An "Are you sure?" box on top of the page, built on the UI library's Modal.
+   Escape, clicking the backdrop or "Annuller" cancels. It does not know what is being confirmed. *@
+<Modal IsOpen="@this.IsOpen" IsOpenChanged="@this.HandleOpenChangedAsync" Title="@this.Title">
+    <ChildContent>
+        <Text Value="@this.Message" Variant="TypographyVariant.Body" />
+    </ChildContent>
+    <FooterContent>
+        <Row Gap="0.5rem" HorizontalArrangement="Arrangement.End" Modifier="@UIModifier.New.FillMaxWidth()">
+            <ActionButton Text="Annuller" Variant="ActionButton.ButtonVariant.Outline" OnClick="@this.OnCancel" />
+            <ActionButton Text="@this.ConfirmText" Variant="ActionButton.ButtonVariant.Solid" OnClick="@this.OnConfirm" />
+        </Row>
+    </FooterContent>
+</Modal>
+
+@code {
+    /// <summary>True while the box is shown. Comes DOWN from the page.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>The question, e.g. "Slet kategorien "Madaffald"?". Comes DOWN from the page.</summary>
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The text under the question. Comes DOWN from the page.</summary>
+    [Parameter]
+    public string Message { get; set; } = string.Empty;
+
+    /// <summary>The text on the confirm button. Comes DOWN from the page.</summary>
+    [Parameter]
+    public string ConfirmText { get; set; } = "Slet";
+
+    /// <summary>The confirm button was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    /// <summary>"Annuller", Escape or the backdrop was used. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    /// <summary>
+    /// The Modal closes itself on Escape or a backdrop click. That counts as cancel.
+    /// </summary>
+    private async Task HandleOpenChangedAsync(bool isOpen)
+    {
+        if (!isOpen)
+        {
+            await this.OnCancel.InvokeAsync();
+        }
+    }
+}
