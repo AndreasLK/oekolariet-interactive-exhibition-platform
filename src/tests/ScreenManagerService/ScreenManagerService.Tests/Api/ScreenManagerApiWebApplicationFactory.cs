@@ -16,8 +16,8 @@ namespace ScreenManagerService.Tests.Api;
 /// </summary>
 public sealed class ScreenManagerApiWebApplicationFactory : WebApplicationFactory<ScreenManagerApiMarker>
 {
-        /// <summary>Symmetric signing key configured for test Admin JWTs.</summary>
-        public const string TEST_JWT_KEY = "test-signing-key-at-least-32-bytes-long!";
+        /// <summary>Base64-encoded symmetric signing key configured for test Admin JWTs.</summary>
+        public const string TEST_JWT_KEY = "dGVzdC1zaWduaW5nLWtleS1hdC1sZWFzdC0zMi1ieXRlcy1sb25nIQ==";
 
         /// <summary>Internal API key configured for <c>/auth/validate</c> tests.</summary>
         public const string TEST_INTERNAL_API_KEY = "test-internal-api-key";
@@ -41,7 +41,7 @@ public sealed class ScreenManagerApiWebApplicationFactory : WebApplicationFactor
         /// <summary>Creates a signed Admin JWT accepted by <c>ScreenManagerAdmin</c> policy.</summary>
         public static string CreateAdminJwt()
         {
-                SymmetricSecurityKey key = new SymmetricSecurityKey(key: Encoding.UTF8.GetBytes(s: TEST_JWT_KEY));
+                SymmetricSecurityKey key = new SymmetricSecurityKey(key: Convert.FromBase64String(s: TEST_JWT_KEY));
                 SigningCredentials creds = new SigningCredentials(key: key, algorithm: SecurityAlgorithms.HmacSha256);
 
                 JwtSecurityToken token = new JwtSecurityToken(

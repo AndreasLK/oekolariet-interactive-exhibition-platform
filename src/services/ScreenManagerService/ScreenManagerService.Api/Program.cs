@@ -67,7 +67,7 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment())
 {
         app.MapOpenApi().WithDocumentPerVersion();
-        app.UseSwaggerUI(setupAction: options => options.SwaggerEndpoint(url: "/openapi/v1.json", name: "ScreenManagerService v1"));
+        app.UseSwaggerUI(setupAction: options => options.SwaggerEndpoint(url: "../openapi/v1.json", name: "ScreenManagerService v1"));
 }
 
 // Build the shared v1 version set used across every Minimal API endpoint group.

@@ -20,9 +20,6 @@ namespace ScreenManagerService.Infrastructure.Forwarding;
 /// </remarks>
 public static class ReachableUrlValidator
 {
-        /// <summary>Cloud instance metadata link-local IPv4 address (<c>169.254.169.254</c>), unconditionally blocked.</summary>
-        private static readonly IPAddress LINK_LOCAL_METADATA_IP = IPAddress.Parse(ipString: "169.254.169.254");
-
         /// <summary>
         /// Attempts to validate <paramref name="reachableBaseUrl"/> and combine it with <paramref name="targetPath"/>
         /// into a safe absolute HTTP/HTTPS <see cref="Uri"/>.
@@ -96,40 +93,67 @@ public static class ReachableUrlValidator
                         return !allowPrivateNetworks && uri.Host.Equals(value: "localhost", comparisonType: StringComparison.OrdinalIgnoreCase);
                 }
 
-                // Unconditionally block cloud IMDS link-local IP (169.254.169.254), even in LAN/private-network deployments.
-                if (ip.Equals(comparand: LINK_LOCAL_METADATA_IP))
+                // Unwrap IPv4-mapped IPv6 literals (e.g., ::ffff:169.254.169.254) so IPv4 link-local/private checks cannot be bypassed.
+                if (ip.IsIPv4MappedToIPv6)
+                {
+                        ip = ip.MapToIPv4();
+                }
+
+                // Unconditionally block link-local / cloud IMDS ranges (169.254.0.0/16 and IPv6 fe80::/10), even on private LANs.
+                if (IsLinkLocalAddress(ip: ip))
                 {
                         return true;
                 }
 
-                // Allow loopback and RFC 1918 addresses when exhibition screens reside on private LAN/VPN subnets.
+                // Allow loopback and private LAN ranges when exhibition screens reside on private LAN/VPN subnets.
                 if (allowPrivateNetworks)
                 {
                         return false;
                 }
 
-                // IPAddress.IsLoopback covers both 127.0.0.0/8 and IPv6 ::1; IsPrivateIpv4 handles RFC 1918 IPv4 literals
-                // (IPv6 ULA/link-local and IPv4-mapped IPv6 literals are outside this check).
-                return IPAddress.IsLoopback(address: ip) || IsPrivateIpv4(ip: ip);
+                return IPAddress.IsLoopback(address: ip) || IsPrivateOrReservedAddress(ip: ip);
         }
 
         /// <summary>
-        /// Checks whether <paramref name="ip"/> falls within RFC 1918 private IPv4 address blocks.
+        /// Checks whether <paramref name="ip"/> is a link-local address (<c>169.254.0.0/16</c> or IPv6 <c>fe80::/10</c>).
         /// </summary>
-        /// <param name="ip">The parsed literal <see cref="IPAddress"/>.</param>
-        /// <returns><see langword="true"/> for <c>10.0.0.0/8</c>, <c>172.16.0.0/12</c>, or <c>192.168.0.0/16</c>; otherwise <see langword="false"/>.</returns>
-        private static bool IsPrivateIpv4(IPAddress ip)
+        private static bool IsLinkLocalAddress(IPAddress ip)
         {
-                byte[] bytes = ip.GetAddressBytes();
+                if (ip.IsIPv6LinkLocal)
+                {
+                        return true;
+                }
 
-                // Guard against IPv6 (16-byte) addresses; RFC 1918 ranges apply strictly to 4-byte IPv4 addresses.
+                byte[] bytes = ip.GetAddressBytes();
+                return bytes.Length == 4 && bytes[0] == 169 && bytes[1] == 254;
+        }
+
+        /// <summary>
+        /// Checks whether <paramref name="ip"/> falls within RFC 1918, CGNAT (<c>100.64.0.0/10</c>), <c>0.0.0.0/8</c>, or IPv6 ULA/site-local ranges.
+        /// </summary>
+        private static bool IsPrivateOrReservedAddress(IPAddress ip)
+        {
+                if (ip.IsIPv6SiteLocal)
+                {
+                        return true;
+                }
+
+                byte[] bytes = ip.GetAddressBytes();
+                if (bytes.Length == 16)
+                {
+                        // Match IPv6 Unique Local Addresses (fc00::/7).
+                        return (bytes[0] & 0xFE) == 0xFC;
+                }
+
                 if (bytes.Length != 4)
                 {
                         return false;
                 }
 
-                // Match 10.0.0.0/8, 172.16.0.0/12 (172.16..172.31), and 192.168.0.0/16.
-                return bytes[0] == 10
+                // Match 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10 (CGNAT), 172.16.0.0/12, and 192.168.0.0/16.
+                return bytes[0] == 0
+                        || bytes[0] == 10
+                        || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
                         || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
                         || (bytes[0] == 192 && bytes[1] == 168);
         }
