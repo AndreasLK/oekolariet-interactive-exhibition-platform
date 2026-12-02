@@ -126,13 +126,9 @@ namespace HighscoreService.Hub.Infrastructure.Repositories
                                 return true;
                         }
 
-                        if (incoming.IsDeleted && !existing.IsDeleted)
-                        {
-                                existing.MarkDeleted(incoming.DeletedAtUtc ?? DateTimeOffset.UtcNow);
-                                existing.AssignSyncSequence(await this._dbContext.AllocateNextSyncSequenceAsync(cancellationToken));
-                                return true;
-                        }
-
+                        // Ignore incoming IsDeleted mutations for existing Hub records: only Hub admins
+                        // are authoritative for global deletions, preventing unauthenticated Screen deletes
+                        // from propagating to the central Hub.
                         return false;
                 }
         }

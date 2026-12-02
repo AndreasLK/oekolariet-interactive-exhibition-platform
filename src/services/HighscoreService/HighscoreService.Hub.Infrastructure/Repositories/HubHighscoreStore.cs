@@ -48,9 +48,27 @@ namespace HighscoreService.Hub.Infrastructure.Repositories
 
                         entity.AssignSyncSequence(await this._dbContext.AllocateNextSyncSequenceAsync(cancellationToken));
                         this._dbContext.Highscores.Add(entity);
-                        await this._dbContext.SaveChangesAsync(cancellationToken);
 
-                        return new HighscoreInsertOutcome(entity, WasInserted: true);
+                        try
+                        {
+                                await this._dbContext.SaveChangesAsync(cancellationToken);
+                                return new HighscoreInsertOutcome(entity, WasInserted: true);
+                        }
+                        catch (DbUpdateException)
+                        {
+                                // Handle concurrent idempotent retries racing past the initial existence check.
+                                this._dbContext.Entry(entity).State = EntityState.Detached;
+                                HighscoreEntity? raced = await this._dbContext.Highscores
+                                        .AsNoTracking()
+                                        .FirstOrDefaultAsync(e => e.Id == entity.Id, cancellationToken);
+
+                                if (raced is not null)
+                                {
+                                        return new HighscoreInsertOutcome(raced, WasInserted: false);
+                                }
+
+                                throw;
+                        }
                 }
 
                 /// <inheritdoc />

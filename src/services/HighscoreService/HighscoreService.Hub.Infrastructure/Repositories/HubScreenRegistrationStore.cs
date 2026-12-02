@@ -39,9 +39,27 @@ namespace HighscoreService.Hub.Infrastructure.Repositories
                         }
 
                         this._dbContext.ScreenRegistrations.Add(registration);
-                        await this._dbContext.SaveChangesAsync(cancellationToken);
 
-                        return new ScreenEnrollmentOutcome(registration, WasCreated: true, PendingCapReached: false);
+                        try
+                        {
+                                await this._dbContext.SaveChangesAsync(cancellationToken);
+                                return new ScreenEnrollmentOutcome(registration, WasCreated: true, PendingCapReached: false);
+                        }
+                        catch (DbUpdateException)
+                        {
+                                // Handle concurrent enrollment retries racing past the initial existence check.
+                                this._dbContext.Entry(registration).State = EntityState.Detached;
+                                ScreenRegistration? raced = await this._dbContext.ScreenRegistrations
+                                        .AsNoTracking()
+                                        .FirstOrDefaultAsync(s => s.ScreenId == registration.ScreenId, cancellationToken);
+
+                                if (raced is not null)
+                                {
+                                        return new ScreenEnrollmentOutcome(raced, WasCreated: false, PendingCapReached: false);
+                                }
+
+                                throw;
+                        }
                 }
 
                 /// <inheritdoc />

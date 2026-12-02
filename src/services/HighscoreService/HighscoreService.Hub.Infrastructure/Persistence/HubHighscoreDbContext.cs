@@ -82,7 +82,18 @@ namespace HighscoreService.Hub.Infrastructure.Persistence
 
                         long? maxScoreSeq = await this.Highscores.MaxAsync(e => (long?)e.SyncSequence, cancellationToken);
                         long? maxTombstoneSeq = await this.GameDeletionTombstones.MaxAsync(t => (long?)t.SyncSequence, cancellationToken);
-                        return Math.Max(maxScoreSeq ?? 0, maxTombstoneSeq ?? 0) + 1;
+                        long trackedMaxScoreSeq = this.ChangeTracker.Entries<HighscoreEntity>()
+                                .Select(e => e.Entity.SyncSequence)
+                                .DefaultIfEmpty(0)
+                                .Max();
+                        long trackedMaxTombstoneSeq = this.ChangeTracker.Entries<GameDeletionTombstone>()
+                                .Select(e => e.Entity.SyncSequence)
+                                .DefaultIfEmpty(0)
+                                .Max();
+
+                        long dbMax = Math.Max(maxScoreSeq ?? 0, maxTombstoneSeq ?? 0);
+                        long trackedMax = Math.Max(trackedMaxScoreSeq, trackedMaxTombstoneSeq);
+                        return Math.Max(dbMax, trackedMax) + 1;
                 }
         }
 }
