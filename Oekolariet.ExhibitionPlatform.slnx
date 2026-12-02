@@ -39,12 +39,23 @@
     <Project Path="src/services/HighscoreService/HighscoreService.Screen.Infrastructure/HighscoreService.Screen.Infrastructure.csproj" />
     <Project Path="src/services/HighscoreService/HighscoreService.Sdk/HighscoreService.Sdk.csproj" />
   </Folder>
+  <Folder Name="/src/Services/ScreenManagerService/">
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerService.Api.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Application/ScreenManagerService.Application.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Domain/ScreenManagerService.Domain.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Facade/ScreenManagerService.Facade.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Infrastructure/ScreenManagerService.Infrastructure.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj" />
+  </Folder>
   <Folder Name="/src/tests/" />
   <Folder Name="/src/tests/ContentService/">
     <Project Path="src/tests/ContentService/ContentService.Tests/ContentService.Tests.csproj" />
   </Folder>
   <Folder Name="/src/tests/HighscoreService/">
     <Project Path="src/tests/HighscoreService/HighscoreService.Tests/HighscoreService.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/tests/ScreenManagerService/">
+    <Project Path="src/tests/ScreenManagerService/ScreenManagerService.Tests/ScreenManagerService.Tests.csproj" />
   </Folder>
   <Folder Name="/src/tests/EditorService/">
     <Project Path="src/tests/EditorService/EditorService.Application.Tests/EditorService.Application.Tests.csproj" />

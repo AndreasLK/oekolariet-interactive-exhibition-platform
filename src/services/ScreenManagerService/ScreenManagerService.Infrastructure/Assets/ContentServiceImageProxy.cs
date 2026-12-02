@@ -53,7 +53,7 @@ public sealed class ContentServiceImageProxy : IContentImageProxy
         {
                 // Do not wrap `download` in a `using` block here: ownership is transferred into ProxiedImageStream
                 // so the underlying HttpResponseMessage and network socket stay open while ASP.NET Core streams bytes to the screen.
-                ContentImageDownload download = await this._imageClient.DownloadImageAsync(
+                ContentImageDownloadResponse download = await this._imageClient.DownloadImageAsync(
                         imageId: imageId,
                         cancellationToken: cancellationToken);
 

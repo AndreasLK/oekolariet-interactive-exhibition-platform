@@ -50,6 +50,11 @@ public static class ScreenAuthSetup
         private const int ENROLL_PERMIT_LIMIT = 15;
 
         /// <summary>
+        /// Minimum HMAC-SHA256 signing key length in bytes.
+        /// </summary>
+        private const int MIN_SIGNING_KEY_BYTES = 32;
+
+        /// <summary>
         /// Registers the dual authentication schemes, authorization policies, and enrollment rate limiter in DI.
         /// </summary>
         /// <param name="services">The service collection to configure.</param>
@@ -111,27 +116,36 @@ public static class ScreenAuthSetup
         /// Configures symmetric HMAC JWT bearer validation parameters from <c>Jwt:*</c> configuration keys.
         /// </summary>
         /// <param name="options">The <see cref="JwtBearerOptions"/> instance to populate.</param>
-        /// <param name="configuration">Application configuration containing optional <c>Jwt:SigningKey</c>, <c>Jwt:Issuer</c>, and <c>Jwt:Audience</c>.</param>
+        /// <param name="configuration">Application configuration supplying Base64-encoded <c>Jwt:SigningKey</c>, <c>Jwt:Issuer</c>, and <c>Jwt:Audience</c>.</param>
         private static void ConfigureJwtBearer(JwtBearerOptions options, IConfiguration configuration)
         {
                 string? signingKey = configuration["Jwt:SigningKey"];
                 string? issuer = configuration["Jwt:Issuer"];
                 string? audience = configuration["Jwt:Audience"];
 
-                // Enable each validation check only when its corresponding config value is provided.
-                // Pros: Local/test hosts can omit or selectively configure Jwt:* keys without failing startup key parsing.
-                // Cons: Omitting Jwt:SigningKey in a deployed environment disables signature verification, so production config must supply it.
+                // Fail closed when Jwt:SigningKey is missing or shorter than 32 bytes so unsigned/forged JWTs are never accepted.
+                if (string.IsNullOrWhiteSpace(value: signingKey))
+                {
+                        throw new InvalidOperationException(message: "Jwt:SigningKey must be configured.");
+                }
+
+                byte[] signingKeyBytes = Convert.FromBase64String(s: signingKey);
+                if (signingKeyBytes.Length < MIN_SIGNING_KEY_BYTES)
+                {
+                        throw new InvalidOperationException(message: $"Jwt:SigningKey must decode to at least {MIN_SIGNING_KEY_BYTES} bytes.");
+                }
+
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
-                        ValidateIssuerSigningKey = !string.IsNullOrWhiteSpace(value: signingKey),
-                        IssuerSigningKey = string.IsNullOrWhiteSpace(value: signingKey)
-                                ? null
-                                : new SymmetricSecurityKey(key: Encoding.UTF8.GetBytes(s: signingKey)),
+                        ValidateIssuerSigningKey = true,
+                        IssuerSigningKey = new SymmetricSecurityKey(key: signingKeyBytes),
                         ValidateIssuer = !string.IsNullOrWhiteSpace(value: issuer),
                         ValidIssuer = issuer,
                         ValidateAudience = !string.IsNullOrWhiteSpace(value: audience),
                         ValidAudience = audience,
-                        ValidateLifetime = true
+                        ValidateLifetime = true,
+                        RequireSignedTokens = true,
+                        RequireExpirationTime = true
                 };
         }
 
