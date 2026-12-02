@@ -115,5 +115,49 @@ public sealed class ScreenManagerApiIntegrationTests : IAsyncLifetime
                 HttpResponseMessage oldTokenRes = await client.SendAsync(request: oldTokenHb, cancellationToken: TestContext.Current.CancellationToken);
                 Assert.Equal(expected: HttpStatusCode.Unauthorized, actual: oldTokenRes.StatusCode);
         }
+
+        /// <summary>
+        /// Verifies <c>PathBase</c>-aware <c>Location</c> headers on enroll/forward and <c>403 Forbidden</c> for non-allowlisted assets.
+        /// </summary>
+        [Fact]
+        public async Task ForwardAndAssetAllowlist_RespectPathBaseAndEnforceAllowlist()
+        {
+                const string PATH_BASE = "/screen-manager";
+                await using ScreenManagerApiWebApplicationFactory factory = new ScreenManagerApiWebApplicationFactory(
+                        connectionString: this._fixture.ConnectionString,
+                        pathBase: PATH_BASE);
+
+                using HttpClient client = factory.CreateClient();
+                string adminJwt = ScreenManagerApiWebApplicationFactory.CreateAdminJwt();
+
+                HttpResponseMessage enrollRes = await client.PostAsJsonAsync(
+                        requestUri: $"{PATH_BASE}/api/v1/screens/enroll",
+                        value: new EnrollScreenRequest("kiosk-pathbase", "AA:BB:CC:DD:EE:22", null, null, null, null, null),
+                        cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.Created, actual: enrollRes.StatusCode);
+                EnrollScreenResponse enrolled = (await enrollRes.Content.ReadFromJsonAsync<EnrollScreenResponse>(cancellationToken: TestContext.Current.CancellationToken))!;
+                Assert.Equal(expected: $"{PATH_BASE}/api/v1/screens/{enrolled.ScreenId}", actual: enrollRes.Headers.Location?.ToString());
+
+                HttpRequestMessage approveReq = new HttpRequestMessage(method: HttpMethod.Post, requestUri: $"{PATH_BASE}/api/v1/screens/{enrolled.ScreenId}/approve");
+                approveReq.Headers.Authorization = new AuthenticationHeaderValue(scheme: "Bearer", parameter: adminJwt);
+                HttpResponseMessage approveRes = await client.SendAsync(request: approveReq, cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.OK, actual: approveRes.StatusCode);
+
+                string bearer = $"scr_{enrolled.ScreenId}.{enrolled.Secret}";
+                HttpRequestMessage assetReq = new HttpRequestMessage(method: HttpMethod.Get, requestUri: $"{PATH_BASE}/api/v1/screens/{enrolled.ScreenId}/assets/{Guid.NewGuid()}");
+                assetReq.Headers.Authorization = new AuthenticationHeaderValue(scheme: "Bearer", parameter: bearer);
+                HttpResponseMessage assetRes = await client.SendAsync(request: assetReq, cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.Forbidden, actual: assetRes.StatusCode);
+
+                HttpRequestMessage forwardReq = new HttpRequestMessage(method: HttpMethod.Post, requestUri: $"{PATH_BASE}/api/v1/screens/{enrolled.ScreenId}/forward")
+                {
+                        Content = JsonContent.Create(inputValue: new ForwardScreenRequest("Reload", "POST", "/api/reload", "{}", null, "QueueOnly", null, false, null))
+                };
+                forwardReq.Headers.Authorization = new AuthenticationHeaderValue(scheme: "Bearer", parameter: adminJwt);
+                HttpResponseMessage forwardRes = await client.SendAsync(request: forwardReq, cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.Accepted, actual: forwardRes.StatusCode);
+                ForwardScreenResponse forwarded = (await forwardRes.Content.ReadFromJsonAsync<ForwardScreenResponse>(cancellationToken: TestContext.Current.CancellationToken))!;
+                Assert.Equal(expected: $"{PATH_BASE}/api/v1/screens/{enrolled.ScreenId}/commands/{forwarded.CommandId}", actual: forwardRes.Headers.Location?.ToString());
+        }
 }
 
