@@ -46,6 +46,7 @@ namespace HighscoreService.Hub.Api.Authentication
 
                 private const int JWT_CLOCK_SKEW_SECONDS = 30;
                 private const int ENROLL_PERMIT_LIMIT_PER_MINUTE = 10;
+                private const int MIN_SIGNING_KEY_BYTES = 32;
 
                 /// <summary>
                 /// Registers Hub authentication schemes, authorization policies, and enrollment rate limiting.
@@ -65,9 +66,16 @@ namespace HighscoreService.Hub.Api.Authentication
                         // so Hub.Api validates tokens using the shared Jwt:SigningKey from configuration/secrets.
                         // Pros: Immediate integration with AuthService without modifying AuthService's token issuer.
                         // Cons: Compromising Hub.Api exposes the symmetric signing key; migrate to ES256/RS256 + JWKS later.
-                        byte[] signingKeyBytes = string.IsNullOrWhiteSpace(signingKeyBase64)
-                                ? []
-                                : Convert.FromBase64String(signingKeyBase64);
+                        if (string.IsNullOrWhiteSpace(signingKeyBase64))
+                        {
+                                throw new InvalidOperationException("Jwt:SigningKey must be configured.");
+                        }
+
+                        byte[] signingKeyBytes = Convert.FromBase64String(signingKeyBase64);
+                        if (signingKeyBytes.Length < MIN_SIGNING_KEY_BYTES)
+                        {
+                                throw new InvalidOperationException($"Jwt:SigningKey must decode to at least {MIN_SIGNING_KEY_BYTES} bytes.");
+                        }
 
                         services.AddAuthentication(options =>
                         {
@@ -109,9 +117,9 @@ namespace HighscoreService.Hub.Api.Authentication
                                         ValidateLifetime = true,
                                         ClockSkew = TimeSpan.FromSeconds(JWT_CLOCK_SKEW_SECONDS),
                                         ValidateIssuerSigningKey = true,
-                                        IssuerSigningKey = signingKeyBytes.Length >= 32
-                                                ? new SymmetricSecurityKey(signingKeyBytes)
-                                                : new SymmetricSecurityKey(Encoding.UTF8.GetBytes("UNCONFIGURED_JWT_SIGNING_KEY_PLACEHOLDER_32B")),
+                                        IssuerSigningKey = new SymmetricSecurityKey(signingKeyBytes),
+                                        RequireSignedTokens = true,
+                                        RequireExpirationTime = true,
                                         RoleClaimType = "role",
                                         NameClaimType = "name"
                                 };

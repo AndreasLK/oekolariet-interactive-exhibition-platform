@@ -192,8 +192,7 @@ namespace HighscoreService.Screen.Infrastructure.Repositories
                                 long nextSeq = await this.GetNextLocalSequenceAsync(cancellationToken);
                                 foreach (GameDeletionTombstone incoming in tombstones)
                                 {
-                                        await this.ApplySingleTombstoneAsync(incoming, nextSeq, cancellationToken);
-                                        nextSeq++;
+                                        nextSeq = await this.ApplySingleTombstoneAsync(incoming, nextSeq, cancellationToken);
                                 }
 
                                 await this._dbContext.SaveChangesAsync(cancellationToken);
@@ -313,7 +312,7 @@ namespace HighscoreService.Screen.Infrastructure.Repositories
                         return false;
                 }
 
-                private async Task ApplySingleTombstoneAsync(
+                private async Task<long> ApplySingleTombstoneAsync(
                         GameDeletionTombstone incoming,
                         long nextSeq,
                         CancellationToken cancellationToken)
@@ -340,6 +339,8 @@ namespace HighscoreService.Screen.Infrastructure.Repositories
                                 entry.MarkDeleted(incoming.DeletedAtUtc);
                                 entry.AssignSyncSequence(nextSeq++);
                         }
+
+                        return nextSeq;
                 }
 
                 private async Task<long> GetNextLocalSequenceAsync(CancellationToken cancellationToken)
