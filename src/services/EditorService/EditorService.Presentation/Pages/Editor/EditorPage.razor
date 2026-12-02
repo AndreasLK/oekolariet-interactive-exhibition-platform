@@ -48,7 +48,9 @@ else if (this._game is not null)
                                 <EditorStage Receivers="@this._game.CategoryReceivers"
                                              Items="@this._game.CategoryItems"
                                              SelectedId="@this._selectedId"
-                                             OnSelect="@this.HandleSelect" />
+                                             OnSelect="@this.HandleSelect"
+                                             OnReceiverMoved="@this.HandleReceiverMovedAsync"
+                                             OnAreaChanged="@this.HandleAreaChangedAsync" />/>
                         </div>
                 </Column>
         </div>
