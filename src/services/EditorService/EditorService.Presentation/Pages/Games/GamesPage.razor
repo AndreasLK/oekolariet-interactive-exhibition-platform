@@ -1,0 +1,45 @@
+@page "/games"
+
+<PageTitle>Spil · Økolariet Editor</PageTitle>
+
+<Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+
+    @* Back to step 1 *@
+    <Row>
+        <ActionButton Text="← Vælg aktivitet"
+                      Variant="ActionButton.ButtonVariant.Outline"
+                      Size="ActionButton.ButtonSize.Small"
+                      OnClick="@this.GoBack" />
+    </Row>
+
+    @* Heading *@
+    <Column Gap="0.5rem">
+        <Text Value="TRIN 2" Variant="TypographyVariant.Caption" Muted="true" />
+        <Text Value="Spil" Variant="TypographyVariant.H1" />
+        <Text Value="Fortsæt med en kladde, se dine publicerede spil, eller opret et nyt."
+              Variant="TypographyVariant.Body"
+              Muted="true" />
+    </Column>
+
+    <CreateGameForm IsCreating="@this._isCreating" OnCreate="@this.HandleCreateAsync" />
+
+    <Divider />
+
+    @* Filter: the page decides which games are sent down to the list *@
+    <Row Gap="0.5rem" Wrap="true">
+        <Pill Text="Alle"
+              Variant="@this.FilterVariant(filter: GameFilter.All)"
+              OnClick="@(() => this.SetFilter(filter: GameFilter.All))" />
+        <Pill Text="Kladder"
+              Variant="@this.FilterVariant(filter: GameFilter.Drafts)"
+              OnClick="@(() => this.SetFilter(filter: GameFilter.Drafts))" />
+        <Pill Text="Publiceret"
+              Variant="@this.FilterVariant(filter: GameFilter.Published)"
+              OnClick="@(() => this.SetFilter(filter: GameFilter.Published))" />
+    </Row>
+
+    <GameList Games="@this.FilteredGames"
+              IsLoading="@this._isLoading"
+              EmptyText="@this.EmptyText"
+              OnOpen="@this.OpenGame" />
+</Column>

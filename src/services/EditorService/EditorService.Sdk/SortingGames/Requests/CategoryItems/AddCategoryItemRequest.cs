@@ -11,5 +11,5 @@ namespace EditorService.Sdk.SortingGames.Requests.CategoryItems
         /// <param name="Name">The name of the item, e.g. "Mælkekarton".</param>
         /// <param name="Explanation">The explanation shown after the item is sorted.</param>
         /// <param name="ImageId">The image of the item in Content Service.</param>
-        public sealed record AddCategoryItemRequest(Guid CategoryReceiverId, string Name, string Explanation, Guid ImageId);
+        public sealed record AddCategoryItemRequest(Guid CategoryReceiverId, string Name, string? Explanation, Guid? ImageId);
 }

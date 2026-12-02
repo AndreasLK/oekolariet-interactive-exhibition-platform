@@ -8,6 +8,7 @@
     <!-- Shown in Swagger. Asp.Versioning.OpenApi reads the title and description from these. -->
     <AssemblyTitle>Editor Service API</AssemblyTitle>
     <Description>Create and edit sorting games and quizzes. Service version $(Version).</Description>
+    <UserSecretsId>e0deea0b-49df-4380-9c48-a913e46638ad</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +18,10 @@
     <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
     <PackageReference Include="Asp.Versioning.OpenApi" Version="10.2.3" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.1" />
   </ItemGroup>
 

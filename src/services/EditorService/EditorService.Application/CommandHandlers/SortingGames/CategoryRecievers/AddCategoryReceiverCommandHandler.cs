@@ -48,7 +48,10 @@ namespace EditorService.Application.CommandHandlers.SortingGames.CategoryRecieve
                                 Id = receiver.Id,
                                 Name = receiver.Name,
                                 Color = receiver.Color,
-                                ImageId = receiver.ImageId
+                                ImageId = receiver.ImageId,
+                                PositionX = receiver.Position.X,
+                                PositionY = receiver.Position.Y,
+                                ScalePercent = receiver.Scale.Percent
                         };
                 }
         }

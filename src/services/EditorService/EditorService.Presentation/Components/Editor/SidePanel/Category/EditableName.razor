@@ -1,0 +1,126 @@
+@* A name that turns into a text field on double-click, like renaming a file in File Explorer.
+   Enter or clicking away saves, Escape cancels. An empty or unchanged name is not sent. *@
+@if (this._isEditing)
+{
+    @* onfocus selects the whole name, so typing replaces it.
+       stopPropagation: clicks in the field must not select the row or fold the card. *@
+    <input @ref="this._input"
+           type="text"
+           class="editable-input"
+           maxlength="@this.MaxLength"
+           value="@this._draft"
+           onfocus="this.select()"
+           @oninput="@this.HandleInput"
+           @onkeydown="@this.HandleKeyDownAsync"
+           @onblur="@this.HandleBlurAsync"
+           @onclick:stopPropagation="true"
+           @ondblclick:stopPropagation="true" />
+}
+else
+{
+    <span class="editable-name" title="Dobbeltklik for at omdøbe" @ondblclick="@this.StartEditing">@this.Name</span>
+}
+
+@code {
+    /// <summary>The saved name. Comes DOWN from the parent.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The longest name allowed, the same as in the domain. Comes DOWN from the parent.</summary>
+    [Parameter]
+    public int MaxLength { get; set; } = 100;
+
+    /// <summary>Raised with the new name. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnRename { get; set; }
+
+    // UI state: is the name being edited right now?
+    private bool _isEditing;
+
+    // True right after the field appears, so it gets the cursor after the next render.
+    private bool _focusPending;
+
+    // The text while the employee types. Not saved until Enter or clicking away.
+    private string _draft = string.Empty;
+
+    private ElementReference _input;
+
+    private void StartEditing()
+    {
+        this._draft = this.Name;
+        this._isEditing = true;
+        this._focusPending = true;
+    }
+
+    /// <summary>
+    /// Puts the cursor in the field. It can only be done after Blazor has drawn the field.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!this._focusPending)
+        {
+            return;
+        }
+
+        this._focusPending = false;
+
+        try
+        {
+            await this._input.FocusAsync();
+        }
+        catch (JSException)
+        {
+            // The field was already removed again, so there is nothing to put the cursor in.
+        }
+    }
+
+    private void HandleInput(ChangeEventArgs args)
+    {
+        this._draft = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await this.SaveAsync();
+        }
+        else if (args.Key == "Escape")
+        {
+            this._isEditing = false;
+        }
+    }
+
+    /// <summary>Clicking away saves. Does nothing if Enter or Escape already ended the editing.</summary>
+    private async Task HandleBlurAsync()
+    {
+        if (!this._isEditing)
+        {
+            return;
+        }
+
+        await this.SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        // Stop editing first, so the blur that follows when the field disappears does nothing.
+        this._isEditing = false;
+
+        string name = this._draft.Trim();
+
+        // An empty name is not allowed by the domain, so it is not sent.
+        if (string.IsNullOrWhiteSpace(value: name))
+        {
+            return;
+        }
+
+        // Nothing changed, so there is nothing to save.
+        if (name == this.Name)
+        {
+            return;
+        }
+
+        await this.OnRename.InvokeAsync(arg: name);
+    }
+}

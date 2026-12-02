@@ -14,5 +14,5 @@ namespace EditorService.Facade.Commands.SortingGames.CategoryItems
         /// <param name="Explanation">The explanation shown after the item is sorted.</param>
         /// <param name="ImageId">The image of the item in Content Service.</param>
         /// <param name="ActorId">The employee making the change.</param>
-        public sealed record AddCategoryItemCommand(Guid GameId, Guid LockToken, Guid CategoryReceiverId, string Name, string Explanation, Guid ImageId, string ActorId);
+        public sealed record AddCategoryItemCommand(Guid GameId, Guid LockToken, Guid CategoryReceiverId, string Name, string? Explanation, Guid? ImageId, string ActorId);
 }

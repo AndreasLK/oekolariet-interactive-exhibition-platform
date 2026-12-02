@@ -1,0 +1,62 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+
+@* One item in a category card: a dot, the name and how often it appears.
+   Click selects, double-click on the name renames, and the trash can deletes. *@
+<div class="item-row @this.SelectedClass" @onclick="@this.HandleClickAsync">
+    <span class="dot"></span>
+    <span class="name">
+        <EditableName Name="@this.Item.Name" MaxLength="100" OnRename="@this.OnRename" />
+    </span>
+    <span class="rate">@this.RateText</span>
+
+    @* Shown on hover or when selected. stopPropagation: deleting must not also select the row. *@
+    <span class="delete" @onclick:stopPropagation="true">
+        <IconButton Title="Slet affald" IsDanger="true" OnClick="@this.OnDelete">
+            <TrashIcon />
+        </IconButton>
+    </span>
+</div>
+
+@code {
+    /// <summary>The item to show. Comes DOWN from the card.</summary>
+    [Parameter, EditorRequired]
+    public CategoryItemResponse Item { get; set; } = default!;
+
+    /// <summary>True when this item is selected. Comes DOWN from the card.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>The row was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnSelect { get; set; }
+
+    /// <summary>The item got a new name. Goes UP with the name.</summary>
+    [Parameter]
+    public EventCallback<string> OnRename { get; set; }
+
+    /// <summary>The trash can was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+
+    // E.g. "3× / 10 s": appears 3 times every 10 seconds.
+    private string RateText => $"{this.Item.SpawnRate.Count}× / {this.Item.SpawnRate.IntervalSeconds} s";
+
+    // The CSS class that gives the selected row its green background.
+    private string SelectedClass
+    {
+        get
+        {
+            if (this.IsSelected)
+            {
+                return "selected";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    private async Task HandleClickAsync()
+    {
+        await this.OnSelect.InvokeAsync();
+    }
+}

@@ -12,7 +12,6 @@
     <Project Path="src/services/ContentService/ContentService.Facade/ContentService.Facade.csproj" />
     <Project Path="src/services/ContentService/ContentService.Infrastructure/ContentService.Infrastructure.csproj" />
     <Project Path="src/services/ContentService/ContentService.Sdk/ContentService.Sdk.csproj" />
-    <Project Path="src/services/ContentService/ContentService.Tests/ContentService.Tests.csproj" />
     <Project Path="src/services/ContentService/ContentService.Web/ContentService.Web.csproj" />
   </Folder>
   <Folder Name="/src/Services/EditorService/">
@@ -41,6 +40,9 @@
     <Project Path="src/services/HighscoreService/HighscoreService.Sdk/HighscoreService.Sdk.csproj" />
   </Folder>
   <Folder Name="/src/tests/" />
+  <Folder Name="/src/tests/ContentService/">
+    <Project Path="src/tests/ContentService/ContentService.Tests/ContentService.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/tests/HighscoreService/">
     <Project Path="src/tests/HighscoreService/HighscoreService.Tests/HighscoreService.Tests.csproj" />
   </Folder>

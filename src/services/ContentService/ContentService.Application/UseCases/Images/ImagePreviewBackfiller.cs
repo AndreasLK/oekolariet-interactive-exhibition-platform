@@ -1,5 +1,6 @@
 using ContentService.Application.Interfaces;
 using ContentService.Application.Models;
+using ContentService.Domain.Common;
 
 namespace ContentService.Application.UseCases.Images;
 
@@ -32,8 +33,15 @@ internal static class ImagePreviewBackfiller
                         throw new KeyNotFoundException($"Binary payload for image '{metadata.Id}' was not found.");
                 }
 
-                // When no preview generator is registered, stream the original image directly.
-                if (previewGenerator is null)
+                bool isSvg = string.Equals(
+                        a: metadata.ContentType,
+                        b: DomainConstants.CONTENT_TYPE_SVG,
+                        comparisonType: StringComparison.OrdinalIgnoreCase);
+
+                // Stream the original payload directly when no generator is registered or when the asset is an SVG.
+                // Pro: Avoids buffering up to 10 MiB into a MemoryStream and failing SkiaSharp SKCodec.Create on every SVG gallery load.
+                // Con: /preview serves the sanitized SVG directly (protected by API-layer SVG CSP headers).
+                if (previewGenerator is null || isSvg)
                 {
                         return new ImageStreamResult(metadata: metadata, content: originalStream);
                 }

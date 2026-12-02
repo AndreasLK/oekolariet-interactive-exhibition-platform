@@ -1,0 +1,116 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* One category as a card: the header, and the items when the card is open.
+   The card owns whether it is open; everything else goes UP with the right id. *@
+<div class="category-card @this.HighlightClass">
+    <CategoryCardHeader Receiver="@this.Receiver"
+                        ItemCount="@this.Items.Count"
+                        IsOpen="@this._isOpen"
+                        OnToggle="@this.ToggleOpen"
+                        OnSelect="@(() => this.OnSelect.InvokeAsync(arg: this.Receiver.Id))"
+                        OnDelete="@(() => this.OnDeleteCategory.InvokeAsync(arg: this.Receiver.Id))"
+                        OnAddItem="@(() => this.OnAddItem.InvokeAsync(arg: this.Receiver.Id))"
+                        OnRename="@(name => this.OnRenameCategory.InvokeAsync(arg: (this.Receiver.Id, name)))" />
+
+    @if (this._isOpen)
+    {
+        <div class="items">
+            @foreach (CategoryItemResponse item in this.Items)
+            {
+                <ItemRow @key="item.Id"
+                         Item="@item"
+                         IsSelected="@(item.Id == this.SelectedId)"
+                         OnSelect="@(() => this.OnSelect.InvokeAsync(arg: item.Id))"
+                         OnRename="@(name => this.OnRenameItem.InvokeAsync(arg: (item.Id, name)))"
+                         OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: item.Id))" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The category to show. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public CategoryReceiverResponse Receiver { get; set; } = default!;
+
+    /// <summary>The items in this category. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CategoryItemResponse> Items { get; set; } = [];
+
+    /// <summary>The selected id, or null. Comes DOWN from the panel.</summary>
+    [Parameter]
+    public Guid? SelectedId { get; set; }
+
+    /// <summary>The category or one of its items was clicked. Goes UP with its id.</summary>
+    [Parameter] public EventCallback<Guid> OnSelect { get; set; }
+
+    /// <summary>"+" was clicked. Goes UP with the category's id.</summary>
+    [Parameter] public EventCallback<Guid> OnAddItem { get; set; }
+
+    /// <summary>The delete button was clicked. Goes UP with the category's id.</summary>
+    [Parameter] public EventCallback<Guid> OnDeleteCategory { get; set; }
+
+    /// <summary>An item got a new name. Goes UP with its id and the name.</summary>
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameItem { get; set; }
+
+    /// <summary>An item should be deleted. Goes UP with its id.</summary>
+    [Parameter] public EventCallback<Guid> OnDeleteItem { get; set; }
+
+    /// <summary>The category got a new name. Goes UP with its id and the name.</summary>
+    [Parameter] public EventCallback<(Guid Id, string Name)> OnRenameCategory { get; set; }
+
+    // UI state: is the card folded out? Starts closed, like in the mockup.
+    private bool _isOpen;
+
+    // The selected id the last time the parameters came in, so we can see when the selection changes.
+    private Guid? _lastSelectedId;
+
+    // True when the category itself or one of its items is selected.
+    private bool SelectionIsInside
+    {
+        get
+        {
+            if (this.SelectedId == this.Receiver.Id)
+            {
+                return true;
+            }
+
+            return this.Items.Any(predicate: item => item.Id == this.SelectedId);
+        }
+    }
+
+    // Green frame when the card is open or holds the selection.
+    private string HighlightClass
+    {
+        get
+        {
+            if (this._isOpen || this.SelectionIsInside)
+            {
+                return "highlighted";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Opens the card once when the selection moves into it, e.g. when an item is clicked on the stage.
+    /// After that the employee decides with the arrow.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        bool selectionChanged = this.SelectedId != this._lastSelectedId;
+        this._lastSelectedId = this.SelectedId;
+
+        if (selectionChanged && this.SelectionIsInside)
+        {
+            this._isOpen = true;
+        }
+    }
+
+    private void ToggleOpen()
+    {
+        this._isOpen = !this._isOpen;
+    }
+}
