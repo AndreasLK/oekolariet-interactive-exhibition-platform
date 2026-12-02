@@ -10,6 +10,7 @@ namespace HighscoreService.Screen.Api.Endpoints.Sync
         public static class ScreenDeltaEndpoint
         {
                 private const int DEFAULT_BATCH_SIZE = 100;
+                private const int MAX_BATCH_SIZE = 1000;
 
                 /// <summary>
                 /// Registers <c>GET /api/v1/highscores/sync/delta</c>.
@@ -36,8 +37,11 @@ namespace HighscoreService.Screen.Api.Endpoints.Sync
                         [FromServices] IScreenDeltaQueries queries,
                         CancellationToken cancellationToken)
                 {
-                        // Apply default batch size when the peer omits the query parameter.
-                        int effectiveSize = batchSize.GetValueOrDefault(DEFAULT_BATCH_SIZE);
+                        // Apply default batch size when the peer omits the query parameter and clamp to safe bounds.
+                        int effectiveSize = Math.Clamp(
+                                value: batchSize.GetValueOrDefault(DEFAULT_BATCH_SIZE),
+                                min: 1,
+                                max: MAX_BATCH_SIZE);
                         IReadOnlyList<HighscoreDto> delta = await queries.GetLocalDeltaAsync(
                                 gameId: gameId,
                                 afterSequence: afterSequence,
