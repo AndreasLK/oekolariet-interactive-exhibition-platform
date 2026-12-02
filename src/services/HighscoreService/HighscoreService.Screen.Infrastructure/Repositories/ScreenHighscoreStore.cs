@@ -39,8 +39,18 @@ namespace HighscoreService.Screen.Infrastructure.Repositories
                                         return new HighscoreInsertOutcome(existing, WasInserted: false);
                                 }
 
+                                // Enforce local game deletion tombstones so late scores for deleted games stay tombstoned.
+                                GameDeletionTombstone? tombstone = await this._dbContext.GameDeletionTombstones
+                                        .AsNoTracking()
+                                        .FirstOrDefaultAsync(t => t.GameId == entity.GameId, cancellationToken);
+
+                                if (tombstone is not null && entity.PlayedAtUtc <= tombstone.DeletedAtUtc)
+                                {
+                                        entity.MarkDeleted(tombstone.DeletedAtUtc);
+                                }
+
                                 // Compute best-effort local rolling rank for named, non-timed-out plays.
-                                if (!entity.RankingAtTimeOfScoring.HasValue && !entity.IsTimedOut && entity.Name is not null)
+                                if (!entity.IsDeleted && !entity.RankingAtTimeOfScoring.HasValue && !entity.IsTimedOut && entity.Name is not null)
                                 {
                                         int rank = await this.ComputeRollingRankAsync(entity, rollingRankingWindowHours, cancellationToken);
                                         entity.AssignRankingAtTimeOfScoring(rank);

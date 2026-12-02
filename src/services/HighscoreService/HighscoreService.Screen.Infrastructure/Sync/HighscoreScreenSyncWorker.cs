@@ -46,7 +46,19 @@ namespace HighscoreService.Screen.Infrastructure.Sync
 
                         while (!stoppingToken.IsCancellationRequested)
                         {
-                                await this.RunSyncCycleAsync(stoppingToken);
+                                try
+                                {
+                                        await this.RunSyncCycleAsync(stoppingToken);
+                                }
+                                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                                {
+                                        break;
+                                }
+                                catch (Exception ex)
+                                {
+                                        this._logger.LogError(ex, "Highscore screen sync cycle failed; will retry after interval.");
+                                }
+
                                 await Task.Delay(interval, stoppingToken);
                         }
                 }
@@ -213,25 +225,36 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                         string? bearerToken,
                         CancellationToken cancellationToken)
                 {
-                        long watermark = await syncStore.GetPullWatermarkAsync(HUB_SOURCE_ID, Guid.Empty, cancellationToken);
                         HttpClient client = this.CreateClient(bearerToken);
+                        long watermark = await syncStore.GetPullWatermarkAsync(HUB_SOURCE_ID, Guid.Empty, cancellationToken);
 
-                        List<TombstonePayload>? tombstones = await client.GetFromJsonAsync<List<TombstonePayload>>(
-                                requestUri: $"{hubBaseUrl}/api/v1/highscores/sync/tombstones?afterSequence={watermark}",
-                                cancellationToken: cancellationToken);
-
-                        if (tombstones is null || tombstones.Count == 0)
+                        while (!cancellationToken.IsCancellationRequested)
                         {
-                                return;
+                                List<TombstonePayload>? tombstones = await client.GetFromJsonAsync<List<TombstonePayload>>(
+                                        requestUri: $"{hubBaseUrl}/api/v1/highscores/sync/tombstones?afterSequence={watermark}",
+                                        cancellationToken: cancellationToken);
+
+                                if (tombstones is null || tombstones.Count == 0)
+                                {
+                                        return;
+                                }
+
+                                List<GameDeletionTombstone> domainTombstones =
+                                [
+                                        .. tombstones.Select(t => GameDeletionTombstone.Create(t.GameId, t.DeletedAtUtc, t.SyncSequence))
+                                ];
+
+                                await syncStore.ApplyGameDeletionTombstonesAsync(domainTombstones, cancellationToken);
+                                long maxSeq = tombstones.Max(t => t.SyncSequence);
+                                await syncStore.SavePullWatermarkAsync(HUB_SOURCE_ID, Guid.Empty, maxSeq, cancellationToken);
+
+                                if (tombstones.Count < this._options.SyncBatchSize || maxSeq <= watermark)
+                                {
+                                        return;
+                                }
+
+                                watermark = maxSeq;
                         }
-
-                        List<GameDeletionTombstone> domainTombstones =
-                        [
-                                .. tombstones.Select(t => GameDeletionTombstone.Create(t.GameId, t.DeletedAtUtc, t.SyncSequence))
-                        ];
-
-                        await syncStore.ApplyGameDeletionTombstonesAsync(domainTombstones, cancellationToken);
-                        await syncStore.SavePullWatermarkAsync(HUB_SOURCE_ID, Guid.Empty, tombstones.Max(t => t.SyncSequence), cancellationToken);
                 }
 
                 private async Task PullFromLanPeersAsync(
@@ -278,21 +301,52 @@ namespace HighscoreService.Screen.Infrastructure.Sync
 
                         foreach (Guid? gameId in targets)
                         {
-                                Guid watermarkKey = gameId ?? Guid.Empty;
-                                long afterSeq = await syncStore.GetPullWatermarkAsync(sourceNodeId, watermarkKey, cancellationToken);
-                                string gameParam = gameId.HasValue ? $"&gameId={gameId.Value}" : string.Empty;
+                                await this.PullTargetDeltaLoopAsync(
+                                        syncStore: syncStore,
+                                        client: client,
+                                        sourceNodeId: sourceNodeId,
+                                        baseUrl: baseUrl,
+                                        gameId: gameId,
+                                        retentionStart: retentionStart,
+                                        cancellationToken: cancellationToken);
+                        }
+                }
+
+                private async Task PullTargetDeltaLoopAsync(
+                        IScreenSyncStore syncStore,
+                        HttpClient client,
+                        string sourceNodeId,
+                        string baseUrl,
+                        Guid? gameId,
+                        DateTimeOffset retentionStart,
+                        CancellationToken cancellationToken)
+                {
+                        Guid watermarkKey = gameId ?? Guid.Empty;
+                        long afterSeq = await syncStore.GetPullWatermarkAsync(sourceNodeId, watermarkKey, cancellationToken);
+                        string gameParam = gameId.HasValue ? $"&gameId={gameId.Value}" : string.Empty;
+
+                        while (!cancellationToken.IsCancellationRequested)
+                        {
                                 string sinceParam = afterSeq == 0 ? $"&sinceUtc={Uri.EscapeDataString(retentionStart.ToString("O"))}" : string.Empty;
                                 string url = $"{baseUrl}/api/v1/highscores/sync/delta?afterSequence={afterSeq}&batchSize={this._options.SyncBatchSize}{gameParam}{sinceParam}";
 
                                 List<HighscoreResult>? deltas = await client.GetFromJsonAsync<List<HighscoreResult>>(url, cancellationToken);
                                 if (deltas is null || deltas.Count == 0)
                                 {
-                                        continue;
+                                        return;
                                 }
 
                                 List<HighscoreEntity> entities = [.. deltas.Select(ToEntity)];
                                 await syncStore.ApplySyncedBatchAsync(entities, cancellationToken);
-                                await syncStore.SavePullWatermarkAsync(sourceNodeId, watermarkKey, deltas.Max(d => d.SyncSequence), cancellationToken);
+                                long maxSeq = deltas.Max(d => d.SyncSequence);
+                                await syncStore.SavePullWatermarkAsync(sourceNodeId, watermarkKey, maxSeq, cancellationToken);
+
+                                if (deltas.Count < this._options.SyncBatchSize || maxSeq <= afterSeq)
+                                {
+                                        return;
+                                }
+
+                                afterSeq = maxSeq;
                         }
                 }
 
