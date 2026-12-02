@@ -13,6 +13,7 @@ namespace HighscoreService.Hub.Api.Endpoints.Sync
         public static class HubSyncEndpoints
         {
                 private const int DEFAULT_BATCH_SIZE = 100;
+                private const int MAX_BATCH_SIZE = 1000;
 
                 /// <summary>
                 /// Registers <c>/api/v1/highscores/sync/batch</c>, <c>/sync/delta</c>, and <c>/sync/tombstones</c>.
@@ -74,7 +75,10 @@ namespace HighscoreService.Hub.Api.Endpoints.Sync
                         [FromServices] IHubSyncQueries queries,
                         CancellationToken cancellationToken)
                 {
-                        int effectiveSize = batchSize.GetValueOrDefault(DEFAULT_BATCH_SIZE);
+                        int effectiveSize = Math.Clamp(
+                                value: batchSize.GetValueOrDefault(DEFAULT_BATCH_SIZE),
+                                min: 1,
+                                max: MAX_BATCH_SIZE);
                         IReadOnlyList<HighscoreDto> delta = await queries.GetDeltaAsync(
                                 gameId: gameId,
                                 afterSequence: afterSequence,
