@@ -62,6 +62,7 @@ public static class ForwardScreenRequestEndpoint
                 Guid id,
                 ForwardScreenRequest request,
                 IDispatchScreenRequestCommandHandler handler,
+                HttpContext httpContext,
                 CancellationToken cancellationToken)
         {
                 DispatchScreenRequest command = ScreenForwardingMapper.ToCommand(screenId: id, request: request);
@@ -72,7 +73,7 @@ public static class ForwardScreenRequestEndpoint
                 // pointing to GetScreenCommandStatusEndpoint (exposed to Blazor WASM via BlazorCorsOptionsSetup).
                 return result.DeliveredVia == DELIVERED_DIRECT
                         ? Results.Ok(value: response)
-                        : Results.Accepted(uri: $"/api/v1/screens/{id}/commands/{result.CommandId}", value: response);
+                        : Results.Accepted(uri: $"{httpContext.Request.PathBase}/api/v1/screens/{id}/commands/{result.CommandId}", value: response);
         }
 }
 
