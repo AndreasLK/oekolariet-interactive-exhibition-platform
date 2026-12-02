@@ -1,0 +1,37 @@
+@* "Størrelse" for a category or an item: a slider from 60 % to 150 %.
+   Saved when the slider is let go, like the other settings. *@
+<CollapsibleSection Title="Størrelse">
+    <Summary>@this.ScalePercent %</Summary>
+    <ChildContent>
+        <input type="range"
+               class="slider"
+               min="@MIN_SCALE"
+               max="@MAX_SCALE"
+               step="@STEP"
+               value="@this.ScalePercent"
+               @onchange="@this.HandleChangedAsync" />
+    </ChildContent>
+</CollapsibleSection>
+
+@code {
+    // The same limits as in the domain (DomainConstants). The domain checks them again.
+    private const int MIN_SCALE = 60;
+    private const int MAX_SCALE = 150;
+    private const int STEP = 5;
+
+    /// <summary>The size in percent of the normal size. Comes DOWN from the settings.</summary>
+    [Parameter]
+    public int ScalePercent { get; set; }
+
+    /// <summary>Raised with the new size in percent. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<int> OnScaleChanged { get; set; }
+
+    private async Task HandleChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int scalePercent))
+        {
+            await this.OnScaleChanged.InvokeAsync(arg: scalePercent);
+        }
+    }
+}

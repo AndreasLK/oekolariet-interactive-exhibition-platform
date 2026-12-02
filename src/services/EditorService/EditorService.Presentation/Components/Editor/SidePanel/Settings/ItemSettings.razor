@@ -7,49 +7,18 @@
         <NameSetting Name="@this.Item.Name" MaxLength="100" OnNameChanged="@this.OnNameChanged" />
     </Column>
 
-    <CollapsibleSection Title="Størrelse">
-        <Summary>@this.Item.ScalePercent %</Summary>
-        <ChildContent>
-            <input type="range" min="@MIN_SCALE" max="@MAX_SCALE" step="5" value="@this.Item.ScalePercent" @onchange="@this.HandleScaleChangedAsync" style="width:100%;" />
-        </ChildContent>
-    </CollapsibleSection>
+    <ScaleSetting ScalePercent="@this.Item.ScalePercent" OnScaleChanged="@this.OnScaleChanged" />
 
-    <CollapsibleSection Title="Antal og område" StartOpen="true">
-        <Summary>@this.Item.SpawnRate.Count× pr. @this.Item.SpawnRate.IntervalSeconds sek.</Summary>
-        <ChildContent>
-            <Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                    <label style="display:flex;flex-direction:column;gap:4px;font-weight:600;">
-                        Antal gange
-                        <input type="number" min="@MIN_COUNT" max="@MAX_COUNT" value="@this.Item.SpawnRate.Count" @onchange="@this.HandleCountChangedAsync" />
-                    </label>
-                    <label style="display:flex;flex-direction:column;gap:4px;font-weight:600;">
-                        Interval (sek.)
-                        <input type="number" min="@MIN_INTERVAL" max="@MAX_INTERVAL" value="@this.Item.SpawnRate.IntervalSeconds" @onchange="@this.HandleIntervalChangedAsync" />
-                    </label>
-                </div>
-                <Text Value="@this.SpawnRateText" Variant="TypographyVariant.Body" />
-                <Text Value="Træk affaldet rundt på spilskærmen, eller træk i hjørnerne på det stiplede område for at ændre, hvor det dukker op."
-                      Variant="TypographyVariant.Caption"
-                      Muted="true" />
-            </Column>
-        </ChildContent>
-    </CollapsibleSection>
+    <SpawnRateSetting ItemName="@this.Item.Name" SpawnRate="@this.Item.SpawnRate" OnSpawnRateChanged="@this.OnSpawnRateChanged" />
+
     <ActionButton Text="Slet affald"
+
                   Variant="ActionButton.ButtonVariant.Outline"
                   Size="ActionButton.ButtonSize.Small"
                   OnClick="@this.OnDelete" />
 </Column>
 
 @code {
-    // The same limits as in the domain (DomainConstants). The domain checks them again.
-    private const int MIN_SCALE = 60;
-    private const int MAX_SCALE = 150;
-    private const int MIN_COUNT = 1;
-    private const int MAX_COUNT = 20;
-    private const int MIN_INTERVAL = 1;
-    private const int MAX_INTERVAL = 120;
-
     /// <summary>The selected item. Comes DOWN from the panel.</summary>
     [Parameter, EditorRequired]
     public CategoryItemResponse Item { get; set; } = default!;
@@ -69,33 +38,4 @@
     /// <summary>"Slet affald" was clicked. Goes UP.</summary>
     [Parameter]
     public EventCallback OnDelete { get; set; }
-
-    // The sentence under the fields, e.g. "<item name> appears 3 times every 10 seconds inside the area"
-    private string SpawnRateText => $"{this.Item.Name} dukker op {this.Item.SpawnRate.Count} gange hver {this.Item.SpawnRate.IntervalSeconds} sekunder inden for området.";
-
-    private async Task HandleScaleChangedAsync(ChangeEventArgs args)
-    {
-        if (int.TryParse(s: args.Value?.ToString(), result: out int scalePercent))
-        {
-            await this.OnScaleChanged.InvokeAsync(arg: scalePercent);
-        }
-    }
-
-    /// <summary>The count changed. The interval is sent unchanged, because they are saved together.</summary>
-    private async Task HandleCountChangedAsync(ChangeEventArgs args)
-    {
-        if (int.TryParse(s: args.Value?.ToString(), result: out int count))
-        {
-            await this.OnSpawnRateChanged.InvokeAsync(arg: (count, this.Item.SpawnRate.IntervalSeconds));
-        }
-    }
-
-    /// <summary>The interval changed. The count is sent unchanged, because they are saved together.</summary>
-    private async Task HandleIntervalChangedAsync(ChangeEventArgs args)
-    {
-        if (int.TryParse(s: args.Value?.ToString(), result: out int intervalSeconds))
-        {
-            await this.OnSpawnRateChanged.InvokeAsync(arg: (this.Item.SpawnRate.Count, intervalSeconds));
-        }
-    }
 }
