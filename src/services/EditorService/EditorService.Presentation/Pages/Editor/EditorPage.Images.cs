@@ -60,14 +60,14 @@ namespace EditorService.Presentation.Pages.Editor
                 }
 
                 /// <summary>An image was chosen in the gallery.</summary>
-                private async Task HandleGalleryImageSelectedAsync(ContentImageMetadata image)
+                private async Task HandleGalleryImageSelectedAsync(ContentImageResponse image)
                 {
                         this._isGalleryOpen = false;
                         await this.SaveImageOnTargetAsync(imageId: image.Id);
                 }
 
                 /// <summary>Images were uploaded from the employee's computer and saved in ContentService.</summary>
-                private async Task HandleUploadCompletedAsync(IReadOnlyList<ContentImageMetadata> uploaded)
+                private async Task HandleUploadCompletedAsync(IReadOnlyList<ContentImageResponse> uploaded)
                 {
                         this._isUploadOpen = false;
 

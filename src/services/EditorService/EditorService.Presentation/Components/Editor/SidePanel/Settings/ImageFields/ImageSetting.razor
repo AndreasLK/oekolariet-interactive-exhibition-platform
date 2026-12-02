@@ -27,7 +27,7 @@
             }
             else
             {
-                @foreach (ContentImageMetadata image in this._suggestions)
+                @foreach (ContentImageResponse image in this._suggestions)
                 {
                     <button type="button"
                             class="@this.ThumbClass(imageId: image.Id)"
@@ -64,7 +64,7 @@
     private const int SUGGESTION_COUNT = 6;
 
     // The quick choices: the newest images in the sorting game's album.
-    private IReadOnlyList<ContentImageMetadata> _suggestions = [];
+    private IReadOnlyList<ContentImageResponse> _suggestions = [];
 
     // True if ContentService could not be reached, e.g. when it is not running or CORS is not set up.
     private bool _loadFailed;
@@ -104,7 +104,7 @@
 
         try
         {
-            ContentPagedResult<ContentImageMetadata> result = await this.ImageClient.ListImagesAsync(query: query);
+            ContentPagedResponse<ContentImageResponse> result = await this.ImageClient.ListImagesAsync(query: query);
             this._suggestions = result.Items;
         }
         catch (HttpRequestException)
@@ -137,7 +137,7 @@
     }
 
     // The image's description for screen readers, or its file name if it has none.
-    private string AltText(ContentImageMetadata image)
+    private string AltText(ContentImageResponse image)
     {
         if (string.IsNullOrWhiteSpace(value: image.AltText))
         {
