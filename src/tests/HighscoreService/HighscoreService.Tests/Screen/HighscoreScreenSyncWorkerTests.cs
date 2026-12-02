@@ -193,5 +193,51 @@ namespace HighscoreService.Tests.Screen
                         Assert.Equal("PeerScore", synced.Name);
                         Assert.Equal(9, store.LastWatermark);
                 }
+
+                /// <summary>
+                /// Verifies <see cref="HighscoreScreenSyncWorker"/> logs and survives unexpected payload exceptions without terminating.
+                /// </summary>
+                [Fact]
+                public async Task ExecuteAsync_SurvivesMalformedJsonResponse_WithoutCrashing()
+                {
+                        // Arrange: Hub returns HTML (200 OK) instead of JSON, triggering JsonException.
+                        StubScreenSyncStore store = new();
+                        ServiceCollection services = new();
+                        services.AddSingleton<IScreenSyncStore>(store);
+                        await using ServiceProvider provider = services.BuildServiceProvider();
+
+                        ScreenSyncOptions options = new()
+                        {
+                                NodeId = "screen-1",
+                                CentralHubBaseUrl = "http://hub.local",
+                                EnableUdpDiscovery = false,
+                                SyncIntervalSeconds = 5
+                        };
+
+                        UdpPeerDiscoveryService peerDiscovery = new(
+                                provider.GetRequiredService<IServiceScopeFactory>(),
+                                Options.Create(options),
+                                NullLogger<UdpPeerDiscoveryService>.Instance);
+
+                        StubHttpClientFactory httpFactory = new(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                                Content = new StringContent("<html>Bad Gateway</html>", Encoding.UTF8, "text/html")
+                        }));
+
+                        HighscoreScreenSyncWorker sut = new(
+                                provider.GetRequiredService<IServiceScopeFactory>(),
+                                httpFactory,
+                                peerDiscovery,
+                                Options.Create(options),
+                                NullLogger<HighscoreScreenSyncWorker>.Instance);
+
+                        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+                        cts.CancelAfter(TimeSpan.FromMilliseconds(200));
+
+                        // Act & Assert: StartAsync/ExecuteAsync should complete cleanly on cancellation without throwing JsonException.
+                        await sut.StartAsync(cts.Token);
+                        await Task.Delay(100, TestContext.Current.CancellationToken);
+                        await sut.StopAsync(TestContext.Current.CancellationToken);
+                }
         }
 }

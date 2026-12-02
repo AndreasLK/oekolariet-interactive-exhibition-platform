@@ -1,3 +1,4 @@
+using HighscoreService.Application.Models;
 using HighscoreService.Domain.Entities;
 using HighscoreService.Screen.Infrastructure.Persistence;
 using HighscoreService.Screen.Infrastructure.Repositories;
@@ -188,6 +189,37 @@ namespace HighscoreService.Tests.Screen
                         // Assert
                         long current = await this._syncStore.GetPullWatermarkAsync("hub", gameId, ct);
                         Assert.Equal(25, current);
+                }
+
+                /// <summary>
+                /// Verifies <see cref="ScreenHighscoreStore.AddIdempotentAsync"/> marks new scores for a tombstoned game as deleted.
+                /// </summary>
+                [Fact]
+                public async Task AddIdempotentAsync_MarksScoreDeleted_WhenGameTombstoneExistsLocally()
+                {
+                        // Arrange
+                        CancellationToken ct = TestContext.Current.CancellationToken;
+                        Guid deletedGameId = Guid.CreateVersion7();
+                        DateTimeOffset deletedAt = DateTimeOffset.UtcNow;
+                        await this._syncStore.ApplyGameDeletionTombstonesAsync(
+                                [GameDeletionTombstone.Create(deletedGameId, deletedAt, syncSequence: 1)],
+                                ct);
+
+                        HighscoreEntity lateLocalScore = HighscoreEntity.Create(
+                                id: Guid.CreateVersion7(),
+                                name: "LatePlayer",
+                                age: 12,
+                                score: 250,
+                                senderMacAddress: "AA:BB:CC:DD:EE:01",
+                                gameId: deletedGameId,
+                                playedAtUtc: deletedAt.AddMinutes(-5));
+
+                        // Act
+                        HighscoreInsertOutcome outcome = await this._highscoreStore.AddIdempotentAsync(lateLocalScore, 5, ct);
+
+                        // Assert
+                        Assert.True(outcome.WasInserted);
+                        Assert.True(outcome.Entity.IsDeleted);
                 }
         }
 }
