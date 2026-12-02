@@ -39,7 +39,8 @@ services:
       ScreenManager__DirectForwardTimeoutSeconds: "${SCREENMANAGER_DIRECT_FORWARD_TIMEOUT_SECONDS:-5}"
       ScreenManager__DefaultCommandTtlSeconds: "${SCREENMANAGER_COMMAND_TTL_SECONDS:-300}"
       ScreenManager__InternalApiKey: "${SCREENMANAGER_INTERNAL_API_KEY:-}"
-      Jwt__SigningKey: "${JWT_SIGNING_KEY:-ZGV2LW9ubHktc2lnbmluZy1rZXktcmVwbGFjZS1pbi1wcm9kdWN0aW9uLTMyYnl0ZXMh}"
+      ContentService__BaseAddress: "${CONTENT_SERVICE_BASE_ADDRESS:-http://content-api:8080}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set}"
       Jwt__Issuer: "${JWT_ISSUER:-Oekolariet.AuthService}"
       Jwt__Audience: "${JWT_AUDIENCE:-Oekolariet.Platform}"
     ports:
