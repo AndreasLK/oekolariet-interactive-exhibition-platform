@@ -12,7 +12,6 @@
     <Project Path="src/services/ContentService/ContentService.Facade/ContentService.Facade.csproj" />
     <Project Path="src/services/ContentService/ContentService.Infrastructure/ContentService.Infrastructure.csproj" />
     <Project Path="src/services/ContentService/ContentService.Sdk/ContentService.Sdk.csproj" />
-    <Project Path="src/services/ContentService/ContentService.Tests/ContentService.Tests.csproj" />
     <Project Path="src/services/ContentService/ContentService.Web/ContentService.Web.csproj" />
   </Folder>
   <Folder Name="/src/Services/EditorService/">
@@ -30,7 +29,34 @@
     <Project Path="src/services/AuthService/AuthService.Domain/AuthService.Domain.csproj" />
     <Project Path="src/services/AuthService/AuthService.Infrastructure/AuthService.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Services/HighscoreService/">
+    <Project Path="src/services/HighscoreService/HighscoreService.Application/HighscoreService.Application.csproj" />
+    <Project Path="src/services/HighscoreService/HighscoreService.Domain/HighscoreService.Domain.csproj" />
+    <Project Path="src/services/HighscoreService/HighscoreService.Facade/HighscoreService.Facade.csproj" />
+    <Project Path="src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj" />
+    <Project Path="src/services/HighscoreService/HighscoreService.Hub.Infrastructure/HighscoreService.Hub.Infrastructure.csproj" />
+    <Project Path="src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj" />
+    <Project Path="src/services/HighscoreService/HighscoreService.Screen.Infrastructure/HighscoreService.Screen.Infrastructure.csproj" />
+    <Project Path="src/services/HighscoreService/HighscoreService.Sdk/HighscoreService.Sdk.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/ScreenManagerService/">
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerService.Api.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Application/ScreenManagerService.Application.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Domain/ScreenManagerService.Domain.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Facade/ScreenManagerService.Facade.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Infrastructure/ScreenManagerService.Infrastructure.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj" />
+  </Folder>
   <Folder Name="/src/tests/" />
+  <Folder Name="/src/tests/ContentService/">
+    <Project Path="src/tests/ContentService/ContentService.Tests/ContentService.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/tests/HighscoreService/">
+    <Project Path="src/tests/HighscoreService/HighscoreService.Tests/HighscoreService.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/tests/ScreenManagerService/">
+    <Project Path="src/tests/ScreenManagerService/ScreenManagerService.Tests/ScreenManagerService.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/tests/EditorService/">
     <Project Path="src/tests/EditorService/EditorService.Application.Tests/EditorService.Application.Tests.csproj" />
     <Project Path="src/tests/EditorService/EditorService.Domain.Tests/EditorService.Domain.Tests.csproj" />

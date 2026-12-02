@@ -1,3 +1,4 @@
+using ContentService.Domain.Common;
 using ContentService.Facade.Dtos;
 using Microsoft.Net.Http.Headers;
 
@@ -44,6 +45,9 @@ internal static class ImageContentResponseHeaders
                 // Prevent browsers from MIME-sniffing binary image responses into executable HTML or script.
                 response.Headers[HeaderNames.XContentTypeOptions] = ApiConstants.CONTENT_TYPE_OPTIONS_NOSNIFF;
 
+                // Both /content and /preview route through ImageStreamResponseWriter -> Configure, so fallback SVG previews inherit CSP protection.
+                ApplySvgSecurityHeadersIfApplicable(response: response, rawContentType: metadata.ContentType);
+
                 // Use FileNameStar so RFC 6266 UTF-8 percent-encoding preserves spaces and Danish/non-ASCII characters safely in HTTP headers.
                 ContentDispositionHeaderValue disposition = new(ApiConstants.INLINE_DISPOSITION_TYPE)
                 {
@@ -61,6 +65,21 @@ internal static class ImageContentResponseHeaders
                 {
                         response.Headers.Append(key: HeaderNames.Vary, value: HeaderNames.Origin);
                 }
+        }
+
+        /// <summary>
+        /// Emits a restrictive <c>Content-Security-Policy</c> header when serving <c>image/svg+xml</c> payloads.
+        /// </summary>
+        private static void ApplySvgSecurityHeadersIfApplicable(HttpResponse response, string? rawContentType)
+        {
+                string mediaType = ExtractMediaType(rawContentType: rawContentType);
+                if (!string.Equals(a: mediaType, b: DomainConstants.CONTENT_TYPE_SVG, comparisonType: StringComparison.OrdinalIgnoreCase))
+                {
+                        return;
+                }
+
+                // Defense in depth: even after upload-time XML sanitization, sandbox direct browser navigation to /content or /preview.
+                response.Headers[HeaderNames.ContentSecurityPolicy] = ApiConstants.SVG_CONTENT_SECURITY_POLICY_HEADER_VALUE;
         }
 }
 

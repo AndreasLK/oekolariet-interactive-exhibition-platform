@@ -6,6 +6,7 @@ COPY ContentService.Domain/ContentService.Domain.csproj ContentService.Domain/
 COPY ContentService.Application/ContentService.Application.csproj ContentService.Application/
 COPY ContentService.Facade/ContentService.Facade.csproj ContentService.Facade/
 COPY ContentService.Infrastructure/ContentService.Infrastructure.csproj ContentService.Infrastructure/
+COPY ContentService.Sdk/ContentService.Sdk.csproj ContentService.Sdk/
 COPY ContentService.Api/ContentService.Api.csproj ContentService.Api/
 RUN dotnet restore ContentService.Api/ContentService.Api.csproj
 

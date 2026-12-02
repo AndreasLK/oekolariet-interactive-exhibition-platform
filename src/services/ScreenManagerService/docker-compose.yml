@@ -1,0 +1,57 @@
+services:
+  screenmanager-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: screenmanager-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${SCREENMANAGER_DB_PASSWORD:-YourStrong!Passw0rd123}"
+      MSSQL_PID: "Express"
+    ports:
+      - "1435:1433"
+    volumes:
+      - screenmanager-db-data:/var/opt/mssql
+    networks:
+      - microservices-net
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  screenmanager-api:
+    build:
+      context: ../../..
+      dockerfile: src/services/ScreenManagerService/Dockerfile
+    container_name: screenmanager-api
+    depends_on:
+      screenmanager-db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
+      ASPNETCORE_URLS: "http://+:8080"
+      PathBase: "${SCREENMANAGER_PATH_BASE:-}"
+      Database__AutoMigrate: "true"
+      ConnectionStrings__ScreenManagerDatabase: "Server=screenmanager-db,1433;Database=ScreenManagerDb;User Id=sa;Password=${SCREENMANAGER_DB_PASSWORD:-YourStrong!Passw0rd123};TrustServerCertificate=True;"
+      Cors__AllowedOrigins__0: "${CORS_ALLOWED_ORIGIN_0:-http://localhost:5000}"
+      ScreenManager__HeartbeatTimeoutSeconds: "${SCREENMANAGER_HEARTBEAT_TIMEOUT_SECONDS:-30}"
+      ScreenManager__HealthCheckIntervalSeconds: "${SCREENMANAGER_HEALTH_CHECK_INTERVAL_SECONDS:-10}"
+      ScreenManager__DirectForwardTimeoutSeconds: "${SCREENMANAGER_DIRECT_FORWARD_TIMEOUT_SECONDS:-5}"
+      ScreenManager__DefaultCommandTtlSeconds: "${SCREENMANAGER_COMMAND_TTL_SECONDS:-300}"
+      ScreenManager__InternalApiKey: "${SCREENMANAGER_INTERNAL_API_KEY:-}"
+      ContentService__BaseAddress: "${CONTENT_SERVICE_BASE_ADDRESS:-http://content-api:8080}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set}"
+      Jwt__Issuer: "${JWT_ISSUER:-Oekolariet.AuthService}"
+      Jwt__Audience: "${JWT_AUDIENCE:-Oekolariet.Platform}"
+    ports:
+      - "5290:8080"
+    networks:
+      - microservices-net
+
+volumes:
+  screenmanager-db-data:
+
+networks:
+  microservices-net:
+    external: true
+

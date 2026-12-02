@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+        <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <Nullable>enable</Nullable>
+                <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        </PropertyGroup>
+
+        <ItemGroup>
+                <PackageReference Include="Asp.Versioning.Http" Version="10.2.3" />
+                <PackageReference Include="Asp.Versioning.OpenApi" Version="10.2.3" />
+                <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+                <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+                <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13">
+                        <PrivateAssets>all</PrivateAssets>
+                        <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+                </PackageReference>
+                <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
+        </ItemGroup>
+
+        <ItemGroup>
+                <ProjectReference Include="..\ScreenManagerService.Application\ScreenManagerService.Application.csproj" />
+                <ProjectReference Include="..\ScreenManagerService.Facade\ScreenManagerService.Facade.csproj" />
+                <ProjectReference Include="..\ScreenManagerService.Infrastructure\ScreenManagerService.Infrastructure.csproj" />
+                <ProjectReference Include="..\ScreenManagerService.Sdk\ScreenManagerService.Sdk.csproj" />
+        </ItemGroup>
+
+</Project>
+

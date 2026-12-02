@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+        <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <Nullable>enable</Nullable>
+                <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        </PropertyGroup>
+
+        <ItemGroup>
+                <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13">
+                        <PrivateAssets>all</PrivateAssets>
+                        <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+                </PackageReference>
+                <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.13" />
+                <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+                <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+        </ItemGroup>
+
+        <ItemGroup>
+                <ProjectReference Include="..\..\ContentService\ContentService.Sdk\ContentService.Sdk.csproj" />
+                <ProjectReference Include="..\ScreenManagerService.Application\ScreenManagerService.Application.csproj" />
+                <ProjectReference Include="..\ScreenManagerService.Domain\ScreenManagerService.Domain.csproj" />
+        </ItemGroup>
+
+</Project>
