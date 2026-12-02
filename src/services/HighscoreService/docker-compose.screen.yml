@@ -16,6 +16,7 @@ services:
       ScreenSync__AdvertisedBaseUrl: ${SCREEN_ADVERTISED_URL:-http://screen-1.local:5281}
       ScreenSync__EnableUdpDiscovery: ${ENABLE_UDP_DISCOVERY:-true}
       ScreenSync__SyncIntervalSeconds: ${SYNC_INTERVAL_SECONDS:-5}
+      ScreenSync__IdentityFilePath: /app/data/screen-identity.json
     ports:
       - "${SCREEN_PORT:-5281}:8080"
     volumes:

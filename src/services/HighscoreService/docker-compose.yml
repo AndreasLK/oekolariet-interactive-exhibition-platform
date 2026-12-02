@@ -53,6 +53,7 @@ services:
       ScreenSync__AdvertisedBaseUrl: http://highscore-screen-1:8080
       ScreenSync__EnableUdpDiscovery: "true"
       ScreenSync__SyncIntervalSeconds: 5
+      ScreenSync__IdentityFilePath: /app/data/screen-identity.json
     ports:
       - "5281:8080"
     volumes:
@@ -76,6 +77,7 @@ services:
       ScreenSync__AdvertisedBaseUrl: http://highscore-screen-2:8080
       ScreenSync__EnableUdpDiscovery: "true"
       ScreenSync__SyncIntervalSeconds: 5
+      ScreenSync__IdentityFilePath: /app/data/screen-identity.json
     ports:
       - "5282:8080"
     volumes:
