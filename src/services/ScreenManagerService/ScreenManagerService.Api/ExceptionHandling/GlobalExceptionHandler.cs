@@ -1,3 +1,5 @@
+using System.Net;
+using ContentService.Sdk.Exceptions;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -113,6 +115,9 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                         ScreenBusyException => (StatusCodes.Status409Conflict, "Screen is busy"),
                         // Map synchronous relay failures to 502 Bad Gateway because ScreenManagerService acted as a proxy to the screen.
                         DirectForwardFailedException => (StatusCodes.Status502BadGateway, "Direct forward failed"),
+                        ContentServiceApiException ex when ex.StatusCode == HttpStatusCode.NotFound => (StatusCodes.Status404NotFound, "Upstream asset not found"),
+                        ContentServiceApiException => (StatusCodes.Status502BadGateway, "Upstream content service failed"),
+                        HttpRequestException => (StatusCodes.Status502BadGateway, "Upstream service unreachable"),
                         _ => (StatusCodes.Status500InternalServerError, "Internal server error")
                 };
         }
