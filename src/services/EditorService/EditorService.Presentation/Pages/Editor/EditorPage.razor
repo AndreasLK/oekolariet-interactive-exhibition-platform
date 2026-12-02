@@ -50,7 +50,9 @@ else if (this._game is not null)
                                              SelectedId="@this._selectedId"
                                              OnSelect="@this.HandleSelect"
                                              OnReceiverMoved="@this.HandleReceiverMovedAsync"
-                                             OnAreaChanged="@this.HandleAreaChangedAsync" />/>
+                                             OnAreaChanged="@this.HandleAreaChangedAsync"
+                                             Title="@this._game.Title"
+                                             DurationSeconds="@this._game.DurationSeconds" />/>
                         </div>
                 </Column>
         </div>

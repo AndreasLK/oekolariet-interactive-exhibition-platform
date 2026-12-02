@@ -10,6 +10,10 @@
               OnRename="@(name => this.OnRenameCategory.InvokeAsync(arg: (this.Receiver.Id, name)))"
               OnDelete="@(() => this.OnDeleteCategory.InvokeAsync(arg: this.Receiver.Id))">
         <Actions>
+            <ActionButton Text="@this.ToggleText"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          OnClick="@this.ToggleOpen" />
             <ActionButton Text="+ Affald"
                           Variant="ActionButton.ButtonVariant.Outline"
                           Size="ActionButton.ButtonSize.Small"
@@ -17,16 +21,20 @@
         </Actions>
     </PanelRow>
 
-    @foreach (CategoryItemResponse item in this.Items)
+    @* The items are only shown when the category is folded out, or when one of them is selected. *@
+    @if (this.ShowItems)
     {
-        <PanelRow @key="item.Id"
-                  Name="@item.Name"
-                  MaxLength="100"
-                  IsIndented="true"
-                  IsSelected="@(item.Id == this.SelectedId)"
-                  OnSelect="@(() => this.OnSelect.InvokeAsync(arg: item.Id))"
-                  OnRename="@(name => this.OnRenameItem.InvokeAsync(arg: (item.Id, name)))"
-                  OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: item.Id))" />
+        @foreach (CategoryItemResponse item in this.Items)
+        {
+            <PanelRow @key="item.Id"
+                      Name="@item.Name"
+                      MaxLength="100"
+                      IsIndented="true"
+                      IsSelected="@(item.Id == this.SelectedId)"
+                      OnSelect="@(() => this.OnSelect.InvokeAsync(arg: item.Id))"
+                      OnRename="@(name => this.OnRenameItem.InvokeAsync(arg: (item.Id, name)))"
+                      OnDelete="@(() => this.OnDeleteItem.InvokeAsync(arg: item.Id))" />
+        }
     }
 </Column>
 
@@ -60,4 +68,21 @@
 
     /// <summary>An item should be deleted. Goes UP with its id.</summary>
     [Parameter] public EventCallback<Guid> OnDeleteItem { get; set; }
+
+    // UI state: is the category folded out? Starts closed, like in the mockup.
+    private bool _isOpen;
+
+    // An item in this category is selected, e.g. by clicking it on the stage.
+    private bool ContainsSelected => this.Items.Any(predicate: item => item.Id == this.SelectedId);
+
+    // Show the items when the category is open, or when one of them is selected, so the selection can always be seen.
+    private bool ShowItems => this._isOpen || this.ContainsSelected;
+
+    // E.g. "▾ 3" when closed, "▴ 3" when open.
+    private string ToggleText => this.ShowItems ? $"▴ {this.Items.Count}" : $"▾ {this.Items.Count}";
+
+    private void ToggleOpen()
+    {
+        this._isOpen = !this._isOpen;
+    }
 }

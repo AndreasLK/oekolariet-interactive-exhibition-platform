@@ -1,22 +1,24 @@
 @* Game duration: quick choices plus a free number of seconds. Saved as soon as it changes. *@
-<Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
-    <Text Value="Spilletid" Variant="TypographyVariant.Title" />
-
-    <Row Gap="0.5rem" Wrap="true">
-        @foreach ((int seconds, string label) in PRESETS)
-        {
-            <Pill Text="@label"
-                  Variant="@(seconds == this.DurationSeconds ? Pill.PillVariant.Accent : Pill.PillVariant.Neutral)"
-                  OnClick="@(() => this.OnDurationChanged.InvokeAsync(arg: seconds))" />
-        }
-    </Row>
-
-    <label style="display:flex;align-items:center;gap:8px;">
-        Andet:
-        <input type="number" min="@MIN_SECONDS" max="@MAX_SECONDS" value="@this.DurationSeconds" @onchange="@this.HandleCustomChangedAsync" style="width:90px;" />
-        sekunder
-    </label>
-</Column>
+<CollapsibleSection Title="Spilletid">
+    <Summary>@this.DurationText</Summary>
+    <ChildContent>
+        <Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+            <Row Gap="0.5rem" Wrap="true">
+                @foreach ((int seconds, string label) in PRESETS)
+                {
+                    <Pill Text="@label"
+                          Variant="@(seconds == this.DurationSeconds ? Pill.PillVariant.Accent : Pill.PillVariant.Neutral)"
+                          OnClick="@(() => this.OnDurationChanged.InvokeAsync(arg: seconds))" />
+                }
+            </Row>
+            <label style="display:flex;align-items:center;gap:8px;">
+                Andet:
+                <input type="number" min="@MIN_SECONDS" max="@MAX_SECONDS" value="@this.DurationSeconds" @onchange="@this.HandleCustomChangedAsync" style="width:90px;" />
+                sekunder
+            </label>
+        </Column>
+    </ChildContent>
+</CollapsibleSection>
 
 @code {
     // The same limits as in the domain (DomainConstants). The domain checks them again.
@@ -47,6 +49,23 @@
         if (int.TryParse(s: args.Value?.ToString(), result: out int seconds))
         {
             await this.OnDurationChanged.InvokeAsync(arg: seconds);
+        }
+    }
+
+    /// <summary>The summary in the header: the preset's label, or e.g. "75 sek." for a free number.</summary>
+    private string DurationText
+    {
+        get
+        {
+            foreach ((int seconds, string label) in PRESETS)
+            {
+                if (seconds == this.DurationSeconds)
+                {
+                    return label;
+                }
+            }
+
+            return $"{this.DurationSeconds} sek.";
         }
     }
 }

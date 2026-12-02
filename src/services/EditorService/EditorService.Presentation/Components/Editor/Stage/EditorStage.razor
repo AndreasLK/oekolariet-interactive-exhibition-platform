@@ -1,24 +1,28 @@
 @using EditorService.Sdk.SortingGames.Responses.CategoryItems
 @using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
 
-@* The stage. Moving the pointer over it drags what was pressed; releasing it (or leaving the stage) saves. *@
-<div @ref="this._stageElement"
-     style="@STAGE_STYLE"
-     @onpointermove="@this.HandlePointerMove"
-     @onpointerup="@this.HandlePointerUpAsync"
-     @onpointerleave="@this.HandlePointerUpAsync">
+@* The screen: the visitor's top bar, then the play area. Only the play area can be dragged in,
+   so nothing can be placed under the top bar. *@
+<div style="@FRAME_STYLE">
+        <StageHeader Title="@this.Title" DurationSeconds="@this.DurationSeconds" />
 
-    @* Items first, so the categories are drawn on top of the areas. *@
-    @foreach (CategoryItemResponse item in this.Items)
-    {
-        <StageItemArea @key="item.Id"
-                       Item="@item"
-                       Area="@this.AreaFor(item: item)"
-                       IsSelected="@(item.Id == this.SelectedId)"
-                       OnSelect="@this.OnSelect"
-                       OnMoveStart="@(args => this.StartMoveAreaAsync(item: item, args: args))"
-                       OnResizeStart="@(resize => this.StartResizeAreaAsync(item: item, corner: resize.Corner, args: resize.Args))" />
-    }
+        <div @ref="this._stageElement"
+             style="@PLAY_AREA_STYLE"
+             @onpointermove="@this.HandlePointerMove"
+             @onpointerup="@this.HandlePointerUpAsync"
+             @onpointerleave="@this.HandlePointerUpAsync">
+
+        @* Items first, so the categories are drawn on top of the areas. *@
+        @foreach (CategoryItemResponse item in this.Items)
+        {
+            <StageItemArea @key="item.Id"
+                           Item="@item"
+                           Area="@this.AreaFor(item: item)"
+                           IsSelected="@(item.Id == this.SelectedId)"
+                           OnSelect="@this.OnSelect"
+                           OnMoveStart="@(args => this.StartMoveAreaAsync(item: item, args: args))"
+                           OnResizeStart="@(resize => this.StartResizeAreaAsync(item: item, corner: resize.Corner, args: resize.Args))" />
+        }
 
     @foreach (CategoryReceiverResponse receiver in this.Receivers)
     {
@@ -28,5 +32,6 @@
                        IsSelected="@(receiver.Id == this.SelectedId)"
                        OnSelect="@this.OnSelect"
                        OnDragStart="@(args => this.StartMoveReceiverAsync(receiver: receiver, args: args))" />
-    }
+        }
+    </div>
 </div>

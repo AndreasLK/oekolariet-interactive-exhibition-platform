@@ -20,7 +20,13 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 // touch-action:none stops the page from scrolling while dragging on a touch screen.
                 private const string STAGE_STYLE = "position:relative;width:100%;overflow:hidden;border-radius:12px;background:#E8F3EA;"
                         + "touch-action:none;user-select:none;aspect-ratio:" + STAGE_ASPECT_RATIO + ";";
+                // The whole screen. container-type lets the top bar size its text in cqw (percent of the screen's width).
+                private const string FRAME_STYLE = "display:flex;flex-direction:column;width:100%;overflow:hidden;border-radius:12px;"
+                        + "border:4px solid #1E4634;container-type:inline-size;aspect-ratio:" + STAGE_ASPECT_RATIO + ";";
 
+                // The play area under the top bar. All positions are in percent of THIS area, not the whole screen.
+                // touch-action:none stops the page from scrolling while dragging on a touch screen.
+                private const string PLAY_AREA_STYLE = "position:relative;flex:1 1 auto;background:#E8F3EA;touch-action:none;user-select:none;";
                 private ElementReference _stageElement;
                 private IJSObjectReference? _module;
 
@@ -70,6 +76,14 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 /// <summary>An item's area was moved or resized. Goes UP with whole percent.</summary>
                 [Parameter]
                 public EventCallback<(Guid Id, AreaResponse Area)> OnAreaChanged { get; set; }
+
+                /// <summary>The game's title, shown in the top bar. Comes DOWN from the page.</summary>
+                [Parameter, EditorRequired]
+                public string Title { get; set; } = string.Empty;
+
+                /// <summary>The game duration in seconds, shown in the top bar. Comes DOWN from the page.</summary>
+                [Parameter]
+                public int DurationSeconds { get; set; }
 
                 /// <summary>Where to draw a category: the dragged position while it is dragged, else the saved one.</summary>
                 private PositionResponse PositionFor(CategoryReceiverResponse receiver)
