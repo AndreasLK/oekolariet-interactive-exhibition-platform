@@ -4,7 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.2.0</Version>
+    <Version>0.1.0</Version>
     <!-- Shown in Swagger. Asp.Versioning.OpenApi reads the title and description from these. -->
     <AssemblyTitle>Editor Service API</AssemblyTitle>
     <Description>Create and edit sorting games and quizzes. Service version $(Version).</Description>

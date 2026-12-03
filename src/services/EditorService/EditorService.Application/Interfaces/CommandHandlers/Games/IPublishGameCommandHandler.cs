@@ -12,11 +12,11 @@ namespace EditorService.Application.Interfaces.CommandHandlers.Games
         public interface IPublishGameCommandHandler
         {
                 /// <summary>
-                /// Publishes the game, saves it and sends it to the chosen screens. The domain checks that the game is ready.
+                /// Publishes the game and saves it. The domain checks that the game is ready.
                 /// </summary>
-                /// <param name="command">The game, the lock token, who publishes it and the chosen screens.</param>
+                /// <param name="command">The game, the lock token and who publishes it.</param>
                 /// <param name="cancellationToken">Stops the call if the request is cancelled.</param>
-                /// <returns>The game with its new status, and what happened on each screen.</returns>
-                public Task<PublishResultDto> HandleAsync(PublishGameCommand command, CancellationToken cancellationToken);
+                /// <returns>The game with its new status.</returns>
+                public Task<GameDto> HandleAsync(PublishGameCommand command, CancellationToken cancellationToken);
         }
 }
