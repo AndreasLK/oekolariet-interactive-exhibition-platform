@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Refit;
 using ScreenManagerService.Sdk.Exceptions;
+using ScreenManagerService.Sdk.Models.Assets.Responses;
 using ScreenManagerService.Sdk.Models.Screens.Requests;
 using ScreenManagerService.Sdk.Models.Screens.Responses;
 using ScreenManagerService.Sdk.Protocol;
@@ -169,6 +170,47 @@ public sealed class ScreenManagerClient : IScreenManagerClient
                         id: screenId,
                         commandId: commandId,
                         cancellationToken: cancellationToken));
+        }
+
+        /// <inheritdoc/>
+        public async Task<ScreenAssetResponse> GetScreenAssetAsync(Guid screenId, Guid imageId, CancellationToken cancellationToken = default)
+        {
+                // Refit skips ExceptionFactory for Task<HttpResponseMessage>, so map non-2xx responses explicitly via HttpResponseErrorMapper.
+                HttpResponseMessage response = await ExecuteAsync(call: () => this._endpoints.GetScreenAssetAsync(
+                        id: screenId,
+                        imageId: imageId,
+                        cancellationToken: cancellationToken)).ConfigureAwait(continueOnCapturedContext: false);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                        using (response)
+                        {
+                                Exception? mapped = await HttpResponseErrorMapper.CreateExceptionOrNullAsync(response: response)
+                                        .ConfigureAwait(continueOnCapturedContext: false);
+                                throw mapped ?? new ScreenManagerApiException(
+                                        statusCode: response.StatusCode,
+                                        message: $"Screen asset request failed with status {(int)response.StatusCode}.",
+                                        problemDetails: null,
+                                        rawResponseBody: null);
+                        }
+                }
+
+                try
+                {
+                        Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken: cancellationToken)
+                                .ConfigureAwait(continueOnCapturedContext: false);
+
+                        return new ScreenAssetResponse(
+                                response: response,
+                                content: stream,
+                                contentType: response.Content.Headers.ContentType?.MediaType,
+                                contentLength: response.Content.Headers.ContentLength);
+                }
+                catch
+                {
+                        response.Dispose();
+                        throw;
+                }
         }
 
         /// <summary>
