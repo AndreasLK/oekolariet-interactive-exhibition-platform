@@ -22,15 +22,20 @@ namespace HighscoreService.Screen.Infrastructure.Sync
         /// <param name="options">Screen sync options.</param>
         /// <param name="logger">Logger instance.</param>
         /// <param name="identityStore">Optional zero-touch screen identity store for Hub bearer auth.</param>
+        /// <param name="timeProvider">Optional clock abstraction for deterministic backoff and retention timestamps.</param>
         public sealed class HighscoreScreenSyncWorker(
                 IServiceScopeFactory scopeFactory,
                 IHttpClientFactory httpClientFactory,
                 UdpPeerDiscoveryService peerDiscovery,
                 IOptions<ScreenSyncOptions> options,
                 ILogger<HighscoreScreenSyncWorker> logger,
-                ScreenIdentityStore? identityStore = null) : BackgroundService
+                ScreenIdentityStore? identityStore = null,
+                TimeProvider? timeProvider = null) : BackgroundService
         {
                 private const string HUB_SOURCE_ID = "hub";
+                private const int ENROLL_BASE_BACKOFF_SECONDS = 30;
+                private const int ENROLL_MAX_BACKOFF_MINUTES = 15;
+                private const int MAX_BACKOFF_EXPONENT = 10;
 
                 private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
                 private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
@@ -38,6 +43,9 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                 private readonly ScreenSyncOptions _options = options.Value;
                 private readonly ILogger<HighscoreScreenSyncWorker> _logger = logger;
                 private readonly ScreenIdentityStore? _identityStore = identityStore;
+                private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+                private int _consecutiveEnrollAttempts;
+                private DateTimeOffset? _nextEnrollAllowedAtUtc;
 
                 /// <inheritdoc />
                 protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -84,7 +92,7 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                 await this.PullFromLanPeersAsync(syncStore, cancellationToken);
                         }
 
-                        DateTimeOffset retentionCutoff = DateTimeOffset.UtcNow.AddDays(-this._options.RetentionDays);
+                        DateTimeOffset retentionCutoff = this._timeProvider.GetUtcNow().AddDays(-this._options.RetentionDays);
                         await syncStore.PruneExpiredSyncedEntriesAsync(retentionCutoff, cancellationToken);
                 }
 
@@ -117,12 +125,14 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                 await this.PushOutboxToHubAsync(syncStore, hubBase, bearerToken, cancellationToken);
                                 await this.PullHubTombstonesAsync(syncStore, hubBase, bearerToken, cancellationToken);
                                 await this.PullSelectiveDeltasAsync(syncStore, HUB_SOURCE_ID, hubBase, bearerToken, cancellationToken);
+                                this.ResetEnrollmentBackoff();
                                 return true;
                         }
                         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
                         {
-                                // WHY: Auto-enroll on first 401 so non-technical installers never copy API keys or edit .env files.
-                                await this.TryEnrollWithHubAsync(hubBase, cancellationToken);
+                                // WHY: Auto-enroll on 401 with exponential backoff so pending/revoked screens do not hammer
+                                // Hub's 10 req/min /enroll rate limiter while awaiting admin approval.
+                                await this.TryEnrollWithBackoffAsync(hubBase, cancellationToken);
                                 return false;
                         }
                         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -142,6 +152,46 @@ namespace HighscoreService.Screen.Infrastructure.Sync
 
                         ScreenIdentity identity = await this._identityStore.GetOrCreateAsync(cancellationToken);
                         return identity.ToBearerToken();
+                }
+
+                private async Task TryEnrollWithBackoffAsync(string hubBaseUrl, CancellationToken cancellationToken)
+                {
+                        if (!this.CanAttemptEnrollment())
+                        {
+                                if (this._logger.IsEnabled(LogLevel.Debug))
+                                {
+                                        this._logger.LogDebug(
+                                                "Skipping Hub auto-enrollment until {NextAttemptUtc} due to exponential backoff.",
+                                                this._nextEnrollAllowedAtUtc);
+                                }
+
+                                return;
+                        }
+
+                        await this.TryEnrollWithHubAsync(hubBaseUrl, cancellationToken);
+                        this.RecordEnrollmentAttempt();
+                }
+
+                private bool CanAttemptEnrollment()
+                {
+                        return this._nextEnrollAllowedAtUtc is null
+                                || this._timeProvider.GetUtcNow() >= this._nextEnrollAllowedAtUtc.Value;
+                }
+
+                private void RecordEnrollmentAttempt()
+                {
+                        this._consecutiveEnrollAttempts++;
+                        int exponent = Math.Min(this._consecutiveEnrollAttempts - 1, MAX_BACKOFF_EXPONENT);
+                        TimeSpan uncappedDelay = TimeSpan.FromSeconds(ENROLL_BASE_BACKOFF_SECONDS * (1 << exponent));
+                        TimeSpan maxDelay = TimeSpan.FromMinutes(ENROLL_MAX_BACKOFF_MINUTES);
+                        TimeSpan effectiveDelay = uncappedDelay > maxDelay ? maxDelay : uncappedDelay;
+                        this._nextEnrollAllowedAtUtc = this._timeProvider.GetUtcNow().Add(effectiveDelay);
+                }
+
+                private void ResetEnrollmentBackoff()
+                {
+                        this._consecutiveEnrollAttempts = 0;
+                        this._nextEnrollAllowedAtUtc = null;
                 }
 
                 private async Task TryEnrollWithHubAsync(string hubBaseUrl, CancellationToken cancellationToken)
@@ -168,15 +218,25 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                         value: payload,
                                         cancellationToken: cancellationToken);
 
+                                if (response.IsSuccessStatusCode)
+                                {
+                                        this._logger.LogWarning(
+                                                "Screen '{NodeId}' ({ScreenId}) enrolled/checked with Hub (HTTP {StatusCode}) and awaits admin approval; falling back to LAN peers.",
+                                                this._options.NodeId,
+                                                identity.ScreenId,
+                                                (int)response.StatusCode);
+                                        return;
+                                }
+
                                 this._logger.LogWarning(
-                                        "Screen '{NodeId}' ({ScreenId}) enrolled/checked with Hub (HTTP {StatusCode}) and awaits admin approval; falling back to LAN peers.",
+                                        "Screen '{NodeId}' ({ScreenId}) enrollment attempt returned HTTP {StatusCode}; backing off before retrying.",
                                         this._options.NodeId,
                                         identity.ScreenId,
                                         (int)response.StatusCode);
                         }
                         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
                         {
-                                this._logger.LogDebug(ex, "Screen auto-enrollment attempt failed; will retry on next sync cycle.");
+                                this._logger.LogDebug(ex, "Screen auto-enrollment attempt failed; will retry after backoff.");
                         }
                 }
 
@@ -296,7 +356,7 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                 ? this._options.SubscribedGameIds.Select(id => (Guid?)id).ToList()
                                 : [null];
 
-                        DateTimeOffset retentionStart = DateTimeOffset.UtcNow.AddDays(-this._options.RetentionDays);
+                        DateTimeOffset retentionStart = this._timeProvider.GetUtcNow().AddDays(-this._options.RetentionDays);
                         HttpClient client = this.CreateClient(bearerToken);
 
                         foreach (Guid? gameId in targets)
