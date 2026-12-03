@@ -1,3 +1,6 @@
+# Used when the image is built from the root of the repository (see the Dockerfile).
+# Paths are from the root of the repository.
+
 # Build output from Visual Studio. It is built fresh inside the container.
 **/bin/
 **/obj/
@@ -7,7 +10,7 @@
 **/*.user
 
 # Not needed by the Api
-EditorService.Presentation/
+src/services/EditorService/EditorService.Presentation/
 
 # Secrets must never go into an image
 **/.env
