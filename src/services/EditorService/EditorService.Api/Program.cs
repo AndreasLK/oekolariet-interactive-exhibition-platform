@@ -12,7 +12,7 @@ string connectionString = builder.Configuration.GetConnectionString(name: "Edito
 
 builder.Services
         .AddApplication()
-        .AddInfrastructure(connectionString: connectionString, configuration: builder.Configuration);
+        .AddInfrastructure(connectionString: connectionString);
 
 builder.Services.AddControllers(configure: options =>
 {

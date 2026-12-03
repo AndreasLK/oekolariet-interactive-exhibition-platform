@@ -194,44 +194,33 @@ namespace EditorService.Api.Controllers.V1
                 }
 
                 /// <summary>
-                /// Publishes a game and sends it to the chosen exhibition screens.
-                /// When an employee clicks "Udgiv", the domain first checks that the game is ready:
+                /// Publishes a game, so it can be shown in the exhibition.
+                /// When an employee clicks "Publish", the domain first checks that the game is ready:
                 /// it must have a template, at least one category receiver and at least one category item.
                 /// The employee must hold the edit lock, because publishing changes the game.
-                /// The game is saved as published before it is sent, so it stays published even if a screen is down.
-                /// The game and the result for each chosen screen are sent back, so the editor can show
-                /// the new status and a message for each screen.
+                /// The game is sent back, because its status changes from Draft to Published
+                /// and the frontend must show the new status right away.
                 /// </summary>
                 /// <remarks>
-                /// 200 when the game is published, also if some screens did not get it.
-                /// Each screen gets one outcome: Delivered (shows it now), Queued (busy, shown after the round),
-                /// Offline, NotApproved, NotFound or Failed (e.g. ScreenManager did not answer).
-                /// 400 when the game is not ready to be published, or the list of screens is missing.
-                /// 404 when the game does not exist.
-                /// 409 when the lock token is wrong or the game was saved by someone else in the meantime.
+                /// 200 when the game is published. 400 when the game is not ready to be published.
+                /// 404 when the game does not exist. 409 when the lock token is wrong or the game was saved by someone else in the meantime.
                 /// 423 when another employee holds the lock.
                 /// </remarks>
                 /// <param name="gameId">The unique identifier of the game to publish.</param>
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
-                /// <param name="request">The screens to publish to.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
-                /// <returns>The published game and the result for each screen.</returns>
+                /// <returns>The published game.</returns>
                 [HttpPost(template: "{gameId:guid}/publish")]
-                [EndpointSummary(summary: "Publicerer et spil og sender det til de valgte skærme")]
+                [EndpointSummary(summary: "Publicerer et eksisterende spil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status200OK)]
                 [ProducesResponseType(statusCode: StatusCodes.Status400BadRequest)]
                 [ProducesResponseType(statusCode: StatusCodes.Status404NotFound)]
                 [ProducesResponseType(statusCode: StatusCodes.Status409Conflict)]
                 [ProducesResponseType(statusCode: StatusCodes.Status423Locked)]
-                public async Task<ActionResult<PublishResultResponse>> PublishGameAsync(
-                        Guid gameId,
-                        [FromHeader(Name = "X-Lock-Token")] Guid lockToken,
-                        [FromBody] PublishGameRequest request,
-                        CancellationToken cancellationToken)
+                public async Task<ActionResult<GameResponse>> PublishGameAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, CancellationToken cancellationToken)
                 {
-                        PublishGameCommand command = GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId);
-                        PublishResultDto result = await this._publishGame.HandleAsync(command: command, cancellationToken: cancellationToken);
-                        return this.Ok(value: GameMapper.ToResponse(dto: result));
+                        GameDto game = await this._publishGame.HandleAsync(command: new PublishGameCommand(GameId: gameId, LockToken: lockToken, ActorId: this.ActorId), cancellationToken: cancellationToken);
+                        return this.Ok(value: GameMapper.ToResponse(dto: game));
                 }
 
                 /// <summary>
