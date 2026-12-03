@@ -25,8 +25,9 @@ services:
 
   editor-api:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # The root of the repository, because the Api also uses ScreenManagerService.Sdk.
+      context: ../../..
+      dockerfile: src/services/EditorService/Dockerfile
     container_name: editor-api
     environment:
       # Development, so Swagger is shown at /swagger.
