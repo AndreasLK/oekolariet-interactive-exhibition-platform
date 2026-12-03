@@ -1,0 +1,61 @@
+@* A section in the side panel that folds out when its header is clicked, like in the mockup.
+   Shows a short summary on the right while it is closed. *@
+<div class="section">
+    <div class="header" @onclick="@this.Toggle">
+        <span class="title">@this.Title</span>
+        <span class="summary">
+            @this.Summary
+            <span class="@this.ChevronClass">▾</span>
+        </span>
+    </div>
+
+    @if (this._isOpen)
+    {
+        <div class="content">@this.ChildContent</div>
+    }
+</div>
+
+@code {
+    // UI state: open or closed. It is not saved anywhere, so it lives in the component itself.
+    private bool _isOpen;
+
+    /// <summary>The heading, e.g. "Antal og område". Comes DOWN from the parent.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>A short summary shown on the right, e.g. "3× pr. 10 sek.". Comes DOWN from the parent.</summary>
+    [Parameter]
+    public RenderFragment? Summary { get; set; }
+
+    /// <summary>What is shown when the section is open. Comes DOWN from the parent.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>True if the section should start open. Comes DOWN from the parent.</summary>
+    [Parameter]
+    public bool StartOpen { get; set; }
+
+    // The arrow points down when closed and is turned up when open (see the CSS).
+    private string ChevronClass
+    {
+        get
+        {
+            if (this._isOpen)
+            {
+                return "chevron open";
+            }
+
+            return "chevron";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        this._isOpen = this.StartOpen;
+    }
+
+    private void Toggle()
+    {
+        this._isOpen = !this._isOpen;
+    }
+}

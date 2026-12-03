@@ -1,0 +1,101 @@
+@* One activity on the front page, e.g. "Spil". Shows itself and tells the parent when it is chosen. *@
+<Column Gap="0.75rem" Modifier="@this.CardModifier">
+    @if (this.Illustration is not null)
+    {
+        @* Grey and faded when the activity is not ready, so "Spil" stands out. *@
+        <div class="@this.IllustrationClass">@this.Illustration</div>
+    }
+    <Row HorizontalArrangement="Arrangement.SpaceBetween"
+         VerticalAlignment="VerticalAlignment.Center"
+         Gap="0.5rem"
+         Modifier="@UIModifier.New.FillMaxWidth()">
+        <Text Value="@this.Title" Variant="TypographyVariant.Title" />
+        @if (!this.IsAvailable)
+        {
+            <Pill Text="Kommer snart" Variant="Pill.PillVariant.Neutral" />
+        }
+    </Row>
+
+    <Text Value="@this.Description" Variant="TypographyVariant.Body" Muted="true" />
+
+    <ActionButton Text="@this.ButtonText"
+                  Variant="ActionButton.ButtonVariant.Solid"
+                  IsDisabled="@(!this.IsAvailable)"
+                  OnClick="@this.HandleSelectClickedAsync" />
+</Column>
+
+@code {
+    private const double CARD_PADDING_PX = 24;
+    private const double CARD_BORDER_RADIUS_PX = 12;
+    private const double CARD_BORDER_THICKNESS_PX = 2;
+    private const double CARD_MAX_WIDTH_PX = 380;
+
+    /// <summary>The drawing at the top of the card. Comes DOWN from the parent.</summary>
+    [Parameter]
+    public RenderFragment? Illustration { get; set; }
+
+    // A card that is not ready gets a grey, faded drawing (see the CSS).
+    private string IllustrationClass
+    {
+        get
+        {
+            if (this.IsAvailable)
+            {
+                return "illustration";
+            }
+
+            return "illustration unavailable";
+        }
+    }
+
+    // "Vælg" when the activity can be used, otherwise "Ikke klar endnu".
+    private string ButtonText
+    {
+        get
+        {
+            if (this.IsAvailable)
+            {
+                return "Vælg";
+            }
+
+            return "Ikke klar endnu";
+        }
+    }
+
+    /// <summary>The name of the activity, e.g. "Spil". Comes DOWN from the parent.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>One or two sentences about the activity. Comes DOWN from the parent.</summary>
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>The color of the card's border, e.g. "#2E7D32" for games. Comes DOWN from the parent.</summary>
+    [Parameter, EditorRequired]
+    public string AccentColor { get; set; } = string.Empty;
+
+    /// <summary>False when the activity has no editor yet. Comes DOWN from the parent.</summary>
+    [Parameter]
+    public bool IsAvailable { get; set; }
+
+    /// <summary>Raised when the employee chooses this activity. Goes UP to the parent.</summary>
+    [Parameter]
+    public EventCallback OnSelect { get; set; }
+
+    // The card's frame: padding, rounded corners and a border in the activity's color.
+    private UIModifier CardModifier => UIModifier.New
+            .FillMaxWidth()
+            .MaxWidth(px: CARD_MAX_WIDTH_PX)
+            .Padding(uniformPx: CARD_PADDING_PX)
+            .BorderRadius(px: CARD_BORDER_RADIUS_PX)
+            .Border(thicknessPx: CARD_BORDER_THICKNESS_PX, borderColor: this.AccentColor);
+
+    /// <summary>
+    /// Tells the parent that this activity was chosen. The card does not know where it leads.
+    /// </summary>
+    private async Task HandleSelectClickedAsync()
+    {
+        await this.OnSelect.InvokeAsync();
+    }
+
+}

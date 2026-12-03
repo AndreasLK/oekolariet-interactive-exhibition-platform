@@ -1,0 +1,63 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+
+@* Settings for the selected item: name, size, and how often it appears, plus delete. Saved as soon as they change. *@
+<Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <Column Gap="0.5rem">
+        <Text Value="VALGT AFFALD" Variant="TypographyVariant.Caption" Muted="true" />
+        <NameSetting Name="@this.Item.Name" MaxLength="100" OnNameChanged="@this.OnNameChanged" />
+    </Column>
+
+    <ImageSetting ImageId="@this.Item.ImageId"
+                  OnImageChosen="@this.OnImageChosen"
+                  OnBrowseGallery="@this.OnBrowseImages"
+                  OnUploadFromComputer="@this.OnUploadImage"
+                  OnRemove="@this.OnRemoveImage" />
+
+    <ScaleSetting ScalePercent="@this.Item.ScalePercent" OnScaleChanged="@this.OnScaleChanged" />
+
+    <SpawnRateSetting ItemName="@this.Item.Name" SpawnRate="@this.Item.SpawnRate" OnSpawnRateChanged="@this.OnSpawnRateChanged" />
+
+    <ActionButton Text="Slet affald"
+
+                  Variant="ActionButton.ButtonVariant.Outline"
+                  Size="ActionButton.ButtonSize.Small"
+                  OnClick="@this.OnDelete" />
+</Column>
+
+@code {
+    /// <summary>The selected item. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public CategoryItemResponse Item { get; set; } = default!;
+
+    /// <summary>Raised with the new size in percent. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<int> OnScaleChanged { get; set; }
+
+    /// <summary>Raised with the new count and interval. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<(int Count, int IntervalSeconds)> OnSpawnRateChanged { get; set; }
+
+    /// <summary>Raised with the new name. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnNameChanged { get; set; }
+
+    /// <summary>"Slet affald" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+
+    /// <summary>An image was clicked in the quick choices. Goes UP with the image's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnImageChosen { get; set; }
+
+    /// <summary>"Flere billeder…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnBrowseImages { get; set; }
+
+    /// <summary>"Fra din computer…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnUploadImage { get; set; }
+
+    /// <summary>"Fjern billede" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnRemoveImage { get; set; }
+}

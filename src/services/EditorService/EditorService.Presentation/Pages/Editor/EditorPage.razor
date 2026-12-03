@@ -1,0 +1,84 @@
+@page "/games/{GameId:guid}"
+
+<PageTitle>Editor · Økolariet Editor</PageTitle>
+
+@if (this._isLoading)
+{
+        <OrbitalLoader LoadingText="Tager låsen og henter spillet..." />
+}
+else if (this._game is not null)
+{
+        @* Every click, tap or key press inside the editor counts as activity, so the lock is kept. *@
+        <div @onpointerdown="@this.HandleActivity" @onkeydown="@this.HandleActivity">
+                <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                        <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                                <ActionButton Text="← Tilbage til spil"
+                                              Variant="ActionButton.ButtonVariant.Outline"
+                                              Size="ActionButton.ButtonSize.Small"
+                                              OnClick="@this.GoBack" />
+                                <EditLockBanner />
+                        </Row>
+
+                        <Column Gap="0.5rem">
+                                <Text Value="@this._game.Title" Variant="TypographyVariant.H1" />
+                                <Text Value="@this.Summary" Variant="TypographyVariant.Body" Muted="true" />
+                        </Column>
+
+                        <Divider />
+
+                        @* Panel to the left, stage to the right. *@
+                        <div class="editor-grid">
+                                <EditorSidePanel Receivers="@this._game.CategoryReceivers"
+                                                 Items="@this._game.CategoryItems"
+                                                 SelectedId="@this._selectedId"
+                                                 OnSelect="@this.HandleSelect"
+                                                 OnAddCategory="@this.HandleAddCategoryAsync"
+                                                 OnAddItem="@this.HandleAddItemAsync"
+                                                 OnRenameCategory="@this.HandleRenameCategoryAsync"
+                                                 OnDeleteCategory="@this.AskDeleteCategory"
+                                                 OnRenameItem="@this.HandleRenameItemAsync"
+                                                 OnDeleteItem="@this.AskDeleteItem"
+                                                 DurationSeconds="@this._game.DurationSeconds"
+                                                 OnDurationChanged="@this.HandleDurationChangedAsync"
+                                                 OnReceiverColorChanged="@this.HandleReceiverColorChangedAsync"
+                                                 OnReceiverScaleChanged="@this.HandleReceiverScaleChangedAsync"
+                                                 OnItemScaleChanged="@this.HandleItemScaleChangedAsync"
+                                                 OnItemSpawnRateChanged="@this.HandleItemSpawnRateChangedAsync"
+                                                 OnImageChosen="@this.HandleImageChosenAsync"
+                                                 OnImageRemoved="@this.HandleImageRemovedAsync"
+                                                 OnBrowseImages="@this.OpenGallery"
+                                                 OnUploadImage="@this.OpenUpload" />
+
+                                <EditorStage Receivers="@this._game.CategoryReceivers"
+                                             Items="@this._game.CategoryItems"
+                                             SelectedId="@this._selectedId"
+                                             OnSelect="@this.HandleSelect"
+                                             OnReceiverMoved="@this.HandleReceiverMovedAsync"
+                                             OnAreaChanged="@this.HandleAreaChangedAsync"
+                                             Title="@this._game.Title"
+                                             DurationSeconds="@this._game.DurationSeconds" />
+
+                              
+                        </div>
+                </Column>
+                            @* The "Are you sure?" box, for an item or receiver. Open while a delete is waiting for an answer. *@
+                            <ConfirmDialog IsOpen="@(this._pendingDelete is not null)"
+                                           Title="@(this._pendingDelete?.Title ?? string.Empty)"
+                                           Message="@(this._pendingDelete?.Message ?? string.Empty)"
+                                           OnConfirm="@this.ConfirmDeleteAsync"
+                                           OnCancel="@this.CancelDelete" />
+
+                  @* ContentService's gallery: browse albums and choose an image. *@
+                  <ContentImagePickerModal IsOpen="@this._isGalleryOpen"
+                                           IsOpenChanged="@this.HandleGalleryOpenChanged"
+                                           Title="Vælg billede"
+                                           DefaultAlbumPath="@ImageAlbums.SORTING_GAME"
+                                           OnImageSelected="@this.HandleGalleryImageSelectedAsync" />
+                  
+                  @* ContentService's upload box: choose files on the employee's own computer; they are saved in ContentService. *@
+                  <ContentImageUploadModal IsOpen="@this._isUploadOpen"
+                                           IsOpenChanged="@this.HandleUploadOpenChanged"
+                                           DefaultAlbumPath="@ImageAlbums.SORTING_GAME"
+                                           OnUploadCompleted="@this.HandleUploadCompletedAsync" />
+        </div>
+}

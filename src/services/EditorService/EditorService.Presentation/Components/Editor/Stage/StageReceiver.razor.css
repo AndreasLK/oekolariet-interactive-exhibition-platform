@@ -1,0 +1,30 @@
+/* One bin on the stage. The stage is the visitor's screen, so it keeps its own colors.
+   Its place and width come from the data and are set in style.
+   translate(-50%,-50%) because the position is the MIDDLE of the bin. */
+.receiver {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        cursor: grab;
+}
+
+        .receiver.selected {
+                outline: 3px solid #2563EB;
+                outline-offset: 4px;
+                border-radius: 8px;
+        }
+
+/* pointer-events:none so pressing the drawing still drags the bin. */
+.bin {
+        display: block;
+        width: 100%;
+        height: auto;
+        pointer-events: none;
+}
+
+.name {
+        margin-top: 4px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #1F2A24;
+}

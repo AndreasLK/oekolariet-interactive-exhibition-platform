@@ -66,6 +66,7 @@ namespace EditorService.Domain.Entities
 
                         // 3. The caller already holds the lock: renew it and return the same token.
                         this.EditLock.Renew(now: now);
+                        this.RenewConcurrencyStamp();
                         return this.EditLock.LockToken;
 
                 }
@@ -79,6 +80,7 @@ namespace EditorService.Domain.Entities
                 {
                         EditLockEntity editLock = this.EnsureLockHeld(lockToken: lockToken, now: now);
                         editLock.Renew(now: now);
+                        this.RenewConcurrencyStamp();
                 }
 
                 /// <summary>
@@ -93,6 +95,7 @@ namespace EditorService.Domain.Entities
                         }
 
                         this.EditLock = null;
+                        this.RenewConcurrencyStamp();
                 }
 
                 /// <summary>
@@ -158,6 +161,17 @@ namespace EditorService.Domain.Entities
                         this.Status = GameStatus.Published;
                         this.PublishedAt = now;
                         this.MarkModified(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Checks that the game may be deleted. Deleting it from the database is done by the application layer.
+                /// </summary>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="now">The current UTC time.</param>
+                /// <exception cref="EditLockRequiredException">Thrown when the caller does not hold a valid lock.</exception>
+                public void EnsureCanBeDeleted(Guid lockToken, DateTimeOffset now)
+                {
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
                 }
 
                 /// <summary>

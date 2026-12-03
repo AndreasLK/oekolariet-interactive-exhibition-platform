@@ -1,0 +1,37 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* The screen: the visitor's top bar, then the play area. Only the play area can be dragged in,
+   so nothing can be placed under the top bar. *@
+<div class="frame">
+        <StageHeader Title="@this.Title" DurationSeconds="@this.DurationSeconds" />
+
+        <div @ref="this._stageElement"
+             class="play-area"
+             @onpointermove="@this.HandlePointerMove"
+             @onpointerup="@this.HandlePointerUpAsync"
+             @onpointerleave="@this.HandlePointerUpAsync">
+
+        @* Items first, so the categories are drawn on top of the areas. *@
+        @foreach (CategoryItemResponse item in this.Items)
+        {
+            <StageItemArea @key="item.Id"
+                           Item="@item"
+                           Area="@this.AreaFor(item: item)"
+                           IsSelected="@(item.Id == this.SelectedId)"
+                           OnSelect="@this.OnSelect"
+                           OnMoveStart="@(args => this.StartMoveAreaAsync(item: item, args: args))"
+                           OnResizeStart="@(resize => this.StartResizeAreaAsync(item: item, corner: resize.Corner, args: resize.Args))" />
+        }
+
+    @foreach (CategoryReceiverResponse receiver in this.Receivers)
+    {
+        <StageReceiver @key="receiver.Id"
+                       Receiver="@receiver"
+                       Position="@this.PositionFor(receiver: receiver)"
+                       IsSelected="@(receiver.Id == this.SelectedId)"
+                       OnSelect="@this.OnSelect"
+                       OnDragStart="@(args => this.StartMoveReceiverAsync(receiver: receiver, args: args))" />
+        }
+    </div>
+</div>

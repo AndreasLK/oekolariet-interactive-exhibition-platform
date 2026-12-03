@@ -1,0 +1,14 @@
+/* The two number fields side by side. */
+.fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+}
+
+/* A label above its number field. */
+.field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-weight: 600;
+}

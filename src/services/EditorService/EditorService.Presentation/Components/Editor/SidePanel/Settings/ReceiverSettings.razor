@@ -1,0 +1,53 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* Settings for the selected category: name, color and size. Saved as soon as they change. *@
+<Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+    <Column Gap="0.5rem">
+        <Text Value="VALGT SKRALDESPAND" Variant="TypographyVariant.Caption" Muted="true" />
+        <NameSetting Name="@this.Receiver.Name" MaxLength="50" OnNameChanged="@this.OnNameChanged" />
+    </Column>
+
+    <ImageSetting ImageId="@this.Receiver.ImageId"
+                  OnImageChosen="@this.OnImageChosen"
+                  OnBrowseGallery="@this.OnBrowseImages"
+                  OnUploadFromComputer="@this.OnUploadImage"
+                  OnRemove="@this.OnRemoveImage" />
+
+    <ColorSetting Color="@this.Receiver.Color" OnColorChanged="@this.OnColorChanged" />
+
+    <ScaleSetting ScalePercent="@this.Receiver.ScalePercent" OnScaleChanged="@this.OnScaleChanged" />
+</Column>
+
+@code {
+    /// <summary>The selected category. Comes DOWN from the panel.</summary>
+    [Parameter, EditorRequired]
+    public CategoryReceiverResponse Receiver { get; set; } = default!;
+
+    /// <summary>Raised with the new color, e.g. "#2E7D32". Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnColorChanged { get; set; }
+
+    /// <summary>Raised with the new size in percent. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<int> OnScaleChanged { get; set; }
+
+    /// <summary>Raised with the new name. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<string> OnNameChanged { get; set; }
+
+    /// <summary>An image was clicked in the quick choices. Goes UP with the image's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnImageChosen { get; set; }
+
+    /// <summary>"Flere billeder…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnBrowseImages { get; set; }
+
+    /// <summary>"Fra din computer…" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnUploadImage { get; set; }
+
+    /// <summary>"Fjern billede" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnRemoveImage { get; set; }
+}

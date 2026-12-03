@@ -1,0 +1,35 @@
+/* The color choices. Layout is ours; the frame colors come from the UI library's theme.
+   The fill of each button is the bin's own color, set in the markup. */
+.dot {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: var(--ui-radius-pill);
+}
+
+.swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+}
+
+.swatch {
+        width: 32px;
+        height: 32px;
+        border: 2px solid var(--ui-border);
+        border-radius: var(--ui-radius-pill);
+        cursor: pointer;
+}
+
+        /* The chosen color gets a ring in the theme's text color. */
+        .swatch.chosen {
+                border: 3px solid var(--ui-text);
+        }
+
+.custom {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+}

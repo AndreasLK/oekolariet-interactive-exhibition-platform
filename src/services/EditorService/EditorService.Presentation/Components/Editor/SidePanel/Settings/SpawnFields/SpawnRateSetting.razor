@@ -1,0 +1,66 @@
+@using EditorService.Sdk.SortingGames.Responses.Layout
+
+@* "Antal og område" for an item: how many times it appears in each interval.
+   Count and interval are saved together, so the one that did not change is sent unchanged. *@
+<CollapsibleSection Title="Antal og område" StartOpen="true">
+    <Summary>@this.SpawnRate.Count× pr. @this.SpawnRate.IntervalSeconds sek.</Summary>
+    <ChildContent>
+        <Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+            <div class="fields">
+                <label class="field">
+                    Antal gange
+                    <input type="number" min="@MIN_COUNT" max="@MAX_COUNT" value="@this.SpawnRate.Count" @onchange="@this.HandleCountChangedAsync" />
+                </label>
+                <label class="field">
+                    Interval (sek.)
+                    <input type="number" min="@MIN_INTERVAL" max="@MAX_INTERVAL" value="@this.SpawnRate.IntervalSeconds" @onchange="@this.HandleIntervalChangedAsync" />
+                </label>
+            </div>
+            <Text Value="@this.SpawnRateText" Variant="TypographyVariant.Body" />
+            <Text Value="Træk affaldet rundt på spilskærmen, eller træk i hjørnerne på det stiplede område for at ændre, hvor det dukker op."
+                  Variant="TypographyVariant.Caption"
+                  Muted="true" />
+        </Column>
+    </ChildContent>
+</CollapsibleSection>
+
+@code {
+    // The same limits as in the domain (DomainConstants). The domain checks them again.
+    private const int MIN_COUNT = 1;
+    private const int MAX_COUNT = 20;
+    private const int MIN_INTERVAL = 1;
+    private const int MAX_INTERVAL = 120;
+
+    /// <summary>The item's name, used in the sentence under the fields. Comes DOWN from the settings.</summary>
+    [Parameter, EditorRequired]
+    public string ItemName { get; set; } = string.Empty;
+
+    /// <summary>How often the item appears. Comes DOWN from the settings.</summary>
+    [Parameter, EditorRequired]
+    public SpawnRateResponse SpawnRate { get; set; } = default!;
+
+    /// <summary>Raised with the new count and interval. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<(int Count, int IntervalSeconds)> OnSpawnRateChanged { get; set; }
+
+    // The sentence under the fields, e.g. "<item name> appears 3 times every 10 seconds inside the area" (shown in Danish).
+    private string SpawnRateText => $"{this.ItemName} dukker op {this.SpawnRate.Count} gange hver {this.SpawnRate.IntervalSeconds} sekunder inden for området.";
+
+    /// <summary>The count changed. The interval is sent unchanged, because they are saved together.</summary>
+    private async Task HandleCountChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int count))
+        {
+            await this.OnSpawnRateChanged.InvokeAsync(arg: (count, this.SpawnRate.IntervalSeconds));
+        }
+    }
+
+    /// <summary>The interval changed. The count is sent unchanged, because they are saved together.</summary>
+    private async Task HandleIntervalChangedAsync(ChangeEventArgs args)
+    {
+        if (int.TryParse(s: args.Value?.ToString(), result: out int intervalSeconds))
+        {
+            await this.OnSpawnRateChanged.InvokeAsync(arg: (this.SpawnRate.Count, intervalSeconds));
+        }
+    }
+}

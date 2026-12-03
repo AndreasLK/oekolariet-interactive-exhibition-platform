@@ -1,0 +1,10 @@
+/* The drawing at the top of the card. */
+.illustration {
+        width: 100%;
+}
+
+        /* An activity that is not ready yet is grey and faded, so "Spil" stands out. */
+        .illustration.unavailable {
+                filter: grayscale(1);
+                opacity: 0.6;
+        }

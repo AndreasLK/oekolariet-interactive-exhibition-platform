@@ -1,190 +1,201 @@
-﻿using ContentService.Domain.Common;
+using ContentService.Domain.Common;
 using ContentService.Domain.Exceptions;
+using ContentService.Domain.ValueObjects;
 
 namespace ContentService.Domain.Entities;
 
 /// <summary>
-/// Represents an uploaded image asset and its metadata in the Content Service.
+/// Represents the metadata, content verification digest, and soft-delete lifecycle of a stored exhibition image.
 /// </summary>
+// Metadata lives here while raw image bytes live in ImageBinaryEntity so listing or searching images never loads megabytes of pixel data from the database.
 public sealed class ImageEntity : BaseEntity
 {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ImageEntity"/> class for EF Core.
+        /// </summary>
         private ImageEntity()
         {
         }
 
         /// <summary>
-        /// Gets the original file name of the image.
+        /// Gets the storage node (shard) identifier where this image is persisted.
+        /// </summary>
+        public string StorageNodeId { get; private set; } = string.Empty;
+
+        /// <summary>
+        /// Gets the sanitized original file name of the uploaded image.
         /// </summary>
         public string FileName { get; private set; } = string.Empty;
 
         /// <summary>
-        /// Gets the MIME content type of the image.
+        /// Gets the normalized lowercase MIME content type of the image.
         /// </summary>
         public string ContentType { get; private set; } = string.Empty;
 
         /// <summary>
-        /// Gets the size of the image binary in bytes.
+        /// Gets the verified byte length of the image payload.
         /// </summary>
+        // Stored on metadata so quota checks and API headers do not have to load ImageBinaryEntity.
         public long FileSizeBytes { get; private set; }
 
         /// <summary>
-        /// Gets the lowercase hexadecimal SHA-256 hash of the image binary.
+        /// Gets the lowercase 64-character hexadecimal SHA-256 hash of the image payload.
         /// </summary>
+        // Used to detect duplicate uploads and serve HTTP ETag headers so browsers/kiosks can skip re-downloading unchanged images.
         public string Sha256Hash { get; private set; } = string.Empty;
 
         /// <summary>
-        /// Gets the optional accessibility alternative text for the image.
+        /// Gets the optional accessibility alternative text / description for the image, or <see langword="null"/> if not provided.
         /// </summary>
         public string? AltText { get; private set; }
 
         /// <summary>
-        /// Gets a value indicating whether the image has been soft-deleted.
+        /// Gets the optional normalized recursive album path (e.g., <c>Madaffald/Frugt</c>), or <see langword="null"/> for root-level images.
         /// </summary>
+        public string? AlbumPath { get; private set; }
+
+        /// <summary>
+        /// Gets the optional normalized comma-separated search tags, or <see langword="null"/> when untagged.
+        /// </summary>
+        public string? Tags { get; private set; }
+
+        /// <summary>
+        /// Gets the parsed read-only list of search tags associated with this image.
+        /// </summary>
+        public IReadOnlyList<string> TagList => ImageTags.Parse(normalizedTags: this.Tags);
+
+        /// <summary>
+        /// Gets a value indicating whether this image has been soft-deleted.
+        /// </summary>
+        // Soft-delete keeps metadata intact so drafts stored in EditorService's separate database do not break when an image is retired.
         public bool IsDeleted { get; private set; }
 
         /// <summary>
-        /// Creates a new <see cref="ImageEntity"/> with validated metadata.
+        /// Gets the external route identifier (<c>{node}_{guid}</c>) for this image.
         /// </summary>
-        /// <param name="fileName">The original file name of the image.</param>
+        public string ExternalId => this.Reference.ToExternalImageId();
+
+        /// <summary>
+        /// Gets the structured <see cref="PictureReference"/> handle (<c>picture.{node}.{guid}</c>) for this image.
+        /// </summary>
+        // Two formats exist because ExternalId ('_') fits clean HTTP URLs whereas PictureReference ('picture.{node}.{guid}') stands out inside template JSON.
+        public PictureReference Reference => new(this.StorageNodeId, this.Id);
+
+        /// <summary>
+        /// Creates a validated <see cref="ImageEntity"/> with initialized audit metadata.
+        /// </summary>
+        /// <param name="storageNodeId">The storage node identifier owning the image.</param>
+        /// <param name="fileName">The uploaded image file name.</param>
         /// <param name="contentType">The MIME content type of the image.</param>
-        /// <param name="fileSizeBytes">The size of the image in bytes.</param>
-        /// <param name="sha256Hash">The SHA-256 hash of the image binary.</param>
-        /// <param name="actorId">The identifier of the actor uploading the image.</param>
-        /// <param name="altText">Optional accessibility alternative text.</param>
-        /// <returns>A newly initialized <see cref="ImageEntity"/>.</returns>
+        /// <param name="fileSizeBytes">The byte size of the image binary payload.</param>
+        /// <param name="sha256Hash">The 64-character hexadecimal SHA-256 digest of the image payload.</param>
+        /// <param name="actorId">The identifier of the actor creating the image.</param>
+        /// <param name="altText">Optional accessibility alternative text / description.</param>
+        /// <param name="albumPath">Optional normalized recursive album path.</param>
+        /// <param name="tags">Optional comma-separated search tags.</param>
+        /// <returns>A newly created and validated <see cref="ImageEntity"/>.</returns>
+        /// <exception cref="DomainValidationException">Thrown when any metadata field or <paramref name="actorId"/> violates domain invariants.</exception>
         public static ImageEntity Create(
+                string storageNodeId,
                 string fileName,
                 string contentType,
                 long fileSizeBytes,
                 string sha256Hash,
                 string actorId,
-                string? altText = null)
+                string? altText = null,
+                string? albumPath = null,
+                string? tags = null)
         {
-                string validatedFileName = ValidateFileName(fileName: fileName);
-                string validatedContentType = ValidateContentType(contentType: contentType);
-                ValidateFileSize(fileSizeBytes: fileSizeBytes);
-                string validatedHash = ValidateSha256Hash(sha256Hash: sha256Hash);
-                string? validatedAltText = ValidateAltText(altText: altText);
+                // Validate every field before creating the entity so an invalid ImageEntity can never exist in memory.
+                string validatedStorageNodeId = PictureReference.ValidateStorageNodeId(storageNodeId);
+                string validatedFileName = ImageMetadataValidator.ValidateFileName(fileName: fileName);
+                string validatedContentType = ImageMetadataValidator.ValidateContentType(contentType: contentType);
+                ImageMetadataValidator.ValidateFileSize(fileSizeBytes: fileSizeBytes);
+                string validatedHash = ImageMetadataValidator.ValidateSha256Hash(sha256Hash: sha256Hash);
+                string? validatedAltText = ImageMetadataValidator.ValidateAltText(altText: altText);
+                string? validatedAlbumPath = ValueObjects.AlbumPath.NormalizeOptional(rawAlbumPath: albumPath);
+                string? validatedTags = ImageTags.NormalizeOptional(rawTags: tags);
 
                 ImageEntity entity = new()
                 {
+                        StorageNodeId = validatedStorageNodeId,
                         FileName = validatedFileName,
                         ContentType = validatedContentType,
                         FileSizeBytes = fileSizeBytes,
                         Sha256Hash = validatedHash,
                         AltText = validatedAltText,
+                        AlbumPath = validatedAlbumPath,
+                        Tags = validatedTags,
                         IsDeleted = false
                 };
 
-                entity.InitializeAudit(actorId: actorId);
+                entity.InitializeAudit(actorId);
                 return entity;
         }
 
         /// <summary>
-        /// Updates the accessibility alternative text for the image.
+        /// Updates the image's description (<see cref="AltText"/>), search tags, and album location atomically with modification audit metadata.
         /// </summary>
-        /// <param name="altText">The new alternative text, or <see langword="null"/> to clear it.</param>
+        /// <param name="altText">The new alternative text / description, or blank/<see langword="null"/> to clear it.</param>
+        /// <param name="tags">The new comma-separated tags, or blank/<see langword="null"/> to clear them.</param>
+        /// <param name="albumPath">The new recursive album path, or blank/<see langword="null"/> for root.</param>
         /// <param name="actorId">The identifier of the actor performing the update.</param>
+        /// <exception cref="DomainValidationException">Thrown when the image is deleted or any field violates domain invariants.</exception>
+        public void UpdateMetadata(
+                string? altText,
+                string? tags,
+                string? albumPath,
+                string actorId)
+        {
+                if (this.IsDeleted)
+                {
+                        throw new DomainValidationException("Cannot update metadata of a deleted image.");
+                }
+
+                // Validate all inputs and actorId before mutating state so failed updates leave the entity unchanged.
+                string? validatedAltText = ImageMetadataValidator.ValidateAltText(altText: altText);
+                string? validatedTags = ImageTags.NormalizeOptional(rawTags: tags);
+                string? validatedAlbumPath = ValueObjects.AlbumPath.NormalizeOptional(rawAlbumPath: albumPath);
+
+                this.MarkModified(actorId: actorId);
+                this.AltText = validatedAltText;
+                this.Tags = validatedTags;
+                this.AlbumPath = validatedAlbumPath;
+        }
+
+        /// <summary>
+        /// Updates the image's optional accessibility alternative text and records modification audit metadata.
+        /// </summary>
+        /// <param name="altText">The new alternative text, or blank/<see langword="null"/> to clear it.</param>
+        /// <param name="actorId">The identifier of the actor performing the update.</param>
+        /// <exception cref="DomainValidationException">Thrown when the image is already deleted, <paramref name="altText"/> exceeds the length limit, or <paramref name="actorId"/> is invalid.</exception>
         public void UpdateAltText(string? altText, string actorId)
         {
                 if (this.IsDeleted)
                 {
-                        throw new DomainValidationException(message: "Cannot update alternative text of a deleted image.");
+                        throw new DomainValidationException("Cannot update alternative text of a deleted image.");
                 }
 
-                this.AltText = ValidateAltText(altText: altText);
-                this.MarkModified(actorId: actorId);
+                // Validate both altText and actorId before mutating AltText so failed calls leave the entity unchanged.
+                string? validatedAltText = ImageMetadataValidator.ValidateAltText(altText: altText);
+                this.MarkModified(actorId);
+                this.AltText = validatedAltText;
         }
 
         /// <summary>
-        /// Marks the image as soft-deleted.
+        /// Marks the image as soft-deleted and records modification audit metadata.
         /// </summary>
         /// <param name="actorId">The identifier of the actor deleting the image.</param>
+        /// <exception cref="DomainValidationException">Thrown when the image is already deleted or <paramref name="actorId"/> is invalid.</exception>
         public void MarkDeleted(string actorId)
         {
                 if (this.IsDeleted)
                 {
-                        throw new DomainValidationException(message: "Image is already deleted.");
+                        throw new DomainValidationException("Image is already deleted.");
                 }
 
+                // Validate actorId via MarkModified before flipping IsDeleted so invalid calls do not partially mutate state.
+                this.MarkModified(actorId);
                 this.IsDeleted = true;
-                this.MarkModified(actorId: actorId);
-        }
-
-        private static string ValidateFileName(string fileName)
-        {
-                if (string.IsNullOrWhiteSpace(value: fileName))
-                {
-                        throw new DomainValidationException(message: "File name cannot be null or whitespace.");
-                }
-
-                string trimmed = fileName.Trim();
-                if (trimmed.Length > DomainConstants.MAX_FILE_NAME_LENGTH)
-                {
-                        throw new DomainValidationException(
-                                message: $"File name cannot exceed {DomainConstants.MAX_FILE_NAME_LENGTH} characters.");
-                }
-
-                return trimmed;
-        }
-
-        private static string ValidateContentType(string contentType)
-        {
-                if (string.IsNullOrWhiteSpace(value: contentType))
-                {
-                        throw new DomainValidationException(message: "Content type cannot be null or whitespace.");
-                }
-
-                string trimmed = contentType.Trim();
-                if (!DomainConstants.ALLOWED_IMAGE_CONTENT_TYPES.Contains(item: trimmed))
-                {
-                        throw new DomainValidationException(
-                                message: $"Content type '{trimmed}' is not an allowed image content type.");
-                }
-
-                return trimmed.ToLowerInvariant();
-        }
-
-        private static void ValidateFileSize(long fileSizeBytes)
-        {
-                if (fileSizeBytes < DomainConstants.MIN_IMAGE_SIZE_BYTES || fileSizeBytes > DomainConstants.MAX_IMAGE_SIZE_BYTES)
-                {
-                        throw new DomainValidationException(
-                                message: $"File size must be between {DomainConstants.MIN_IMAGE_SIZE_BYTES} and {DomainConstants.MAX_IMAGE_SIZE_BYTES} bytes.");
-                }
-        }
-
-        private static string ValidateSha256Hash(string sha256Hash)
-        {
-                if (string.IsNullOrWhiteSpace(value: sha256Hash))
-                {
-                        throw new DomainValidationException(message: "SHA-256 hash cannot be null or whitespace.");
-                }
-
-                string trimmed = sha256Hash.Trim();
-                if (trimmed.Length != DomainConstants.SHA256_HEX_LENGTH)
-                {
-                        throw new DomainValidationException(
-                                message: $"SHA-256 hash must be exactly {DomainConstants.SHA256_HEX_LENGTH} hexadecimal characters.");
-                }
-
-                return trimmed.ToLowerInvariant();
-        }
-
-        private static string? ValidateAltText(string? altText)
-        {
-                if (string.IsNullOrWhiteSpace(value: altText))
-                {
-                        return null;
-                }
-
-                string trimmed = altText.Trim();
-                if (trimmed.Length > DomainConstants.MAX_ALT_TEXT_LENGTH)
-                {
-                        throw new DomainValidationException(
-                                message: $"Alternative text cannot exceed {DomainConstants.MAX_ALT_TEXT_LENGTH} characters.");
-                }
-
-                return trimmed;
         }
 }

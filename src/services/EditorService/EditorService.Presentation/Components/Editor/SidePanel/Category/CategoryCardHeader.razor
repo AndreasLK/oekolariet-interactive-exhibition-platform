@@ -1,0 +1,103 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryRecievers
+
+@* The top line of a category card: arrow, color, name with item count, and the delete and add buttons.
+   Double-click on the name renames. It only sends events UP; the card decides what happens. *@
+<div class="card-header" @onclick="@this.HandleSelectAsync">
+    @* stopPropagation: clicking the arrow must not also select the category. *@
+    <button type="button" class="chevron" @onclick="@this.HandleToggleAsync" @onclick:stopPropagation="true">@this.ChevronText</button>
+
+    <span class="color" style="@this.ColorStyle"></span>
+
+    <div class="title">
+        <span class="name">
+            <EditableName Name="@this.Receiver.Name" MaxLength="50" OnRename="@this.OnRename" />
+        </span>
+        <span class="count">@this.ItemCount stk. affald</span>
+    </div>
+
+    <span class="actions" @onclick:stopPropagation="true">
+        <IconButton Title="Slet kategori" IsDanger="true" OnClick="@this.HandleDeleteAsync">
+            <TrashIcon />
+        </IconButton>
+        <IconButton Title="Tilføj affald" OnClick="@this.HandleAddItemAsync">
+            <PlusIcon />
+        </IconButton>
+    </span>
+</div>
+
+@code {
+    /// <summary>The category to show. Comes DOWN from the card.</summary>
+    [Parameter, EditorRequired]
+    public CategoryReceiverResponse Receiver { get; set; } = default!;
+
+    /// <summary>How many items the category has. Comes DOWN from the card.</summary>
+    [Parameter]
+    public int ItemCount { get; set; }
+
+    /// <summary>True when the card is folded out. Comes DOWN from the card.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>The arrow was clicked. Goes UP.</summary>
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    /// <summary>The name was clicked. Goes UP.</summary>
+    [Parameter] public EventCallback OnSelect { get; set; }
+
+    /// <summary>The delete button was clicked. Goes UP.</summary>
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>The "+" button was clicked. Goes UP.</summary>
+    [Parameter] public EventCallback OnAddItem { get; set; }
+
+    /// <summary>The category got a new name. Goes UP with the name.</summary>
+    [Parameter] public EventCallback<string> OnRename { get; set; }
+
+    // "⌄" when open, "›" when closed, like in the mockup.
+    private string ChevronText
+    {
+        get
+        {
+            if (this.IsOpen)
+            {
+                return "⌄";
+            }
+
+            return "›";
+        }
+    }
+
+    // The category's own color is data, so it is set here. Without a color, the theme's border color is used.
+    private string ColorStyle
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(value: this.Receiver.Color))
+            {
+                return "background:var(--ui-border);";
+            }
+
+            return $"background:{this.Receiver.Color};";
+        }
+    }
+
+    private async Task HandleToggleAsync()
+    {
+        await this.OnToggle.InvokeAsync();
+    }
+
+    private async Task HandleSelectAsync()
+    {
+        await this.OnSelect.InvokeAsync();
+    }
+
+    private async Task HandleDeleteAsync()
+    {
+        await this.OnDelete.InvokeAsync();
+    }
+
+    private async Task HandleAddItemAsync()
+    {
+        await this.OnAddItem.InvokeAsync();
+    }
+}

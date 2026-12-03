@@ -30,5 +30,75 @@ namespace EditorService.Domain.Common
                 /// Number of minutes an edit lock stays valid without being renewed.
                 /// </summary>
                 public const int EDIT_LOCK_DURATION_MINUTES = 15;
+
+                /// <summary>
+                /// Maximum allowed character length for a bin name.
+                /// </summary>
+                public const int MAX_BIN_NAME_LENGTH = 100;
+
+                /// <summary>Maximum allowed character length for a waste item name.</summary>
+                public const int MAX_WASTE_ITEM_NAME_LENGTH = 100;
+
+                /// <summary>Maximum allowed character length for an explanation shown to the player.</summary>
+                public const int MAX_EXPLANATION_LENGTH = 500;
+
+                /// <summary>Maximum allowed character length for a category receiver name.</summary>
+                public const int MAX_CATEGORY_RECEIVER_NAME_LENGTH = 50;
+
+                /// <summary>Maximum allowed character length for a color string, e.g. "#1D9E75".</summary>
+                public const int MAX_COLOR_LENGTH = 20;
+                /// <summary>
+                /// Maximum allowed character length for a category item name.
+                /// </summary>
+                public const int MAX_CATEGORY_ITEM_NAME_LENGTH = 100;
+                /// <summary> Maximum allowed character length for an explanation shown to the player.</summary>
+
+                /// <summary>The smallest allowed percent on the screen, used for positions and areas.</summary>
+                /// <remarks>Used by the <c>Position</c> and <c>Area</c> value objects.</remarks>
+                public const double MIN_PERCENT = 0;
+
+                /// <summary>The largest allowed percent on the screen, used for positions and areas.</summary>
+                /// <remarks>Percent is used instead of pixels, so the game looks the same on every screen size.</remarks>
+                public const double MAX_PERCENT = 100;
+
+                /// <summary>The position a new category receiver gets: the middle of the screen, in percent.</summary>
+                public const double DEFAULT_RECEIVER_POSITION_PERCENT = 50;
+
+                /// <summary>The size a new category receiver or item gets, in percent of its normal size.</summary>
+                public const int DEFAULT_SCALE_PERCENT = 100;
+
+                /// <summary>The smallest size of a category receiver or item, in percent of its normal size.</summary>
+                public const int MIN_SCALE_PERCENT = 60;
+
+                /// <summary>The largest size of a category receiver or item, in percent of its normal size.</summary>
+                public const int MAX_SCALE_PERCENT = 150;
+
+                /// <summary>The default number of times an item appears in each interval.</summary>
+                /// <remarks>Used by the <c>CategoryItemEntity</c>.</remarks>
+                public const int DEFAULT_SPAWN_COUNT = 1;
+
+                /// <summary>The smallest number of times an item can appear in each interval.</summary>
+                public const int MIN_SPAWN_COUNT = 1;
+
+                /// <summary>The largest number of times an item can appear in each interval.</summary>
+                public const int MAX_SPAWN_COUNT = 20;
+
+                /// <summary>The default length of the interval in seconds.</summary>
+                public const int DEFAULT_SPAWN_INTERVAL_SECONDS = 10;
+
+                /// <summary>The shortest allowed interval in seconds.</summary>
+                public const int MIN_SPAWN_INTERVAL_SECONDS = 1;
+
+                /// <summary>The longest allowed interval in seconds.</summary>
+                public const int MAX_SPAWN_INTERVAL_SECONDS = 120;
+
+                /// <summary>The default game duration in seconds.</summary>
+                public const int DEFAULT_GAME_DURATION_SECONDS = 60;
+
+                /// <summary>The shortest allowed game duration in seconds.</summary>
+                public const int MIN_GAME_DURATION_SECONDS = 30;
+
+                /// <summary>The longest allowed game duration in seconds.</summary>
+                public const int MAX_GAME_DURATION_SECONDS = 600;
         }
 }

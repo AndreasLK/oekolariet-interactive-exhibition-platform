@@ -49,10 +49,12 @@ jobs:
       - name: Checkout repository code
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10
+      - name: Setup .NET SDKs
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Restore NuGet packages
         run: dotnet restore
@@ -125,7 +127,8 @@ jobs:
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
-          context: src/services/${{ matrix.service }}
+          # ScreenManagerService and EditorService use another service's Sdk, so they are built from the root of the repository.
+          context: ${{ (matrix.service == 'ScreenManagerService' || matrix.service == 'EditorService') && '.' || format('src/services/{0}', matrix.service) }}
           file: src/services/${{ matrix.service }}/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}  

@@ -1,0 +1,23 @@
+/* The name, cut with "…" if it is too long. Layout is ours; every color comes from the UI library's theme. */
+.editable-name {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+}
+
+/* The field takes the same place as the name, so the row does not jump. */
+.editable-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.2rem 0.4rem;
+        border: 1px solid var(--ui-accent);
+        border-radius: var(--ui-radius-sm);
+        background: var(--ui-bg-elevated);
+        color: var(--ui-text);
+        font: inherit;
+}
+
+        .editable-input:focus {
+                outline: none;
+        }

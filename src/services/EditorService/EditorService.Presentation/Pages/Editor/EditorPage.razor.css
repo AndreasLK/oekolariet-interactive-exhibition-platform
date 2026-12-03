@@ -1,0 +1,8 @@
+/* The side panel (320px) to the left, the stage taking the rest to the right. */
+.editor-grid {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 1.5rem;
+        align-items: start;
+        width: 100%;
+}

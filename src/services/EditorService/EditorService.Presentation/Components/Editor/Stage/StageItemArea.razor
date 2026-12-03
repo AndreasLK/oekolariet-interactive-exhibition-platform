@@ -1,0 +1,94 @@
+@using EditorService.Sdk.SortingGames.Responses.CategoryItems
+@using EditorService.Sdk.SortingGames.Responses.Layout
+
+@* The dashed area where one item can appear. Press inside to move it; press a corner to resize it. *@
+<div class="@this.AreaClass" style="@this.PositionStyle" @onclick="@this.HandleClickAsync" @onpointerdown="@this.OnMoveStart">
+    <span class="label">@this.Item.Name</span>
+
+    @* The four corner handles, only when the item is selected, like in the mockup. *@
+    @if (this.IsSelected)
+    {
+        @foreach (AreaCorner corner in CORNERS)
+        {
+            @* stopPropagation: pressing a corner resizes; it must not also start a move. *@
+            <div class="@HandleClass(corner: corner)"
+                 @onpointerdown="@(args => this.OnResizeStart.InvokeAsync(arg: (corner, args)))"
+                 @onpointerdown:stopPropagation="true"></div>
+        }
+    }
+</div>
+
+@code {
+    private static readonly AreaCorner[] CORNERS = [AreaCorner.TopLeft, AreaCorner.TopRight, AreaCorner.BottomLeft, AreaCorner.BottomRight];
+
+    /// <summary>The item to show. Comes DOWN from the stage.</summary>
+    [Parameter, EditorRequired]
+    public CategoryItemResponse Item { get; set; } = default!;
+
+    /// <summary>Where to draw the area: the saved one, or the dragged one while dragging. Comes DOWN from the stage.</summary>
+    [Parameter, EditorRequired]
+    public AreaResponse Area { get; set; } = default!;
+
+    /// <summary>True when this item is selected. Comes DOWN from the stage.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>Raised when the area is clicked. Goes UP with the item's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnSelect { get; set; }
+
+    /// <summary>Raised when the employee presses inside the area, to move it. Goes UP.</summary>
+    [Parameter]
+    public EventCallback<PointerEventArgs> OnMoveStart { get; set; }
+
+    /// <summary>Raised when the employee presses a corner, to resize the area. Goes UP with the corner.</summary>
+    [Parameter]
+    public EventCallback<(AreaCorner Corner, PointerEventArgs Args)> OnResizeStart { get; set; }
+
+    // Area is the top-left corner plus width and height, so it maps straight to CSS. This is data, so it stays in style.
+    private string PositionStyle =>
+        $"left:{StageCss.Percent(this.Area.X)};"
+        + $"top:{StageCss.Percent(this.Area.Y)};"
+        + $"width:{StageCss.Percent(this.Area.Width)};"
+        + $"height:{StageCss.Percent(this.Area.Height)};";
+
+    // A blue frame when selected, a grey one otherwise (see the CSS).
+    private string AreaClass
+    {
+        get
+        {
+            if (this.IsSelected)
+            {
+                return "area selected";
+            }
+
+            return "area";
+        }
+    }
+
+    /// <summary>The CSS classes that place a handle on its corner, with the matching resize cursor.</summary>
+    private static string HandleClass(AreaCorner corner)
+    {
+        if (corner == AreaCorner.TopLeft)
+        {
+            return "handle top-left";
+        }
+
+        if (corner == AreaCorner.TopRight)
+        {
+            return "handle top-right";
+        }
+
+        if (corner == AreaCorner.BottomLeft)
+        {
+            return "handle bottom-left";
+        }
+
+        return "handle bottom-right";
+    }
+
+    private async Task HandleClickAsync()
+    {
+        await this.OnSelect.InvokeAsync(arg: this.Item.Id);
+    }
+}
