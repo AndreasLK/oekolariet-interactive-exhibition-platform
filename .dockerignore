@@ -1,0 +1,14 @@
+# Build output from Visual Studio / local builds. It is restored and built fresh inside the container.
+**/bin/
+**/obj/
+
+# Repository metadata, IDE state, and test/tool artifacts
+**/.git/
+**/.vs/
+**/*.user
+**/TestResults/
+**/node_modules/
+graphify-out/
+
+# Secrets must never go into an image
+**/.env
