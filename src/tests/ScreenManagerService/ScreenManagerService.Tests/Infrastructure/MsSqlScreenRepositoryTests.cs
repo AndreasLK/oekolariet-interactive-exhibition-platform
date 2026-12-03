@@ -125,5 +125,123 @@ public sealed class MsSqlScreenRepositoryTests : IAsyncLifetime
                         cancellationToken: TestContext.Current.CancellationToken);
                 Assert.Single(collection: offlineIds, expected: screen.ScreenId);
         }
+
+        [Fact]
+        public async Task AllowedAssets_RetainsPreviousGenerationWithinGraceWindow_AndPrunesExpiredGrants()
+        {
+                FixedTimeProvider clock = new FixedTimeProvider();
+                await using ScreenManagerDbContext db = this._fixture.CreateDbContext();
+                ScreenRepository screenRepo = new ScreenRepository(dbContext: db);
+                SqlServerScreenAllowedAssetRepository assetRepo = new SqlServerScreenAllowedAssetRepository(dbContext: db);
+
+                Screen screen = Screen.CreatePending(
+                        screenId: Guid.NewGuid(),
+                        nodeId: "mssql-asset-screen",
+                        macAddress: null,
+                        name: null,
+                        location: null,
+                        localIpAddress: null,
+                        reachableBaseUrl: null,
+                        specs: null,
+                        secretHash: new string(c: 'a', count: 64),
+                        utcNow: clock.GetUtcNow());
+                screen.Approve(utcNow: clock.GetUtcNow());
+                await screenRepo.TryAddAsync(screen: screen, cancellationToken: TestContext.Current.CancellationToken);
+
+                Guid imageV1 = Guid.NewGuid();
+                Guid imageShared = Guid.NewGuid();
+                Guid imageV2 = Guid.NewGuid();
+
+                await assetRepo.ReplaceForScreenAsync(
+                        screenId: screen.ScreenId,
+                        imageIds: [imageV1, imageShared],
+                        grantedAtUtc: clock.GetUtcNow(),
+                        cancellationToken: TestContext.Current.CancellationToken);
+
+                // Advance 5 minutes (inside 15-minute grace window) and replace with v2 bundle.
+                clock.Advance(delta: TimeSpan.FromMinutes(minutes: 5));
+                await assetRepo.ReplaceForScreenAsync(
+                        screenId: screen.ScreenId,
+                        imageIds: [imageShared, imageV2],
+                        grantedAtUtc: clock.GetUtcNow(),
+                        cancellationToken: TestContext.Current.CancellationToken);
+
+                Assert.True(condition: await assetRepo.IsAllowedAsync(screenId: screen.ScreenId, imageId: imageV1, cancellationToken: TestContext.Current.CancellationToken));
+                Assert.True(condition: await assetRepo.IsAllowedAsync(screenId: screen.ScreenId, imageId: imageShared, cancellationToken: TestContext.Current.CancellationToken));
+                Assert.True(condition: await assetRepo.IsAllowedAsync(screenId: screen.ScreenId, imageId: imageV2, cancellationToken: TestContext.Current.CancellationToken));
+
+                // Advance 12 more minutes (imageV1 is now 17m old > 15m grace, while imageShared/imageV2 are 12m old).
+                clock.Advance(delta: TimeSpan.FromMinutes(minutes: 12));
+                await assetRepo.ReplaceForScreenAsync(
+                        screenId: screen.ScreenId,
+                        imageIds: [imageV2],
+                        grantedAtUtc: clock.GetUtcNow(),
+                        cancellationToken: TestContext.Current.CancellationToken);
+
+                Assert.False(condition: await assetRepo.IsAllowedAsync(screenId: screen.ScreenId, imageId: imageV1, cancellationToken: TestContext.Current.CancellationToken));
+                Assert.True(condition: await assetRepo.IsAllowedAsync(screenId: screen.ScreenId, imageId: imageShared, cancellationToken: TestContext.Current.CancellationToken));
+                Assert.True(condition: await assetRepo.IsAllowedAsync(screenId: screen.ScreenId, imageId: imageV2, cancellationToken: TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public async Task DispatchPendingAsync_ConcurrentHeartbeats_NeverLeaseSameCommandTwice()
+        {
+                FixedTimeProvider clock = new FixedTimeProvider();
+                await using ScreenManagerDbContext setupDb = this._fixture.CreateDbContext();
+                ScreenRepository screenRepo = new ScreenRepository(dbContext: setupDb);
+                ScreenCommandRepository setupCmdRepo = new ScreenCommandRepository(dbContext: setupDb);
+
+                Screen screen = Screen.CreatePending(
+                        screenId: Guid.NewGuid(),
+                        nodeId: "mssql-concurrent-screen",
+                        macAddress: null,
+                        name: null,
+                        location: null,
+                        localIpAddress: null,
+                        reachableBaseUrl: null,
+                        specs: null,
+                        secretHash: new string(c: 'b', count: 64),
+                        utcNow: clock.GetUtcNow());
+                screen.Approve(utcNow: clock.GetUtcNow());
+                await screenRepo.TryAddAsync(screen: screen, cancellationToken: TestContext.Current.CancellationToken);
+
+                for (int i = 0; i < 4; i++)
+                {
+                        ScreenCommand cmd = ScreenCommand.Create(
+                                screenId: screen.ScreenId,
+                                commandType: "UpdateUi",
+                                httpMethod: "POST",
+                                targetPath: $"/api/v1/ui/{i}",
+                                payloadJson: "{}",
+                                headersJson: null,
+                                ttlSeconds: 120,
+                                utcNow: clock.GetUtcNow().AddMilliseconds(milliseconds: i));
+                        await setupCmdRepo.AddAsync(command: cmd, cancellationToken: TestContext.Current.CancellationToken);
+                }
+
+                await using ScreenManagerDbContext db1 = this._fixture.CreateDbContext();
+                await using ScreenManagerDbContext db2 = this._fixture.CreateDbContext();
+                ScreenCommandRepository repo1 = new ScreenCommandRepository(dbContext: db1);
+                ScreenCommandRepository repo2 = new ScreenCommandRepository(dbContext: db2);
+
+                Task<IReadOnlyList<ScreenCommand>> task1 = repo1.DispatchPendingAsync(
+                        screenId: screen.ScreenId,
+                        utcNow: clock.GetUtcNow(),
+                        dispatchLease: TimeSpan.FromSeconds(seconds: 30),
+                        maxCount: 2,
+                        cancellationToken: TestContext.Current.CancellationToken);
+                Task<IReadOnlyList<ScreenCommand>> task2 = repo2.DispatchPendingAsync(
+                        screenId: screen.ScreenId,
+                        utcNow: clock.GetUtcNow(),
+                        dispatchLease: TimeSpan.FromSeconds(seconds: 30),
+                        maxCount: 2,
+                        cancellationToken: TestContext.Current.CancellationToken);
+
+                IReadOnlyList<ScreenCommand>[] results = await Task.WhenAll(task1, task2);
+                List<Guid> allClaimedIds = [.. results[0].Select(selector: c => c.CommandId), .. results[1].Select(selector: c => c.CommandId)];
+
+                Assert.Equal(expected: 4, actual: allClaimedIds.Count);
+                Assert.Equal(expected: 4, actual: allClaimedIds.Distinct().Count());
+        }
 }
 
