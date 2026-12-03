@@ -85,9 +85,19 @@ public sealed class DispatchScreenRequestCommandHandler : IDispatchScreenRequest
                 // Parse delivery mode BEFORE mutating the asset allowlist so invalid mode strings fail fast without leaving partial state behind.
                 ForwardDeliveryMode mode = ParseDeliveryMode(rawMode: command.DeliveryMode);
 
+                // Gate disruptive changes when the screen has pulsed CanAcceptChanges=false unless Force=true is set,
+                // before mutating the allowlist so a 409 ScreenBusyException never alters asset permissions.
+                if (!command.Force && !screen.CanAcceptChanges && mode == ForwardDeliveryMode.DirectOnly)
+                {
+                        throw new ScreenBusyException(screenId: command.ScreenId);
+                }
+
+                // Allocate a single CommandId shared across direct HTTP forwarding (X-Command-Id) and queue fallback
+                // so a 5-second direct timeout cannot enqueue a second distinct CommandId for the same dispatch.
+                Guid commandId = Guid.NewGuid();
+
                 // Commit the updated asset allowlist before forwarding/queuing so a screen that immediately
                 // requests images after receiving a direct push never hits a 403 race condition.
-                // Trade-off: If DirectOnly subsequently throws ScreenBusyException or DirectForwardFailedException, the updated allowlist remains persisted.
                 if (command.AllowedImageIds is not null)
                 {
                         await this._allowedAssetRepository.ReplaceForScreenAsync(
@@ -97,30 +107,27 @@ public sealed class DispatchScreenRequestCommandHandler : IDispatchScreenRequest
                                 cancellationToken: cancellationToken);
                 }
 
-                // Gate disruptive changes when the screen has pulsed CanAcceptChanges=false unless Force=true is set.
-                if (!command.Force && !screen.CanAcceptChanges)
+                // Queue immediately when the screen is busy (with Force=false) or when QueueOnly was explicitly requested.
+                if ((!command.Force && !screen.CanAcceptChanges) || mode == ForwardDeliveryMode.QueueOnly)
                 {
-                        if (mode == ForwardDeliveryMode.DirectOnly)
-                        {
-                                throw new ScreenBusyException(screenId: command.ScreenId);
-                        }
-
-                        return await this._commandEnqueuer.EnqueueAsync(command: command, cancellationToken: cancellationToken);
+                        return await this._commandEnqueuer.EnqueueAsync(
+                                command: command,
+                                commandId: commandId,
+                                cancellationToken: cancellationToken);
                 }
 
-                // Honor explicit QueueOnly requests even when the screen is idle and LAN-reachable.
-                if (mode == ForwardDeliveryMode.QueueOnly)
-                {
-                        return await this._commandEnqueuer.EnqueueAsync(command: command, cancellationToken: cancellationToken);
-                }
-
-                // Attempt real-time HTTP forwarding and transparently fall back to the queue unless DirectOnly was requested.
+                // Attempt real-time HTTP forwarding and transparently fall back to the queue with the same CommandId
+                // unless DirectOnly was requested.
                 return await this._directDispatcher.TryForwardAsync(
                                 screen: screen,
                                 command: command,
                                 mode: mode,
+                                commandId: commandId,
                                 cancellationToken: cancellationToken)
-                        ?? await this._commandEnqueuer.EnqueueAsync(command: command, cancellationToken: cancellationToken);
+                        ?? await this._commandEnqueuer.EnqueueAsync(
+                                command: command,
+                                commandId: commandId,
+                                cancellationToken: cancellationToken);
         }
 
         /// <summary>
