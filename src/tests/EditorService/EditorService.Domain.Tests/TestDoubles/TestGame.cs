@@ -1,4 +1,4 @@
-﻿using EditorService.Domain.Entities;
+using EditorService.Domain.Entities;
 using EditorService.Domain.Enums;
 using System;
 using System.Collections.Generic;
@@ -35,6 +35,15 @@ namespace EditorService.Domain.Tests.TestDoubles
                 /// </summary>
                 protected override void EnsureReadyToPublish()
                 {
+                }
+
+                /// <summary>
+                /// A test game has no images.
+                /// </summary>
+                /// <returns>An empty list.</returns>
+                public override IReadOnlyList<Guid> GetImageIds()
+                {
+                        return [];
                 }
         }
 }
