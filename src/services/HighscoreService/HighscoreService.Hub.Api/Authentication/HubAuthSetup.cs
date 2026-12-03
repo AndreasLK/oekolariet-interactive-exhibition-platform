@@ -127,8 +127,8 @@ namespace HighscoreService.Hub.Api.Authentication
 
                         // Authorization policies enforce least-privilege access across four distinct caller tiers:
                         // - ScreenOnly:        Approved Screen servers (scr_ token) or Hub admins.
-                        // - ScreenOrUser:      Approved Screen servers or logged-in AuthService users (score submission).
-                        // - AuthenticatedUser: Human AuthService users only (exhibition analytics/statistics).
+                        // - ScreenOrUser:      Approved Screen servers or logged-in AuthService users (score submission & statistics).
+                        // - AuthenticatedUser: Human AuthService users only.
                         // - HubAdmin:          Admin role or DeleteGame/ManageAccounts permission (deletes, screen approval).
                         services.AddAuthorizationBuilder()
                                 .AddPolicy(POLICY_SCREEN_ONLY, policy =>
