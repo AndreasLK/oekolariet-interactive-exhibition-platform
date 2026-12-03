@@ -85,8 +85,9 @@ public sealed class ScreenCommand
         /// <param name="ttlSeconds">Time-to-live in seconds before the command expires; non-positive values fall back to <see cref="DomainConstants.DEFAULT_COMMAND_TTL_SECONDS"/>.</param>
         /// <param name="utcNow">The current UTC timestamp.</param>
         /// <param name="isForced">When <see langword="true"/>, bypasses the screen's <see cref="Screen.CanAcceptChanges"/> readiness gate.</param>
+        /// <param name="commandId">Optional pre-allocated command identifier used to correlate direct-push <c>X-Command-Id</c> with a fallback queued command.</param>
         /// <returns>A newly initialized <see cref="ScreenCommand"/>.</returns>
-        /// <exception cref="DomainValidationException">Thrown when <paramref name="screenId"/> is empty, required fields are blank, or lengths exceed <see cref="DomainConstants"/> limits.</exception>
+        /// <exception cref="DomainValidationException">Thrown when <paramref name="screenId"/> or <paramref name="commandId"/> is empty, required fields are blank, or lengths exceed <see cref="DomainConstants"/> limits.</exception>
         public static ScreenCommand Create(
                 Guid screenId,
                 string commandType,
@@ -96,12 +97,18 @@ public sealed class ScreenCommand
                 string? headersJson,
                 int ttlSeconds,
                 DateTimeOffset utcNow,
-                bool isForced = false)
+                bool isForced = false,
+                Guid? commandId = null)
         {
-                // Guard against orphan commands targeting an empty screen identifier.
+                // Guard against orphan commands targeting an empty screen identifier or an explicitly empty command ID.
                 if (screenId == Guid.Empty)
                 {
                         throw new DomainValidationException(message: "ScreenId is required for a screen command.");
+                }
+
+                if (commandId == Guid.Empty)
+                {
+                        throw new DomainValidationException(message: "CommandId cannot be empty when explicitly provided.");
                 }
 
                 ValidateRequiredLength(value: commandType, maxLength: DomainConstants.MAX_COMMAND_TYPE_LENGTH, fieldName: nameof(commandType));
@@ -122,7 +129,7 @@ public sealed class ScreenCommand
                 // Loss: Malformed JSON payloads or headers are only detected when the target screen runtime parses the command.
                 return new ScreenCommand
                 {
-                        CommandId = Guid.NewGuid(),
+                        CommandId = commandId ?? Guid.NewGuid(),
                         ScreenId = screenId,
                         CommandType = commandType.Trim(),
                         HttpMethod = normalizedMethod,
