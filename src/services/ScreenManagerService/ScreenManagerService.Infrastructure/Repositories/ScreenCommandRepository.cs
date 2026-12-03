@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using ScreenManagerService.Application.Interfaces.Repositories;
@@ -24,6 +25,31 @@ namespace ScreenManagerService.Infrastructure.Repositories;
 /// </remarks>
 public sealed class ScreenCommandRepository : IScreenCommandRepository
 {
+        /// <summary>
+        /// Atomic SQL Server CTE claim statement using <c>UPDLOCK, READPAST, ROWLOCK</c> so concurrent heartbeat
+        /// requests for the same screen never lease the same command twice.
+        /// </summary>
+        private const string CLAIM_PENDING_COMMANDS_SQL = $"""
+                WITH NextCommands AS (
+                        SELECT TOP (@maxCount) CommandId
+                        FROM [{PersistenceConstants.SCREEN_COMMANDS_TABLE_NAME}] WITH (UPDLOCK, READPAST, ROWLOCK)
+                        WHERE ScreenId = @screenId
+                                AND ExpiresAtUtc > @utcNow
+                                AND (@onlyForced = 0 OR IsForced = 1)
+                                AND (
+                                        Status = @pendingStatus
+                                        OR (Status = @dispatchedStatus AND DispatchedAtUtc <= @leaseCutoff)
+                                )
+                        ORDER BY IsForced DESC, CreatedAtUtc ASC
+                )
+                UPDATE target
+                SET Status = @dispatchedStatus,
+                        DispatchedAtUtc = @utcNow
+                OUTPUT INSERTED.CommandId
+                FROM [{PersistenceConstants.SCREEN_COMMANDS_TABLE_NAME}] AS target
+                INNER JOIN NextCommands AS nextRow ON target.CommandId = nextRow.CommandId;
+                """;
+
         /// <summary>EF Core context providing transactional access to <c>ScreenCommands</c>.</summary>
         private readonly ScreenManagerDbContext _dbContext;
 
@@ -153,8 +179,8 @@ public sealed class ScreenCommandRepository : IScreenCommandRepository
         }
 
         /// <summary>
-        /// Selects eligible queued commands inside a database transaction, marks them <see cref="ScreenCommandStatus.Dispatched"/>
-        /// via set-based <c>ExecuteUpdateAsync</c>, and synchronizes the returned in-memory instances.
+        /// Atomically claims eligible queued commands in SQL Server using <c>UPDLOCK, READPAST, ROWLOCK</c>,
+        /// then loads the claimed rows in priority order via EF Core.
         /// </summary>
         /// <param name="screenId">The target screen identifier.</param>
         /// <param name="utcNow">The current UTC timestamp.</param>
@@ -171,57 +197,90 @@ public sealed class ScreenCommandRepository : IScreenCommandRepository
                 bool onlyForcedCommands,
                 CancellationToken cancellationToken)
         {
+                if (maxCount <= 0)
+                {
+                        return [];
+                }
+
                 // Any Dispatched row whose DispatchedAtUtc <= leaseCutoff has exceeded its ack lease and can be retried.
                 DateTimeOffset leaseCutoff = utcNow.Subtract(value: dispatchLease);
 
-                // Uses default READ COMMITTED isolation rather than raw SQL UPDLOCK/READPAST table hints.
-                // Gain: Pure LINQ/EF Core queryability without provider-specific lock hints or lock contention.
-                // Loss: If two heartbeats for the exact same ScreenId race concurrently, both could claim the same batch;
-                // screens mitigate duplicate execution via X-Command-Id idempotency.
                 await using IDbContextTransaction transaction = await this._dbContext.Database.BeginTransactionAsync(cancellationToken: cancellationToken);
 
-                // Query with AsNoTracking because the state transition below uses set-based ExecuteUpdateAsync.
-                // When onlyForcedCommands is true (screen is busy mid-session), non-forced commands remain Pending
-                // until the screen sends a ready pulse. Forced commands are also prioritized ahead of normal ones.
-                List<ScreenCommand> candidates = await this._dbContext.ScreenCommands
-                        .AsNoTracking()
-                        .Where(predicate: c => c.ScreenId == screenId
-                                && c.ExpiresAtUtc > utcNow
-                                && (!onlyForcedCommands || c.IsForced)
-                                && (c.Status == ScreenCommandStatus.Pending
-                                        || (c.Status == ScreenCommandStatus.Dispatched && c.DispatchedAtUtc <= leaseCutoff)))
-                        .OrderByDescending(keySelector: c => c.IsForced)
-                        .ThenBy(keySelector: c => c.CreatedAtUtc)
-                        .Take(count: maxCount)
-                        .ToListAsync(cancellationToken: cancellationToken);
+                // Claim CommandIds in a single atomic UPDATE statement with UPDLOCK, READPAST, ROWLOCK.
+                // Gain: Eliminates the READ COMMITTED double-lease race between concurrent heartbeats without S-to-X deadlocks.
+                // Loss: Uses SQL Server-specific table hints rather than provider-agnostic LINQ.
+                List<Guid> claimedIds = await this.ClaimCommandIdsAsync(
+                        transaction: transaction,
+                        screenId: screenId,
+                        utcNow: utcNow,
+                        leaseCutoff: leaseCutoff,
+                        maxCount: maxCount,
+                        onlyForcedCommands: onlyForcedCommands,
+                        cancellationToken: cancellationToken);
 
-                if (candidates.Count == 0)
+                if (claimedIds.Count == 0)
                 {
                         await transaction.CommitAsync(cancellationToken: cancellationToken);
-                        return candidates;
+                        return [];
                 }
 
-                // Stamp Status = Dispatched and DispatchedAtUtc = utcNow in one set-based UPDATE before committing
-                // so the lease timer starts immediately and subsequent heartbeats will not re-claim the same batch.
-                List<Guid> claimedIds = candidates.Select(selector: c => c.CommandId).ToList();
-                await this._dbContext.ScreenCommands
+                // Re-query claimed rows via AsNoTracking so EF Core materializes every column and preserves IsForced/CreatedAtUtc ordering
+                // (UPDATE ... OUTPUT does not guarantee CTE ORDER BY order).
+                List<ScreenCommand> claimed = await this._dbContext.ScreenCommands
+                        .AsNoTracking()
                         .Where(predicate: c => claimedIds.Contains(c.CommandId))
-                        .ExecuteUpdateAsync(
-                                setPropertyCalls: setters => setters
-                                        .SetProperty(propertyExpression: c => c.Status, valueExpression: ScreenCommandStatus.Dispatched)
-                                        .SetProperty(propertyExpression: c => c.DispatchedAtUtc, valueExpression: utcNow),
-                                cancellationToken: cancellationToken);
+                        .OrderByDescending(keySelector: c => c.IsForced)
+                        .ThenBy(keySelector: c => c.CreatedAtUtc)
+                        .ToListAsync(cancellationToken: cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken: cancellationToken);
+                return claimed;
+        }
 
-                // Because ExecuteUpdateAsync bypasses materialized AsNoTracking objects, mirror the state transition
-                // in memory so callers receive accurate Status and DispatchedAtUtc values.
-                foreach (ScreenCommand item in candidates)
+        /// <summary>
+        /// Executes the atomic SQL Server CTE claim command and returns the leased <see cref="ScreenCommand.CommandId"/> values.
+        /// </summary>
+        private async Task<List<Guid>> ClaimCommandIdsAsync(
+                IDbContextTransaction transaction,
+                Guid screenId,
+                DateTimeOffset utcNow,
+                DateTimeOffset leaseCutoff,
+                int maxCount,
+                bool onlyForcedCommands,
+                CancellationToken cancellationToken)
+        {
+                await using DbCommand command = this._dbContext.Database.GetDbConnection().CreateCommand();
+                command.Transaction = transaction.GetDbTransaction();
+                command.CommandText = CLAIM_PENDING_COMMANDS_SQL;
+
+                AddParameter(command: command, name: "@maxCount", value: maxCount);
+                AddParameter(command: command, name: "@screenId", value: screenId);
+                AddParameter(command: command, name: "@utcNow", value: utcNow);
+                AddParameter(command: command, name: "@onlyForced", value: onlyForcedCommands ? 1 : 0);
+                AddParameter(command: command, name: "@pendingStatus", value: (int)ScreenCommandStatus.Pending);
+                AddParameter(command: command, name: "@dispatchedStatus", value: (int)ScreenCommandStatus.Dispatched);
+                AddParameter(command: command, name: "@leaseCutoff", value: leaseCutoff);
+
+                List<Guid> claimedIds = [];
+                await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken: cancellationToken);
+                while (await reader.ReadAsync(cancellationToken: cancellationToken))
                 {
-                        item.MarkDispatched(utcNow: utcNow);
+                        claimedIds.Add(item: reader.GetGuid(ordinal: 0));
                 }
 
-                return candidates;
+                return claimedIds;
+        }
+
+        /// <summary>
+        /// Creates and attaches a named <see cref="DbParameter"/> to <paramref name="command"/>.
+        /// </summary>
+        private static void AddParameter(DbCommand command, string name, object value)
+        {
+                DbParameter parameter = command.CreateParameter();
+                parameter.ParameterName = name;
+                parameter.Value = value;
+                command.Parameters.Add(value: parameter);
         }
 }
 

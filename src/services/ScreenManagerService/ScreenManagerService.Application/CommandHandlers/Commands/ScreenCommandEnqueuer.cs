@@ -53,11 +53,13 @@ public sealed class ScreenCommandEnqueuer
         /// Serializes optional headers, resolves command TTL, creates a <see cref="ScreenCommand"/>, and persists it to the queue.
         /// </summary>
         /// <param name="command">The dispatch request to enqueue.</param>
+        /// <param name="commandId">Optional pre-allocated command identifier matching a prior direct-push <c>X-Command-Id</c> attempt.</param>
         /// <param name="cancellationToken">A token to cancel the database insert.</param>
         /// <returns>A <see cref="ForwardResultDto"/> with <c>DeliveredVia = "Queued"</c> and the assigned <c>CommandId</c>.</returns>
-        /// <exception cref="ScreenManagerService.Domain.Exceptions.DomainValidationException">Thrown when required command fields or lengths violate domain invariants.</exception>
+        /// <exception cref="ScreenManagerService.Domain.Exceptions.DomainValidationException">Thrown when required command fields, command ID, or lengths violate domain invariants.</exception>
         public async Task<ForwardResultDto> EnqueueAsync(
                 DispatchScreenRequest command,
+                Guid? commandId = null,
                 CancellationToken cancellationToken = default)
         {
                 // Persist headers as JSON only when non-empty so empty dictionaries store NULL rather than "{}" in SQL.
@@ -81,7 +83,8 @@ public sealed class ScreenCommandEnqueuer
                         headersJson: headersJson,
                         ttlSeconds: ttl,
                         utcNow: this._timeProvider.GetUtcNow(),
-                        isForced: command.Force);
+                        isForced: command.Force,
+                        commandId: commandId);
 
                 await this._commandRepository.AddAsync(command: entity, cancellationToken: cancellationToken);
 
