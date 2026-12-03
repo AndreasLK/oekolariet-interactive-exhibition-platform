@@ -21,6 +21,11 @@ namespace ScreenManagerService.Infrastructure.Repositories;
 /// </remarks>
 public sealed class SqlServerScreenAllowedAssetRepository : IScreenAllowedAssetRepository
 {
+        /// <summary>
+        /// Grace period for retaining previous allowlist grants so screens downloading active or rollback bundles do not hit 403 mid-update.
+        /// </summary>
+        private static readonly TimeSpan ALLOWLIST_GRACE_WINDOW = TimeSpan.FromMinutes(15);
+
         /// <summary>EF Core context providing tracked access to <c>ScreenAllowedAssets</c>.</summary>
         private readonly ScreenManagerDbContext _dbContext;
 
@@ -52,33 +57,50 @@ public sealed class SqlServerScreenAllowedAssetRepository : IScreenAllowedAssetR
                 DateTimeOffset grantedAtUtc,
                 CancellationToken cancellationToken = default)
         {
-                // Load existing grants for this screen so EF Core batches DELETE + INSERT inside one SaveChangesAsync transaction.
-                // Gain: Shares SaveChangesAsync's implicit single transaction without manual BeginTransactionAsync/CreateExecutionStrategy boilerplate
-                // (unlike ExecuteDeleteAsync, which would commit immediately outside SaveChangesAsync).
-                // Loss: Fetches existing ScreenAllowedAsset keys first instead of issuing an unconditional DELETE.
+                // Load existing grants for this screen so we can refresh overlapping images, retain recent previous-generation grants
+                // within the grace window, and prune only stale grants inside one SaveChangesAsync transaction.
                 List<ScreenAllowedAsset> existing = await this._dbContext.ScreenAllowedAssets
                         .Where(predicate: x => x.ScreenId == screenId)
                         .ToListAsync(cancellationToken: cancellationToken);
 
-                if (existing.Count > 0)
-                {
-                        this._dbContext.ScreenAllowedAssets.RemoveRange(entities: existing);
-                }
-
-                // Filter out Guid.Empty and deduplicate before creating entities so the composite primary key
-                // (ScreenId, ImageId) never collides inside the change tracker or SQL Server.
-                List<ScreenAllowedAsset> replacements = imageIds
+                // Filter out Guid.Empty and deduplicate before reconciling with existing rows so (ScreenId, ImageId) never collides.
+                HashSet<Guid> targetImageIds = imageIds
                         .Where(predicate: id => id != Guid.Empty)
-                        .Distinct()
-                        .Select(selector: id => ScreenAllowedAsset.Create(screenId: screenId, imageId: id, utcNow: grantedAtUtc))
+                        .ToHashSet();
+
+                DateTimeOffset staleCutoffUtc = grantedAtUtc - ALLOWLIST_GRACE_WINDOW;
+                Dictionary<Guid, ScreenAllowedAsset> existingByImageId = existing.ToDictionary(keySelector: x => x.ImageId);
+
+                // Prune only grants that are neither in the new target set nor within the active/rollback grace window.
+                List<ScreenAllowedAsset> expiredGrants = existing
+                        .Where(predicate: x => !targetImageIds.Contains(item: x.ImageId) && x.GrantedAtUtc < staleCutoffUtc)
                         .ToList();
 
-                if (replacements.Count > 0)
+                if (expiredGrants.Count > 0)
                 {
-                        await this._dbContext.ScreenAllowedAssets.AddRangeAsync(entities: replacements, cancellationToken: cancellationToken);
+                        this._dbContext.ScreenAllowedAssets.RemoveRange(entities: expiredGrants);
                 }
 
-                // SaveChangesAsync commits both removals and insertions atomically in SQL Server.
+                // Refresh timestamps on overlapping images in place, and insert only newly added image IDs.
+                List<ScreenAllowedAsset> newGrants = [];
+                foreach (Guid targetImageId in targetImageIds)
+                {
+                        if (existingByImageId.TryGetValue(key: targetImageId, value: out ScreenAllowedAsset? currentGrant))
+                        {
+                                currentGrant.RefreshGrant(utcNow: grantedAtUtc);
+                        }
+                        else
+                        {
+                                newGrants.Add(item: ScreenAllowedAsset.Create(screenId: screenId, imageId: targetImageId, utcNow: grantedAtUtc));
+                        }
+                }
+
+                if (newGrants.Count > 0)
+                {
+                        await this._dbContext.ScreenAllowedAssets.AddRangeAsync(entities: newGrants, cancellationToken: cancellationToken);
+                }
+
+                // SaveChangesAsync commits updates, removals, and insertions atomically in SQL Server.
                 await this._dbContext.SaveChangesAsync(cancellationToken: cancellationToken);
         }
 

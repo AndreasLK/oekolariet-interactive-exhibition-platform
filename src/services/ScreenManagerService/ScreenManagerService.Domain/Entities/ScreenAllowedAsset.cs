@@ -57,5 +57,15 @@ public sealed class ScreenAllowedAsset
                         GrantedAtUtc = utcNow
                 };
         }
+
+        /// <summary>
+        /// Refreshes <see cref="GrantedAtUtc"/> when an active image continues to be referenced by a new dispatch.
+        /// </summary>
+        /// <param name="utcNow">The current UTC timestamp of the new dispatch.</param>
+        public void RefreshGrant(DateTimeOffset utcNow)
+        {
+                // Updating the timestamp in place prevents composite-key (ScreenId, ImageId) collisions while extending the grace window.
+                this.GrantedAtUtc = utcNow;
+        }
 }
 
