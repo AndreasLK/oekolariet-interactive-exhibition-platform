@@ -1,0 +1,110 @@
+@using EditorService.Sdk.Screens.Responses
+
+@* One exhibition screen in the publish dialog: a checkbox, the name, where it is and its status.
+   The whole row is a label, so a click anywhere on it ticks the box (easier on a touch screen). *@
+<label class="screen-option @this.SelectedClass">
+    <input type="checkbox" checked="@this.IsSelected" @onchange="@this.HandleChangedAsync" />
+
+    <span class="text">
+        <span class="name">@this.Screen.Name</span>
+        <span class="hint">@this.HintText</span>
+    </span>
+
+    <Pill Text="@this.StatusText" Variant="@this.StatusVariant" />
+</label>
+
+@code {
+    /// <summary>The screen to show. Comes DOWN from the dialog.</summary>
+    [Parameter, EditorRequired]
+    public ScreenResponse Screen { get; set; } = default!;
+
+    /// <summary>True when the screen is ticked. Comes DOWN from the dialog.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>The box was ticked or unticked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnToggle { get; set; }
+
+    // The short status on the right.
+    private string StatusText
+    {
+        get
+        {
+            if (!this.Screen.IsOnline)
+            {
+                return "Offline";
+            }
+
+            if (!this.Screen.CanAcceptChanges)
+            {
+                return "I brug";
+            }
+
+            return "Online";
+        }
+    }
+
+    // Green when ready, yellow while a visitor is playing, grey when offline.
+    // Offline is not red: the game is not lost, it waits until the screen is back.
+    private Pill.PillVariant StatusVariant
+    {
+        get
+        {
+            if (!this.Screen.IsOnline)
+            {
+                return Pill.PillVariant.Neutral;
+            }
+
+            if (!this.Screen.CanAcceptChanges)
+            {
+                return Pill.PillVariant.Warning;
+            }
+
+            return Pill.PillVariant.Success;
+        }
+    }
+
+    // The line under the name: what will happen, or else where the screen is.
+    private string HintText
+    {
+        get
+        {
+            if (!this.Screen.IsOnline)
+            {
+                return "Får spillet, når den er online igen";
+            }
+
+            if (!this.Screen.CanAcceptChanges)
+            {
+                return "Opdateres efter den igangværende runde";
+            }
+
+            if (this.Screen.Location is not null)
+            {
+                return this.Screen.Location;
+            }
+
+            return string.Empty;
+        }
+    }
+
+    // The CSS class that marks a ticked row.
+    private string SelectedClass
+    {
+        get
+        {
+            if (this.IsSelected)
+            {
+                return "selected";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    private async Task HandleChangedAsync()
+    {
+        await this.OnToggle.InvokeAsync();
+    }
+}
