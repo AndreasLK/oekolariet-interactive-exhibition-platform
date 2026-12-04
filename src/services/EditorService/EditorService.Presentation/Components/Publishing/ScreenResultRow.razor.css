@@ -1,0 +1,26 @@
+/* One result row. Same shape as a screen in the list, so the dialog does not jump between the steps. */
+.screen-result {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius-md);
+}
+
+/* Name and hint take the free space, so the button and the status are pushed to the right edge. */
+.text {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+}
+
+.name {
+        color: var(--ui-text);
+}
+
+.hint {
+        font-size: 0.8rem;
+        color: var(--ui-text-muted);
+}

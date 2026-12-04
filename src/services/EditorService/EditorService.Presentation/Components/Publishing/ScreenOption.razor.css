@@ -1,0 +1,45 @@
+/* One screen row. Layout is ours; every color comes from the UI library's theme. */
+.screen-option {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius-md);
+        cursor: pointer;
+}
+
+        .screen-option:hover {
+                background: var(--ui-bg-elevated);
+        }
+
+        /* A ticked screen gets the same light green as a selected item in the side panel. */
+        .screen-option.selected {
+                border-color: var(--ui-success);
+                background: color-mix(in srgb, var(--ui-success) 20%, transparent);
+        }
+
+/* The checkbox in the theme's accent color, a bit bigger so it is easy to hit. */
+input[type="checkbox"] {
+        width: 1.1rem;
+        height: 1.1rem;
+        accent-color: var(--ui-accent);
+        flex-shrink: 0;
+}
+
+/* Name and hint take the free space, so the status pill is pushed to the right edge. */
+.text {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+}
+
+.name {
+        color: var(--ui-text);
+}
+
+.hint {
+        font-size: 0.8rem;
+        color: var(--ui-text-muted);
+}

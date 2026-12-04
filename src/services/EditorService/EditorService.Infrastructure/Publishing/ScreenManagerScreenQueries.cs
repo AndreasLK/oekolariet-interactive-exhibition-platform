@@ -2,6 +2,7 @@ using EditorService.Application.Interfaces.Queries.Screens;
 using EditorService.Facade.DTOs.Screens;
 using ScreenManagerService.Sdk.Clients;
 using ScreenManagerService.Sdk.Models.Screens.Responses;
+using EditorService.Application.Exceptions;
 
 namespace EditorService.Infrastructure.Publishing
 {
@@ -28,8 +29,23 @@ namespace EditorService.Infrastructure.Publishing
                 /// <inheritdoc/>
                 public async Task<IReadOnlyList<ScreenDto>> GetApprovedScreensAsync(CancellationToken cancellationToken)
                 {
-                        PagedScreensResponse page = await this._screenManager.ListScreensAsync(
-                                registrationStatus: APPROVED, pageSize: PAGE_SIZE, cancellationToken: cancellationToken);
+                        PagedScreensResponse page;
+                        try
+                        {
+                                page = await this._screenManager.ListScreensAsync(
+                                        registrationStatus: APPROVED, pageSize: PAGE_SIZE, cancellationToken: cancellationToken);
+                        }
+                        catch (HttpRequestException exception)
+                        {
+                                // ScreenManager answered with an error, or did not answer at all.
+                                // ScreenManagerApiException is also an HttpRequestException, so both end here.
+                                throw new ScreensUnavailableException(innerException: exception);
+                        }
+                        catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+                        {
+                                // ScreenManager did not answer in time (HttpClient timeout).
+                                throw new ScreensUnavailableException(innerException: exception);
+                        }
 
                         List<ScreenDto> screens = [];
                         foreach (ScreenResponse screen in page.Items)
