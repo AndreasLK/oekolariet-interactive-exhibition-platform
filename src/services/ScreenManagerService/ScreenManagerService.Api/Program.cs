@@ -63,8 +63,12 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Expose OpenAPI JSON and interactive Swagger UI only in Development to avoid leaking internal route schemas in production.
-if (app.Environment.IsDevelopment())
+// Expose OpenAPI JSON and interactive Swagger UI in Development, Staging, or when explicitly enabled via Swagger:Enabled.
+bool enableSwagger = app.Environment.IsDevelopment()
+        || app.Environment.IsStaging()
+        || app.Configuration.GetValue<bool>("Swagger:Enabled");
+
+if (enableSwagger)
 {
         app.MapOpenApi().WithDocumentPerVersion();
         app.UseSwaggerUI(setupAction: options => options.SwaggerEndpoint(url: "../openapi/v1.json", name: "ScreenManagerService v1"));
