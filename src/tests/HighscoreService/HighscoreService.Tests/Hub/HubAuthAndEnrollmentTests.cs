@@ -124,7 +124,7 @@ namespace HighscoreService.Tests.Hub
                                         await adminApproveResp.Content.ReadFromJsonAsync<ScreenRegistrationDto>(TestContext.Current.CancellationToken);
                                 Assert.Equal("Approved", approvedDto?.Status);
 
-                                // 5. Approved screen can now sync and record, but still cannot delete Hub highscores.
+                                // 5. Approved screen can now sync, query statistics, and record, but still cannot delete Hub highscores.
                                 using HttpRequestMessage approvedSyncReq = new(HttpMethod.Post, "/api/v1/highscores/sync/batch")
                                 {
                                         Content = JsonContent.Create(Array.Empty<HighscoreDto>())
@@ -132,6 +132,11 @@ namespace HighscoreService.Tests.Hub
                                 approvedSyncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());
                                 using HttpResponseMessage approvedSyncResp = await client.SendAsync(approvedSyncReq, TestContext.Current.CancellationToken);
                                 Assert.Equal(HttpStatusCode.OK, approvedSyncResp.StatusCode);
+
+                                using HttpRequestMessage screenStatsReq = new(HttpMethod.Get, "/api/v1/highscores/statistics");
+                                screenStatsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());
+                                using HttpResponseMessage screenStatsResp = await client.SendAsync(screenStatsReq, TestContext.Current.CancellationToken);
+                                Assert.Equal(HttpStatusCode.OK, screenStatsResp.StatusCode);
 
                                 using HttpRequestMessage screenDeleteReq = new(HttpMethod.Delete, $"/api/v1/highscores/{Guid.CreateVersion7()}");
                                 screenDeleteReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());

@@ -628,5 +628,75 @@ public sealed class ScreenUseCaseTests
                         return Task.FromResult(result: new ProxiedImageStream(content: stream, contentType: "image/png"));
                 }
         }
+
+        [Fact]
+        public async Task Dispatch_DirectTimeoutFallback_ReusesSameCommandIdAsXCommandId()
+        {
+                FixedTimeProvider clock = new FixedTimeProvider();
+                InMemoryScreenRepo screenRepo = new InMemoryScreenRepo();
+                InMemoryCommandRepo commandRepo = new InMemoryCommandRepo();
+                InMemoryAllowedAssetRepo assetRepo = new InMemoryAllowedAssetRepo();
+                CapturingForwarder forwarder = new CapturingForwarder(result: new ForwardHttpResult(
+                        Succeeded: false,
+                        StatusCode: null,
+                        ResponseBody: null,
+                        FailureReason: "Direct forward timed out after 5s."));
+
+                Screen screen = Screen.CreatePending(
+                        screenId: Guid.NewGuid(),
+                        nodeId: "screen-timeout",
+                        macAddress: null,
+                        name: null,
+                        location: null,
+                        localIpAddress: null,
+                        reachableBaseUrl: "http://192.168.1.50:5000",
+                        specs: null,
+                        secretHash: new string(c: 'a', count: 64),
+                        utcNow: clock.GetUtcNow());
+                screen.Approve(utcNow: clock.GetUtcNow());
+                await screenRepo.TryAddAsync(screen: screen, cancellationToken: TestContext.Current.CancellationToken);
+
+                DispatchScreenRequestCommandHandler handler = CreateDispatchHandler(
+                        screenRepository: screenRepo,
+                        commandRepository: commandRepo,
+                        allowedAssetRepository: assetRepo,
+                        requestForwarder: forwarder,
+                        timeProvider: clock);
+
+                ForwardResultDto result = await handler.HandleAsync(
+                        command: new DispatchScreenRequest(
+                                ScreenId: screen.ScreenId,
+                                CommandType: "UpdateUi",
+                                HttpMethod: "POST",
+                                TargetPath: "/api/screen/packages/deploy-direct",
+                                PayloadJson: "{}",
+                                Headers: null,
+                                DeliveryMode: "DirectWithQueueFallback",
+                                TtlSeconds: 120,
+                                Force: false),
+                        cancellationToken: TestContext.Current.CancellationToken);
+
+                Assert.Equal(expected: "Queued", actual: result.DeliveredVia);
+                Assert.NotNull(@object: result.CommandId);
+                Assert.Equal(expected: forwarder.LastIdempotencyCommandId, actual: result.CommandId);
+        }
+
+        private sealed class CapturingForwarder(ForwardHttpResult result) : IScreenRequestForwarder
+        {
+                public Guid LastIdempotencyCommandId { get; private set; }
+
+                public Task<ForwardHttpResult> ForwardAsync(
+                        string reachableBaseUrl,
+                        string httpMethod,
+                        string targetPath,
+                        string? payloadJson,
+                        IReadOnlyDictionary<string, string>? headers,
+                        Guid idempotencyCommandId,
+                        CancellationToken cancellationToken = default)
+                {
+                        this.LastIdempotencyCommandId = idempotencyCommandId;
+                        return Task.FromResult(result: result);
+                }
+        }
 }
 

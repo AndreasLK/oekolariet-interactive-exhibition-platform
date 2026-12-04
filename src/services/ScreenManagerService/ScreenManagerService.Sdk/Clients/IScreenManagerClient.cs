@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ScreenManagerService.Sdk.Exceptions;
+using ScreenManagerService.Sdk.Models.Assets.Responses;
 using ScreenManagerService.Sdk.Models.Screens.Requests;
 using ScreenManagerService.Sdk.Models.Screens.Responses;
 
@@ -173,5 +174,15 @@ public interface IScreenManagerClient
         /// <returns>Current command metadata and status.</returns>
         /// <exception cref="ScreenManagerApiException">Thrown when the screen or command is not found (<c>404</c>).</exception>
         public Task<ScreenCommandResponse> GetCommandStatusAsync(Guid screenId, Guid commandId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Streams an allowlisted ContentService image asset on behalf of an approved, authenticated screen.
+        /// </summary>
+        /// <param name="screenId">Identifier of the authenticated screen requesting the asset.</param>
+        /// <param name="imageId">Identifier of the allowlisted ContentService image.</param>
+        /// <param name="cancellationToken">Token used to cancel the HTTP request.</param>
+        /// <returns>A disposable <see cref="ScreenAssetResponse"/> wrapping the image stream and content metadata.</returns>
+        /// <exception cref="ScreenManagerApiException">Thrown when access is forbidden (<c>403</c>), missing (<c>404</c>), or unauthorized (<c>401</c>).</exception>
+        public Task<ScreenAssetResponse> GetScreenAssetAsync(Guid screenId, Guid imageId, CancellationToken cancellationToken = default);
 }
 

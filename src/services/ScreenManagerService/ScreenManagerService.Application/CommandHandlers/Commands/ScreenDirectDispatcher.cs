@@ -43,15 +43,23 @@ public sealed class ScreenDirectDispatcher
         /// <param name="screen">The approved target screen entity.</param>
         /// <param name="command">The dispatch request to forward.</param>
         /// <param name="mode">The resolved delivery mode controlling whether failure throws or permits fallback.</param>
+        /// <param name="commandId">Optional pre-allocated correlation identifier sent in <c>X-Command-Id</c> so queued fallbacks share the same key.</param>
         /// <param name="cancellationToken">A token to cancel the outbound HTTP call.</param>
         /// <returns>A direct <see cref="ForwardResultDto"/> on success, or <see langword="null"/> when fallback to the queue should occur.</returns>
+        /// <exception cref="DomainValidationException">Thrown when <paramref name="commandId"/> is <see cref="Guid.Empty"/>.</exception>
         /// <exception cref="DirectForwardFailedException">Thrown when <paramref name="mode"/> is <see cref="ForwardDeliveryMode.DirectOnly"/> and the screen is unreachable or the push fails.</exception>
         public async Task<ForwardResultDto?> TryForwardAsync(
                 Screen screen,
                 DispatchScreenRequest command,
                 ForwardDeliveryMode mode,
+                Guid? commandId = null,
                 CancellationToken cancellationToken = default)
         {
+                if (commandId == Guid.Empty)
+                {
+                        throw new DomainValidationException(message: "CommandId cannot be empty when explicitly provided.");
+                }
+
                 // Screens behind NAT or enrolled without a direct listener omit ReachableBaseUrl; handle identically to push failure.
                 if (string.IsNullOrWhiteSpace(value: screen.ReachableBaseUrl))
                 {
@@ -60,14 +68,16 @@ public sealed class ScreenDirectDispatcher
                                 failureReason: $"Screen '{screen.ScreenId}' has no ReachableBaseUrl.");
                 }
 
-                // Generate a fresh per-attempt idempotency ID (forwarded via X-Command-Id) so retries or replays can deduplicate on the screen.
+                // Reuse the caller-supplied commandId (or mint a fresh one) for X-Command-Id so a 5s timeout fallback
+                // enqueues the exact same CommandId for screen-side deduplication.
+                Guid effectiveCommandId = commandId ?? Guid.NewGuid();
                 ForwardHttpResult directResult = await this._requestForwarder.ForwardAsync(
                         reachableBaseUrl: screen.ReachableBaseUrl,
                         httpMethod: command.HttpMethod,
                         targetPath: command.TargetPath,
                         payloadJson: command.PayloadJson,
                         headers: command.Headers,
-                        idempotencyCommandId: Guid.NewGuid(),
+                        idempotencyCommandId: effectiveCommandId,
                         cancellationToken: cancellationToken);
 
                 if (directResult.Succeeded)

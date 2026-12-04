@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Refit;
+using ScreenManagerService.Sdk.Authentication;
 using ScreenManagerService.Sdk.Clients;
 using ScreenManagerService.Sdk.Common;
 using ScreenManagerService.Sdk.Protocol;
@@ -112,6 +113,41 @@ public static class DependencyInjection
                 // Set absolute base address and per-request HTTP timeout (each HTTP attempt) from validated options.
                 client.BaseAddress = new Uri(uriString: normalizedBase, uriKind: UriKind.Absolute);
                 client.Timeout = TimeSpan.FromSeconds(seconds: options.RequestTimeoutSeconds);
+        }
+
+        /// <summary>
+        /// Attaches an optional <see cref="ScreenTokenDelegatingHandler"/> to the <see cref="IScreenManagerClient"/>
+        /// HTTP pipeline so screen-authenticated requests automatically include <c>Bearer scr_&lt;id&gt;.&lt;secret&gt;</c>
+        /// without affecting callers that already supply an <c>Authorization</c> header or use <c>X-Internal-Api-Key</c>.
+        /// </summary>
+        /// <param name="builder">The <see cref="IHttpClientBuilder"/> returned by <see cref="AddScreenManagerClient(IServiceCollection, IConfiguration)"/>.</param>
+        /// <param name="tokenResolver">Scoped-safe delegate resolving the current screen token per request.</param>
+        /// <returns>The same <see cref="IHttpClientBuilder"/> for further chaining.</returns>
+        public static IHttpClientBuilder AddScreenTokenHandler(
+                this IHttpClientBuilder builder,
+                Func<IServiceProvider, CancellationToken, ValueTask<string?>> tokenResolver)
+        {
+                ArgumentNullException.ThrowIfNull(argument: builder);
+                ArgumentNullException.ThrowIfNull(argument: tokenResolver);
+
+                return builder.AddHttpMessageHandler(configureHandler: sp => new ScreenTokenDelegatingHandler(
+                        scopeFactory: sp.GetRequiredService<IServiceScopeFactory>(),
+                        tokenResolver: tokenResolver));
+        }
+
+        /// <summary>
+        /// Attaches an optional <see cref="ScreenTokenDelegatingHandler"/> using a service-independent token delegate.
+        /// </summary>
+        /// <param name="builder">The <see cref="IHttpClientBuilder"/> returned by <see cref="AddScreenManagerClient(IServiceCollection, IConfiguration)"/>.</param>
+        /// <param name="tokenResolver">Delegate resolving the current screen token per request.</param>
+        /// <returns>The same <see cref="IHttpClientBuilder"/> for further chaining.</returns>
+        public static IHttpClientBuilder AddScreenTokenHandler(
+                this IHttpClientBuilder builder,
+                Func<CancellationToken, ValueTask<string?>> tokenResolver)
+        {
+                ArgumentNullException.ThrowIfNull(argument: tokenResolver);
+
+                return builder.AddScreenTokenHandler(tokenResolver: (_, ct) => tokenResolver(arg: ct));
         }
 }
 

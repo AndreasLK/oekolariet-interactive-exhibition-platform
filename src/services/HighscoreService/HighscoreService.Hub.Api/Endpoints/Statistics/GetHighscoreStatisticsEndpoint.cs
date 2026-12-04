@@ -18,13 +18,13 @@ namespace HighscoreService.Hub.Api.Endpoints.Statistics
                 /// <returns>The route builder.</returns>
                 public static IEndpointRouteBuilder MapHighscoreStatistics(this IEndpointRouteBuilder app)
                 {
-                        // Require an authenticated AuthService user for exhibition analytics queries.
+                        // Allow both authenticated AuthService users and approved exhibition screens (scr_ token) to query statistics.
                         app.MapGet("/api/v1/highscores/statistics", HandleGetAsync)
-                                .RequireAuthorization(HubAuthSetup.POLICY_AUTHENTICATED_USER)
+                                .RequireAuthorization(HubAuthSetup.POLICY_SCREEN_OR_USER)
                                 .WithName("HubGetHighscoreStatistics");
 
                         app.MapPost("/api/v1/highscores/statistics", HandlePostAsync)
-                                .RequireAuthorization(HubAuthSetup.POLICY_AUTHENTICATED_USER)
+                                .RequireAuthorization(HubAuthSetup.POLICY_SCREEN_OR_USER)
                                 .WithName("HubQueryHighscoreStatistics");
 
                         return app;
