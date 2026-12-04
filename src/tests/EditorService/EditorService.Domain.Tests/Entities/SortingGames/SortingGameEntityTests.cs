@@ -337,5 +337,62 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                         // Assert
                         Assert.Equal(expected: GameStatus.Draft, actual: game.Status);
                 }
+
+                // ---------- Images used by the game ----------
+
+                /// <summary>A game without any images gives an empty list.</summary>
+                [Fact]
+                public void GetImageIdsIsEmptyWithoutImages()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid token);
+                        CategoryReceiverEntity receiver = game.AddCategoryReceiver(name: "Pap", color: COLOR, imageId: null, lockToken: token, actorId: ACTOR, now: NOW);
+                        game.AddCategoryItem(name: "Karton", explanation: null, imageId: null, categoryReceiverId: receiver.Id, lockToken: token, actorId: ACTOR, now: NOW);
+
+                        // Act
+                        IReadOnlyList<Guid> imageIds = game.GetImageIds();
+
+                        // Assert
+                        Assert.Empty(collection: imageIds);
+                }
+
+                /// <summary>Images on both category receivers and category items are included.</summary>
+                [Fact]
+                public void GetImageIdsIncludesReceiverAndItemImages()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid token);
+                        Guid receiverImageId = Guid.NewGuid();
+                        Guid itemImageId = Guid.NewGuid();
+                        CategoryReceiverEntity receiver = game.AddCategoryReceiver(name: "Pap", color: null, imageId: receiverImageId, lockToken: token, actorId: ACTOR, now: NOW);
+                        game.AddCategoryItem(name: "Karton", explanation: null, imageId: itemImageId, categoryReceiverId: receiver.Id, lockToken: token, actorId: ACTOR, now: NOW);
+
+                        // Act
+                        IReadOnlyList<Guid> imageIds = game.GetImageIds();
+
+                        // Assert
+                        Assert.Equal(expected: 2, actual: imageIds.Count);
+                        Assert.Contains(expected: receiverImageId, collection: imageIds);
+                        Assert.Contains(expected: itemImageId, collection: imageIds);
+                }
+
+                /// <summary>An image used on two items is only listed once.</summary>
+                [Fact]
+                public void GetImageIdsListsSameImageOnce()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid token);
+                        Guid sharedImageId = Guid.NewGuid();
+                        CategoryReceiverEntity receiver = game.AddCategoryReceiver(name: "Madaffald", color: COLOR, imageId: null, lockToken: token, actorId: ACTOR, now: NOW);
+                        game.AddCategoryItem(name: "Banan", explanation: null, imageId: sharedImageId, categoryReceiverId: receiver.Id, lockToken: token, actorId: ACTOR, now: NOW);
+                        game.AddCategoryItem(name: "Bananskræl", explanation: null, imageId: sharedImageId, categoryReceiverId: receiver.Id, lockToken: token, actorId: ACTOR, now: NOW);
+
+                        // Act
+                        IReadOnlyList<Guid> imageIds = game.GetImageIds();
+
+                        // Assert
+                        Assert.Single(collection: imageIds);
+                        Assert.Equal(expected: sharedImageId, actual: imageIds[0]);
+                }
         }
 }

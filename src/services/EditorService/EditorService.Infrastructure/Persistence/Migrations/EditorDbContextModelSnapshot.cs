@@ -16,7 +16,7 @@ partial class EditorDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129153142_AddEditorLayout";
+    public override string LastMigrationId => "20261203204647_AddScreenPublications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -123,7 +123,42 @@ partial class EditorDbContextModelSnapshot : ModelSnapshot
                             .HasForeignKey("GameEntityId");
                     });
 
+                b.OwnsMany("EditorService.Domain.Entities.ScreenPublicationEntity", "ScreenPublications", b1 =>
+                    {
+                        b1.Property<Guid>("Id")
+                            .HasColumnType("uniqueidentifier");
+
+                        b1.Property<Guid>("GameId")
+                            .HasColumnType("uniqueidentifier");
+
+                        b1.Property<DateTimeOffset>("GameVersion")
+                            .HasColumnType("datetimeoffset");
+
+                        b1.Property<string>("Outcome")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("nvarchar(20)");
+
+                        b1.Property<Guid>("ScreenId")
+                            .HasColumnType("uniqueidentifier");
+
+                        b1.Property<DateTimeOffset>("SentAt")
+                            .HasColumnType("datetimeoffset");
+
+                        b1.HasKey("Id");
+
+                        b1.HasIndex("GameId", "ScreenId")
+                            .IsUnique();
+
+                        b1.ToTable("ScreenPublications");
+
+                        b1.WithOwner()
+                            .HasForeignKey("GameId");
+                    });
+
                 b.Navigation("EditLock");
+
+                b.Navigation("ScreenPublications");
             });
 
         modelBuilder.Entity("EditorService.Domain.Entities.SortingGames.SortingGameEntity", b =>
