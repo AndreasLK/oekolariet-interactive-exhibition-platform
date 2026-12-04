@@ -319,5 +319,71 @@ namespace HighscoreService.Tests.Screen
                                 }
                         }
                 }
+
+                /// <summary>
+                /// Ensures that when the Hub is unreachable and no UDP peers are discovered, the sync worker
+                /// falls back to <see cref="ScreenSyncOptions.StaticPeerBaseUrls"/> while ignoring self and invalid entries.
+                /// </summary>
+                [Fact]
+                public async Task RunSyncCycleAsync_FallsBackToStaticPeers_WhenHubIsUnreachableAndNoUdpPeersExist()
+                {
+                        // Arrange
+                        StubScreenSyncStore store = new();
+                        ServiceCollection services = new();
+                        services.AddScoped<IScreenSyncStore>(_ => store);
+                        using ServiceProvider provider = services.BuildServiceProvider();
+
+                        ScreenSyncOptions options = new()
+                        {
+                                NodeId = "screen-1",
+                                CentralHubBaseUrl = "http://hub.offline.local:8080",
+                                AdvertisedBaseUrl = "http://192.168.10.10:5281",
+                                StaticPeerBaseUrls =
+                                [
+                                        "",
+                                        "not-a-valid-url",
+                                        "http://192.168.10.10:5281/",
+                                        "http://192.168.20.11:5281"
+                                ],
+                                RetentionDays = 7,
+                                SyncBatchSize = 50
+                        };
+
+                        UdpPeerDiscoveryService peerDiscovery = new(
+                                provider.GetRequiredService<IServiceScopeFactory>(),
+                                Options.Create(options),
+                                NullLogger<UdpPeerDiscoveryService>.Instance);
+
+                        Guid gameId = Guid.NewGuid();
+                        List<string> requestedHosts = [];
+                        StubHttpClientFactory httpFactory = new(req =>
+                        {
+                                requestedHosts.Add(req.RequestUri!.Authority);
+                                if (req.RequestUri.Host.Equals("hub.offline.local", StringComparison.OrdinalIgnoreCase))
+                                {
+                                        throw new HttpRequestException("Hub unreachable");
+                                }
+
+                                HighscoreResult peerScore = new(Guid.NewGuid(), "CrossSubnetPlayer", 12, 400, "AA:BB:CC:DD:EE:03", gameId, DateTimeOffset.UtcNow, 1, false, false, null, 9);
+                                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new[] { peerScore }) });
+                        });
+
+                        HighscoreScreenSyncWorker sut = new(
+                                provider.GetRequiredService<IServiceScopeFactory>(),
+                                httpFactory,
+                                peerDiscovery,
+                                Options.Create(options),
+                                NullLogger<HighscoreScreenSyncWorker>.Instance);
+
+                        // Act
+                        await sut.RunSyncCycleAsync(TestContext.Current.CancellationToken);
+
+                        // Assert
+                        HighscoreEntity synced = Assert.Single(store.SyncedEntities);
+                        Assert.Equal("CrossSubnetPlayer", synced.Name);
+                        Assert.Equal(9, store.LastWatermark);
+                        Assert.DoesNotContain("192.168.10.10:5281", requestedHosts);
+                        Assert.Contains("192.168.20.11:5281", requestedHosts);
+                }
         }
 }

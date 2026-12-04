@@ -77,7 +77,7 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                 while (!stoppingToken.IsCancellationRequested)
                                 {
                                         UdpReceiveResult packet = await listener.ReceiveAsync(stoppingToken);
-                                        this.HandleIncomingPacket(packet.Buffer);
+                                        this.HandleIncomingPacket(packet.Buffer, packet.RemoteEndPoint.Address);
                                 }
                         }
                         catch (OperationCanceledException)
@@ -92,11 +92,6 @@ namespace HighscoreService.Screen.Infrastructure.Sync
 
                 private async Task BroadcastLoopAsync(CancellationToken stoppingToken)
                 {
-                        if (string.IsNullOrWhiteSpace(this._options.AdvertisedBaseUrl))
-                        {
-                                return;
-                        }
-
                         TimeSpan interval = TimeSpan.FromSeconds(this._options.SyncIntervalSeconds);
 
                         while (!stoppingToken.IsCancellationRequested)
@@ -116,8 +111,9 @@ namespace HighscoreService.Screen.Infrastructure.Sync
 
                                 string json = JsonSerializer.Serialize(new PeerHeartbeat(
                                         NodeId: this._options.NodeId,
-                                        ApiBaseUrl: this._options.AdvertisedBaseUrl!,
-                                        LatestSequence: maxSeq));
+                                        ApiBaseUrl: this._options.AdvertisedBaseUrl ?? string.Empty,
+                                        LatestSequence: maxSeq,
+                                        ApiPort: this._options.ApiPort));
 
                                 byte[] bytes = Encoding.UTF8.GetBytes(json);
                                 using UdpClient sender = new();
@@ -137,12 +133,13 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                 /// Parses and validates an incoming UDP heartbeat packet, updating the active peer table.
                 /// </summary>
                 /// <param name="buffer">Raw UDP datagram payload.</param>
-                internal void HandleIncomingPacket(byte[] buffer)
+                /// <param name="remoteAddress">Optional UDP sender IP used when <see cref="PeerHeartbeat.ApiBaseUrl"/> is empty or loopback.</param>
+                internal void HandleIncomingPacket(byte[] buffer, IPAddress? remoteAddress = null)
                 {
                         try
                         {
                                 PeerHeartbeat? heartbeat = JsonSerializer.Deserialize<PeerHeartbeat>(buffer);
-                                if (heartbeat is null || string.IsNullOrWhiteSpace(heartbeat.ApiBaseUrl))
+                                if (heartbeat is null || string.IsNullOrWhiteSpace(heartbeat.NodeId))
                                 {
                                         return;
                                 }
@@ -153,18 +150,14 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                         return;
                                 }
 
-                                // Reject non-HTTP/HTTPS or malformed URLs from untrusted LAN broadcasts.
-                                string normalizedUrl = heartbeat.ApiBaseUrl.Trim().TrimEnd('/');
-                                bool isValidHttpUrl = Uri.TryCreate(normalizedUrl, UriKind.Absolute, out Uri? parsed)
-                                        && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps);
-                                if (!isValidHttpUrl)
+                                if (!this.TryResolvePeerBaseUrl(heartbeat, remoteAddress, out string resolvedUrl))
                                 {
                                         return;
                                 }
 
                                 this._peers[heartbeat.NodeId] = new DiscoveredPeer(
                                         NodeId: heartbeat.NodeId,
-                                        ApiBaseUrl: normalizedUrl,
+                                        ApiBaseUrl: resolvedUrl,
                                         LatestSequence: heartbeat.LatestSequence,
                                         LastSeenUtc: DateTimeOffset.UtcNow);
                         }
@@ -172,6 +165,67 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                         {
                                 // Ignore malformed UDP packets on the shared LAN.
                         }
+                }
+
+                private bool TryResolvePeerBaseUrl(
+                        PeerHeartbeat heartbeat,
+                        IPAddress? remoteAddress,
+                        out string resolvedUrl)
+                {
+                        resolvedUrl = string.Empty;
+
+                        if (string.IsNullOrWhiteSpace(heartbeat.ApiBaseUrl))
+                        {
+                                return TryBuildRemoteUrl(remoteAddress, heartbeat.ApiPort ?? this._options.ApiPort, out resolvedUrl);
+                        }
+
+                        // Reject non-HTTP/HTTPS or malformed URLs from untrusted LAN broadcasts.
+                        string normalizedUrl = heartbeat.ApiBaseUrl.Trim().TrimEnd('/');
+                        bool isValidHttpUrl = Uri.TryCreate(normalizedUrl, UriKind.Absolute, out Uri? parsed)
+                                && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps);
+                        if (!isValidHttpUrl || parsed is null)
+                        {
+                                return false;
+                        }
+
+                        if (IsLoopbackOrUnspecifiedHost(parsed.Host))
+                        {
+                                return TryBuildRemoteUrl(remoteAddress, heartbeat.ApiPort ?? parsed.Port, out resolvedUrl);
+                        }
+
+                        resolvedUrl = normalizedUrl;
+                        return true;
+                }
+
+                private static bool IsLoopbackOrUnspecifiedHost(string host)
+                {
+                        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+                        {
+                                return true;
+                        }
+
+                        return IPAddress.TryParse(host, out IPAddress? ip)
+                                && (IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any));
+                }
+
+                private static bool TryBuildRemoteUrl(IPAddress? remoteAddress, int port, out string url)
+                {
+                        url = string.Empty;
+                        if (remoteAddress is null || port is < 1 or > 65535)
+                        {
+                                return false;
+                        }
+
+                        IPAddress address = remoteAddress.IsIPv4MappedToIPv6
+                                ? remoteAddress.MapToIPv4()
+                                : remoteAddress;
+
+                        string host = address.AddressFamily == AddressFamily.InterNetworkV6
+                                ? $"[{address}]"
+                                : address.ToString();
+
+                        url = $"http://{host}:{port}";
+                        return true;
                 }
         }
 }

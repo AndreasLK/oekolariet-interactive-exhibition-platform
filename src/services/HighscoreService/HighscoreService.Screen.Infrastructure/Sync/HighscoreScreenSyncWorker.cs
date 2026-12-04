@@ -324,14 +324,14 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                         // Screen-to-Screen LAN fallback is intentionally unauthenticated (bearerToken: null) and read-only
                         // (GET /sync/delta only). Screen servers live on an isolated exhibition LAN/VLAN and never exchange
                         // scr_ credentials or accept deletes/tombstones from peers; authoritative deletes come from the Hub.
-                        foreach (DiscoveredPeer peer in this._peerDiscovery.GetActivePeers())
+                        foreach ((string nodeId, string baseUrl) in this.GetFallbackPeers())
                         {
                                 try
                                 {
                                         await this.PullSelectiveDeltasAsync(
                                                 syncStore: syncStore,
-                                                sourceNodeId: peer.NodeId,
-                                                baseUrl: peer.ApiBaseUrl.TrimEnd('/'),
+                                                sourceNodeId: nodeId,
+                                                baseUrl: baseUrl,
                                                 bearerToken: null,
                                                 cancellationToken: cancellationToken);
                                 }
@@ -339,10 +339,57 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                 {
                                         if (this._logger.IsEnabled(LogLevel.Debug))
                                         {
-                                                this._logger.LogDebug(ex, "LAN peer {NodeId} unreachable.", peer.NodeId);
+                                                this._logger.LogDebug(ex, "LAN peer {NodeId} unreachable.", nodeId);
                                         }
                                 }
                         }
+                }
+
+                private List<(string NodeId, string BaseUrl)> GetFallbackPeers()
+                {
+                        List<(string NodeId, string BaseUrl)> peers = [];
+                        HashSet<string> seenBaseUrls = new(StringComparer.OrdinalIgnoreCase);
+
+                        // Exclude our own advertised URL so static peer lists can be shared across screens.
+                        string? selfBaseUrl = string.IsNullOrWhiteSpace(this._options.AdvertisedBaseUrl)
+                                ? null
+                                : this._options.AdvertisedBaseUrl.Trim().TrimEnd('/');
+
+                        foreach (DiscoveredPeer peer in this._peerDiscovery.GetActivePeers())
+                        {
+                                string normalizedUrl = peer.ApiBaseUrl.Trim().TrimEnd('/');
+                                if (seenBaseUrls.Add(normalizedUrl))
+                                {
+                                        peers.Add((peer.NodeId, normalizedUrl));
+                                }
+                        }
+
+                        foreach (string rawUrl in this._options.StaticPeerBaseUrls)
+                        {
+                                if (string.IsNullOrWhiteSpace(rawUrl))
+                                {
+                                        continue;
+                                }
+
+                                string normalizedUrl = rawUrl.Trim().TrimEnd('/');
+                                if (!Uri.TryCreate(normalizedUrl, UriKind.Absolute, out Uri? uri)
+                                        || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                                {
+                                        continue;
+                                }
+
+                                if (selfBaseUrl is not null && string.Equals(normalizedUrl, selfBaseUrl, StringComparison.OrdinalIgnoreCase))
+                                {
+                                        continue;
+                                }
+
+                                if (seenBaseUrls.Add(normalizedUrl))
+                                {
+                                        peers.Add(($"static-{uri.Authority}", normalizedUrl));
+                                }
+                        }
+
+                        return peers;
                 }
 
                 private async Task PullSelectiveDeltasAsync(
