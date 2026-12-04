@@ -18,11 +18,15 @@ namespace EditorService.Infrastructure.Publishing
                 /// <inheritdoc/>
                 public string Build(GameEntity game)
                 {
+                        // Only sorting games have a snapshot format so far. Other game types stop here,
+                        // so we never send a half-built game to a screen.
                         if (game is not SortingGameEntity sortingGame)
                         {
                                 throw new NotSupportedException(message: $"Snapshots for {game.Type} are not supported yet.");
                         }
 
+                        // The receivers (bins): where they stand on the stage, how big they are and how they look.
+                        // Position and scale are in percent, so the game fits any screen size.
                         List<object> receivers = [];
                         foreach (CategoryReceiverEntity receiver in sortingGame.CategoryReceivers)
                         {
@@ -38,6 +42,8 @@ namespace EditorService.Infrastructure.Publishing
                                 });
                         }
 
+                        // The items the player sorts: which receiver they belong to, where they appear
+                        // (spawn area) and how often (spawn rate). The explanation is shown after a wrong answer.
                         List<object> items = [];
                         foreach (CategoryItemEntity item in sortingGame.CategoryItems)
                         {
@@ -55,6 +61,8 @@ namespace EditorService.Infrastructure.Publishing
                                 });
                         }
 
+                        // The whole game in one object. Version is the time the game was published,
+                        // the same value we store per screen, so we can see which version a screen runs.
                         var snapshot = new
                         {
                                 GameId = sortingGame.Id,
@@ -65,6 +73,8 @@ namespace EditorService.Infrastructure.Publishing
                                 Items = items
                         };
 
+                        // Anonymous objects keep the format in this one class. When the real screen format
+                        // is agreed, only this method changes; the handler and the domain stay the same.
                         return JsonSerializer.Serialize(value: snapshot);
                 }
         }

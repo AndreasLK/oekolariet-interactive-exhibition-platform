@@ -70,6 +70,12 @@ namespace EditorService.Infrastructure.Publishing
                                 // ScreenManager did not answer at all.
                                 return ScreenPublishOutcome.Failed;
                         }
+                        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+                        {
+                                // ScreenManager did not answer in time (HttpClient timeout).
+                                // Not cancelled by the caller, so we treat the screen as offline.
+                                return ScreenPublishOutcome.Offline;
+                        }
                 }
 
                 private static ScreenPublishOutcome ToOutcome(HttpStatusCode? statusCode)
