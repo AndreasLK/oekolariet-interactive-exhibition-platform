@@ -46,6 +46,9 @@ builder.Services.AddScoped<
     IAccountCredentialsVerifier,
     IdentityAccountCredentialsVerifier>();
 
+// Read current account state when refreshing access tokens.
+builder.Services.AddScoped<IUserAccountReader, IdentityUserAccountReader>();
+
 // Each login request gets its own scoped use case.
 builder.Services.AddScoped<LoginUseCase>();
 
