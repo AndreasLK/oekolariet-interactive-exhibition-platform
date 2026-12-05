@@ -1,3 +1,4 @@
+using EditorService.Sdk.Games.Responses;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
 
@@ -10,6 +11,8 @@ namespace EditorService.Sdk.SortingGames.Responses
         /// <param name="Title">The title of the game.</param>
         /// <param name="Status">Draft or Published.</param>
         /// <param name="TemplateId">The chosen template, or null.</param>
+        /// <param name="PublishedAt">When the game was last published (the newest version), or null if never.</param>
+        /// <param name="ScreenPublications">The screens the game has been sent to, with the version each one got.</param>
         /// <param name="CategoryReceivers">All categories in the game.</param>
         /// <param name="CategoryItems">All items in the game. Each item points to its category with CategoryReceiverId.</param>
         /// <param name="DurationSeconds">How long one round of the game lasts, in seconds.</param>
@@ -18,6 +21,8 @@ namespace EditorService.Sdk.SortingGames.Responses
                 string Title,
                 string Status,
                 Guid? TemplateId,
+                DateTimeOffset? PublishedAt,
+                IReadOnlyList<ScreenPublicationResponse> ScreenPublications,
                 int DurationSeconds,
                 IReadOnlyList<CategoryReceiverResponse> CategoryReceivers,
                 IReadOnlyList<CategoryItemResponse> CategoryItems);

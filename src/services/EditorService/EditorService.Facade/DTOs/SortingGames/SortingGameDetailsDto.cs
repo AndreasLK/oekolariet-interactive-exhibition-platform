@@ -1,3 +1,4 @@
+using EditorService.Facade.DTOs.Games;
 using EditorService.Facade.DTOs.SortingGames.CategoryItems;
 using EditorService.Facade.DTOs.SortingGames.CategoryRecievers;
 using System;
@@ -23,6 +24,11 @@ namespace EditorService.Facade.DTOs.SortingGames
                 /// <summary>The chosen template in Content Service, or null.</summary>
                 public Guid? TemplateId { get; init; }
 
+                /// <summary>When the game was last published (the newest version), or null if never.</summary>
+                public DateTimeOffset? PublishedAt { get; init; }
+
+                /// <summary>The screens the game has been sent to, with the version each one got.</summary>
+                public required IReadOnlyList<ScreenPublicationDto> ScreenPublications { get; init; }
 
                 /// <summary>All categories in the game.</summary>
                 public required IReadOnlyList<CategoryReceiverDto> CategoryReceivers { get; init; }
