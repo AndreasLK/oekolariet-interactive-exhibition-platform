@@ -84,6 +84,9 @@ else if (this._game is not null)
                 <PublishDialog IsOpen="@this._isPublishOpen"
                                IsPublishing="@this._isPublishing"
                                Results="@this._publishResults"
+                               Publications="@this._game.ScreenPublications"
+                               PublishedAt="@this._game.PublishedAt"
+                               GameStatus="@this._game.Status"
                                OnPublish="@this.HandlePublishAsync"
                                OnClose="@this.ClosePublish" />
 

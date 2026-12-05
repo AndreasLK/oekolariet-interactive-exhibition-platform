@@ -43,3 +43,9 @@ input[type="checkbox"] {
         font-size: 0.8rem;
         color: var(--ui-text-muted);
 }
+
+/* Which version the screen has. Accent color, so Mette sees at once which screens already run the game. */
+.version {
+        font-size: 0.8rem;
+        color: var(--ui-accent);
+}

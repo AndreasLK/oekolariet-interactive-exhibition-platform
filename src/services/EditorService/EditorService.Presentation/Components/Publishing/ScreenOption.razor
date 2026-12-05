@@ -8,6 +8,10 @@
     <span class="text">
         <span class="name">@this.Screen.Name</span>
         <span class="hint">@this.HintText</span>
+        @if (this.PublicationText is not null)
+        {
+            <span class="version">@this.PublicationText</span>
+        }
     </span>
 
     <Pill Text="@this.StatusText" Variant="@this.StatusVariant" />
@@ -25,6 +29,13 @@
     /// <summary>The box was ticked or unticked. Goes UP.</summary>
     [Parameter]
     public EventCallback OnToggle { get; set; }
+
+    /// <summary>
+    /// Which version of the game the screen has, e.g. "Har den nyeste version", or null if the game was never sent to it.
+    /// Comes DOWN from the dialog.
+    /// </summary>
+    [Parameter]
+    public string? PublicationText { get; set; }
 
     // The short status on the right.
     private string StatusText
