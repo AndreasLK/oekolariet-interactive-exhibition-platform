@@ -46,6 +46,7 @@
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Facade/ScreenManagerService.Facade.csproj" />
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Infrastructure/ScreenManagerService.Infrastructure.csproj" />
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Web/ScreenManagerService.Web.csproj" />
   </Folder>
   <Folder Name="/src/Services/ScreenServer/">
     <File Path="src/services/ScreenServer/.env.example" />
