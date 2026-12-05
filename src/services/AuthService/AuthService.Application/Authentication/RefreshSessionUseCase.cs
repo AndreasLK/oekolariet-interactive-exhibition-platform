@@ -6,6 +6,8 @@ namespace AuthService.Application.Authentication;
 
 public sealed class RefreshSessionUseCase
 {
+        private const int MAX_RECOVERY_ATTEMPTS = 3;
+
         private readonly IAuthSessionRepository _sessionRepository;
         private readonly IRefreshTokenService _refreshTokenService;
         private readonly IUserAccountReader _accountReader;
@@ -48,7 +50,6 @@ public sealed class RefreshSessionUseCase
                         this._refreshTokenService.ComputeHash(
                                 token: refreshToken);
 
-                // Locate the session using its current or consumed token hash.
                 VersionedAuthSession? versionedSession =
                         await this._sessionRepository.FindByRefreshTokenHashAsync(
                                 tokenHash: presentedHash,
@@ -59,10 +60,24 @@ public sealed class RefreshSessionUseCase
                         return null;
                 }
 
-                AuthSession session = versionedSession.Session;
-
                 DateTimeOffset nowUtc =
                         this._timeProvider.GetUtcNow();
+
+                return await this.ProcessSessionAsync(
+                        versionedSession: versionedSession,
+                        presentedHash: presentedHash,
+                        nowUtc: nowUtc,
+                        cancellationToken: cancellationToken);
+        }
+
+
+        private async Task<RefreshResult?> ProcessSessionAsync(
+                VersionedAuthSession versionedSession,
+                RefreshTokenHash presentedHash,
+                DateTimeOffset nowUtc,
+                CancellationToken cancellationToken)
+        {
+                AuthSession session = versionedSession.Session;
 
                 // Domain controls session expiration and revocation.
                 if (!session.IsActiveAt(nowUtc: nowUtc))
@@ -70,17 +85,14 @@ public sealed class RefreshSessionUseCase
                         return null;
                 }
 
-                // Security: Reusing a consumed token compromises this session.
+                // Security: Consumed tokens indicate suspected replay.
                 if (session.IsKnownConsumedRefreshToken(
                         tokenHash: presentedHash))
                 {
-                        session.RevokeForRefreshTokenReplay(
-                                presentedHash: presentedHash,
-                                nowUtc: nowUtc);
-
-                        await this.TryPersistAsync(
+                        await this.RevokeReplayAsync(
                                 versionedSession: versionedSession,
                                 presentedHash: presentedHash,
+                                nowUtc: nowUtc,
                                 cancellationToken: cancellationToken);
 
                         return null;
@@ -92,7 +104,23 @@ public sealed class RefreshSessionUseCase
                         return null;
                 }
 
-                // Reload the account to respect current roles and permissions.
+                return await this.RotateAndIssueAsync(
+                        versionedSession: versionedSession,
+                        presentedHash: presentedHash,
+                        nowUtc: nowUtc,
+                        cancellationToken: cancellationToken);
+        }
+
+
+        private async Task<RefreshResult?> RotateAndIssueAsync(
+                VersionedAuthSession versionedSession,
+                RefreshTokenHash presentedHash,
+                DateTimeOffset nowUtc,
+                CancellationToken cancellationToken)
+        {
+                AuthSession session = versionedSession.Session;
+
+                // Reload the account to respect current permissions.
                 UserAccount? account =
                         await this._accountReader.FindByIdAsync(
                                 userId: session.UserId,
@@ -106,7 +134,7 @@ public sealed class RefreshSessionUseCase
                 IssuedRefreshToken replacementToken =
                         this._refreshTokenService.Generate();
 
-                // DDD: The aggregate owns rotation and consumed token history.
+                // DDD: The aggregate owns token rotation.
                 session.RotateRefreshToken(
                         presentedHash: presentedHash,
                         replacementHash: replacementToken.Hash,
@@ -117,7 +145,7 @@ public sealed class RefreshSessionUseCase
                         presentedHash: presentedHash,
                         cancellationToken: cancellationToken);
 
-                // Fail-safe: A losing rotation must never issue credentials.
+                // Fail-safe: Losing rotations must not issue credentials.
                 if (!persisted)
                 {
                         return null;
@@ -134,6 +162,24 @@ public sealed class RefreshSessionUseCase
         }
 
 
+        private async Task RevokeReplayAsync(
+                VersionedAuthSession versionedSession,
+                RefreshTokenHash presentedHash,
+                DateTimeOffset nowUtc,
+                CancellationToken cancellationToken)
+        {
+                // Security: Revoke only the compromised session.
+                versionedSession.Session.RevokeForRefreshTokenReplay(
+                        presentedHash: presentedHash,
+                        nowUtc: nowUtc);
+
+                await this.TryPersistAsync(
+                        versionedSession: versionedSession,
+                        presentedHash: presentedHash,
+                        cancellationToken: cancellationToken);
+        }
+
+
         private async Task<bool> TryPersistAsync(
                 VersionedAuthSession versionedSession,
                 RefreshTokenHash presentedHash,
@@ -141,7 +187,7 @@ public sealed class RefreshSessionUseCase
         {
                 try
                 {
-                        // Optimistic concurrency: Preserve the original version.
+                        // Optimistic concurrency preserves the original version.
                         await this._sessionRepository.UpdateAsync(
                                 session: versionedSession,
                                 cancellationToken: cancellationToken);
@@ -150,7 +196,6 @@ public sealed class RefreshSessionUseCase
                 }
                 catch (AuthSessionConcurrencyException)
                 {
-                        // Another request has modified the persisted session.
                         await this.RevokeReplayAfterConflictAsync(
                                 presentedHash: presentedHash,
                                 cancellationToken: cancellationToken);
@@ -162,51 +207,25 @@ public sealed class RefreshSessionUseCase
 
 
         private async Task RevokeReplayAfterConflictAsync(
-        RefreshTokenHash presentedHash,
-        CancellationToken cancellationToken)
+                RefreshTokenHash presentedHash,
+                CancellationToken cancellationToken)
         {
                 // Bounded Retry: Prevent unlimited recovery attempts.
-                const int MAX_RECOVERY_ATTEMPTS = 3;
-
                 for (int attempt = 1;
                         attempt <= MAX_RECOVERY_ATTEMPTS;
                         attempt++)
                 {
                         cancellationToken.ThrowIfCancellationRequested();
 
-                        // Reload the aggregate after every concurrency conflict.
                         VersionedAuthSession? latestSession =
-                                await this._sessionRepository.FindByRefreshTokenHashAsync(
-                                        tokenHash: presentedHash,
+                                await this.PrepareReplayRevocationAsync(
+                                        presentedHash: presentedHash,
                                         cancellationToken: cancellationToken);
 
                         if (latestSession is null)
                         {
                                 return;
                         }
-
-                        AuthSession session = latestSession.Session;
-
-                        DateTimeOffset nowUtc =
-                                this._timeProvider.GetUtcNow();
-
-                        // Domain determines whether revocation is still necessary.
-                        if (!session.IsActiveAt(nowUtc: nowUtc))
-                        {
-                                return;
-                        }
-
-                        // A concurrency conflict alone does not establish replay.
-                        if (!session.IsKnownConsumedRefreshToken(
-                                tokenHash: presentedHash))
-                        {
-                                return;
-                        }
-
-                        // Security: Revoke only the compromised session.
-                        session.RevokeForRefreshTokenReplay(
-                                presentedHash: presentedHash,
-                                nowUtc: nowUtc);
 
                         try
                         {
@@ -224,5 +243,45 @@ public sealed class RefreshSessionUseCase
                                 continue;
                         }
                 }
+        }
+
+
+        private async Task<VersionedAuthSession?> PrepareReplayRevocationAsync(
+                RefreshTokenHash presentedHash,
+                CancellationToken cancellationToken)
+        {
+                // Reload the aggregate after every concurrency conflict.
+                VersionedAuthSession? latestSession =
+                        await this._sessionRepository.FindByRefreshTokenHashAsync(
+                                tokenHash: presentedHash,
+                                cancellationToken: cancellationToken);
+
+                if (latestSession is null)
+                {
+                        return null;
+                }
+
+                AuthSession session = latestSession.Session;
+
+                DateTimeOffset nowUtc =
+                        this._timeProvider.GetUtcNow();
+
+                if (!session.IsActiveAt(nowUtc: nowUtc))
+                {
+                        return null;
+                }
+
+                // A concurrency conflict alone does not establish replay.
+                if (!session.IsKnownConsumedRefreshToken(
+                        tokenHash: presentedHash))
+                {
+                        return null;
+                }
+
+                session.RevokeForRefreshTokenReplay(
+                        presentedHash: presentedHash,
+                        nowUtc: nowUtc);
+
+                return latestSession;
         }
 }
