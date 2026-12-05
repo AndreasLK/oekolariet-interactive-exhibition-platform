@@ -46,6 +46,7 @@ namespace EditorService.Infrastructure.Queries.SortingGames
                                 Title = game.Title,
                                 Status = game.Status.ToString(),
                                 TemplateId = game.TemplateId,
+                                ScreenFormat = game.ScreenFormat.ToString(),
                                 PublishedAt = game.PublishedAt,
                                 ScreenPublications = game.ScreenPublications
                                         .Select(selector: publication => new ScreenPublicationDto
