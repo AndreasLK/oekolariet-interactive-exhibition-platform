@@ -1,0 +1,9 @@
+/* Fills the box the parent gives it, without stretching the image.
+   pointer-events:none so a press goes through to the receiver or the item, like the drawn bin. */
+.stage-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        pointer-events: none;
+}

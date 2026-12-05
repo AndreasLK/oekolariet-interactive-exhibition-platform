@@ -68,6 +68,8 @@ namespace EditorService.Infrastructure.Publishing
                                 GameId = sortingGame.Id,
                                 sortingGame.Title,
                                 Version = sortingGame.PublishedAt,
+                                // The stage's look from ContentService, or null for the default look.
+                                sortingGame.TemplateId,
                                 sortingGame.DurationSeconds,
                                 Receivers = receivers,
                                 Items = items

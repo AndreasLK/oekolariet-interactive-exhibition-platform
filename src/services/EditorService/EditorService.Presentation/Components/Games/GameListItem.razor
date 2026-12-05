@@ -7,7 +7,7 @@
      Modifier="@this.RowModifier">
     <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
         <Text Value="@this.Game.Title" Variant="TypographyVariant.Title" />
-        <Pill Text="@this.StatusText" Variant="@this.StatusVariant" />
+        <GameStatusPill Status="@this.Game.Status" />
     </Row>
     <ActionButton Text="Åbn"
                   Variant="ActionButton.ButtonVariant.Outline"
@@ -30,36 +30,6 @@
     /// <summary>Raised when "Åbn" is clicked. Goes UP to the parent with the game id.</summary>
     [Parameter]
     public EventCallback<Guid> OnOpen { get; set; }
-
-    private bool IsPublished => this.Game.Status == "Published";
-
-    // "Publiceret" or "Kladde", shown in the pill.
-    private string StatusText
-    {
-        get
-        {
-            if (this.IsPublished)
-            {
-                return "Publiceret";
-            }
-
-            return "Kladde";
-        }
-    }
-
-    // Green pill for a published game, neutral for a draft.
-    private Pill.PillVariant StatusVariant
-    {
-        get
-        {
-            if (this.IsPublished)
-            {
-                return Pill.PillVariant.Success;
-            }
-
-            return Pill.PillVariant.Neutral;
-        }
-    }
 
     // A thin frame around each game, the same style as the panels in ContentService.
     private UIModifier RowModifier => UIModifier.New

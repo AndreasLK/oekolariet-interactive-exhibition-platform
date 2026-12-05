@@ -1,0 +1,42 @@
+@* The game's status as a small pill: "Udgivet" (green) or "Kladde" (grey).
+   Used in the game list and in the editor, so the word and the color are the same everywhere. *@
+<Pill Text="@this.StatusText" Variant="@this.StatusVariant" />
+
+@code {
+    // The status EditorService.Api sends for a published game.
+    private const string PUBLISHED = "Published";
+
+    /// <summary>The game's status from the API, e.g. "Draft" or "Published". Comes DOWN from the parent.</summary>
+    [Parameter, EditorRequired]
+    public string Status { get; set; } = string.Empty;
+
+    private bool IsPublished => this.Status == PUBLISHED;
+
+    // The same word as the "Udgiv spil" button.
+    private string StatusText
+    {
+        get
+        {
+            if (this.IsPublished)
+            {
+                return "Udgivet";
+            }
+
+            return "Kladde";
+        }
+    }
+
+    // Green for a published game, neutral for a draft.
+    private Pill.PillVariant StatusVariant
+    {
+        get
+        {
+            if (this.IsPublished)
+            {
+                return Pill.PillVariant.Success;
+            }
+
+            return Pill.PillVariant.Neutral;
+        }
+    }
+}
