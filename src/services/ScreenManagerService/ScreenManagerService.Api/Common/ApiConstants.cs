@@ -17,6 +17,23 @@ public static class ApiConstants
         public const string CORS_ALLOWED_ORIGINS_KEY = "Cors:AllowedOrigins";
 
         /// <summary>
+        /// Boolean configuration key permitting any CORS origin when running in open test mode.
+        /// </summary>
+        public const string CORS_ALLOW_ANY_ORIGIN_KEY = "Cors:AllowAnyOrigin";
+
+        /// <summary>
+        /// Boolean configuration key enabling passwordless open test mode across administrative endpoints.
+        /// </summary>
+        /// <remarks>
+        /// When <see langword="true"/>: (1) <see cref="Authentication.ScreenAuthSetup.POLICY_ADMIN"/> permits anonymous
+        /// requests, (2) missing <c>Jwt:SigningKey</c> configuration does not block startup, and (3)
+        /// <see cref="InternalApiKeyFilter"/> allows unkeyed calls when <c>ScreenManager:InternalApiKey</c> is unset.
+        /// Screen-only endpoints (<see cref="Authentication.ScreenAuthSetup.POLICY_SCREEN_ONLY"/>) stay enforced so
+        /// heartbeats still bind to an approved <c>scr_</c> token. Always set to <see langword="false"/> in production.
+        /// </remarks>
+        public const string ALLOW_ANONYMOUS_ADMIN_ACCESS_KEY = "Auth:AllowAnonymousAdminAccess";
+
+        /// <summary>
         /// Configuration key specifying an optional reverse-proxy URL path base prefix (for example <c>/screens</c>).
         /// </summary>
         public const string PATH_BASE_KEY = "PathBase";
