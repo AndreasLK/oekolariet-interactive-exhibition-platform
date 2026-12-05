@@ -47,6 +47,8 @@ else if (this._game is not null)
                                                  OnDeleteItem="@this.AskDeleteItem"
                                                  DurationSeconds="@this._game.DurationSeconds"
                                                  OnDurationChanged="@this.HandleDurationChangedAsync"
+                                                 TemplateId="@this._game.TemplateId"
+                                                 OnChooseTemplate="@this.OpenTemplatePicker"
                                                  OnReceiverColorChanged="@this.HandleReceiverColorChangedAsync"
                                                  OnReceiverScaleChanged="@this.HandleReceiverScaleChangedAsync"
                                                  OnItemScaleChanged="@this.HandleItemScaleChangedAsync"
@@ -68,20 +70,19 @@ else if (this._game is not null)
                               
                         </div>
                 </Column>
-                            @* The "Are you sure?" box, for an item or receiver. Open while a delete is waiting for an answer. *@
-                            <ConfirmDialog IsOpen="@(this._pendingDelete is not null)"
-                                           Title="@(this._pendingDelete?.Title ?? string.Empty)"
-                                           Message="@(this._pendingDelete?.Message ?? string.Empty)"
-                                           OnConfirm="@this.ConfirmDeleteAsync"
-                                           OnCancel="@this.CancelDelete" />
+                  @* The "Are you sure?" box, for an item or receiver. Open while a delete is waiting for an answer. *@
+                  <ConfirmDialog IsOpen="@(this._pendingDelete is not null)"
+                                 Title="@(this._pendingDelete?.Title ?? string.Empty)"
+                                 Message="@(this._pendingDelete?.Message ?? string.Empty)"
+                                 OnConfirm="@this.ConfirmDeleteAsync"
+                                 OnCancel="@this.CancelDelete" />
 
-        @* The publish box: choose screens, publish, see the outcome per screen. *@
-        <PublishDialog IsOpen="@this._isPublishOpen"
-                       HasTemplate="@this.HasTemplate"
-                       IsPublishing="@this._isPublishing"
-                       Results="@this._publishResults"
-                       OnPublish="@this.HandlePublishAsync"
-                       OnClose="@this.ClosePublish" />
+                  @* The publish box: choose screens, publish, see the outcome per screen. *@
+                  <PublishDialog IsOpen="@this._isPublishOpen"
+                                 IsPublishing="@this._isPublishing"
+                                 Results="@this._publishResults"
+                                 OnPublish="@this.HandlePublishAsync"
+                                 OnClose="@this.ClosePublish" />
 
                   @* ContentService's gallery: browse albums and choose an image. *@
                   <ContentImagePickerModal IsOpen="@this._isGalleryOpen"
@@ -95,5 +96,12 @@ else if (this._game is not null)
                                            IsOpenChanged="@this.HandleUploadOpenChanged"
                                            DefaultAlbumPath="@ImageAlbums.SORTING_GAME"
                                            OnUploadCompleted="@this.HandleUploadCompletedAsync" />
+
+               @* ContentService's template picker: the stage's look. Only game templates are shown. *@
+               <ContentTemplatePickerModal IsOpen="@this._isTemplatePickerOpen"
+                                           IsOpenChanged="@this.HandleTemplatePickerOpenChanged"
+                                           Title="Vælg skabelon"
+                                           DefaultComponentType="ContentTemplateComponentType.GameTemplate"
+                                           OnTemplateSelected="@this.HandleTemplateSelectedAsync" />
         </div>
 }
