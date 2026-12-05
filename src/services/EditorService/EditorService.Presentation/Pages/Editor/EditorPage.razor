@@ -77,7 +77,6 @@ else if (this._game is not null)
 
         @* The publish box: choose screens, publish, see the outcome per screen. *@
         <PublishDialog IsOpen="@this._isPublishOpen"
-                       HasTemplate="@this.HasTemplate"
                        IsPublishing="@this._isPublishing"
                        Results="@this._publishResults"
                        OnPublish="@this.HandlePublishAsync"

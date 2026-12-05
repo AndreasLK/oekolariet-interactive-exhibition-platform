@@ -226,19 +226,19 @@ namespace EditorService.Domain.Tests.Entities
 
                 // ---------- Publishing ----------
 
-                /// <summary>A game without a template cannot be published.</summary>
+                /// <summary>The template is optional: a game without one can be published.</summary>
                 [Fact]
-                public void PublishThrowsWithoutTemplate()
+                public void PublishWorksWithoutTemplate()
                 {
                         // Arrange
                         TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
                         Guid token = game.AcquireLock(holderName: "Lise", deviceName: "PC1", now: NOW);
 
                         // Act
-                        Action act = () => game.Publish(lockToken: token, actorId: ACTOR, now: NOW);
+                        game.Publish(lockToken: token, actorId: ACTOR, now: NOW);
 
                         // Assert
-                        Assert.Throws<DomainValidationException>(testCode: act);
+                        Assert.Equal(expected: GameStatus.Published, actual: game.Status);
                 }
 
                 /// <summary>A complete game is published and gets a publish time.</summary>

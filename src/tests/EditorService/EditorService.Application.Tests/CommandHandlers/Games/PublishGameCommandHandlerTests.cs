@@ -19,7 +19,7 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
         /// <summary>
         /// Tests that PublishGameCommandHandler publishes the game, sends it to each chosen screen,
         /// keeps going when a screen fails, and remembers what happened on each screen.
-        /// The publish rules themselves (lock, template, content) are tested in the domain tests.
+        /// The publish rules themselves (lock, content) are tested in the domain tests.
         /// </summary>
         public class PublishGameCommandHandlerTests
         {
@@ -249,11 +249,11 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
                                 times: Times.Never());
                 }
 
-                /// <summary>When the domain refuses to publish (no template), no screen is contacted and nothing is saved.</summary>
+                /// <summary>When the domain refuses to publish (no recievers or items), no screen is contacted and nothing is saved.</summary>
                 [Fact]
                 public async Task HandleAsyncSendsNothingWhenGameIsNotReady()
                 {
-                        // Arrange: locked, but no template and no content
+                        // Arrange: locked, but no receivers or items
                         GameWithLock notReady = GameFactory.CreateLocked();
                         this._repository
                                 .Setup(expression: repository => repository.GetByIdAsync(notReady.Game.Id, It.IsAny<CancellationToken>()))

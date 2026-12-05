@@ -17,9 +17,6 @@ namespace EditorService.Presentation.Pages.Editor
                 // The outcome for each screen. Null until the first publish in this dialog.
                 private List<ScreenPublishResultResponse>? _publishResults;
 
-                // A game can only be published when a template is chosen (domain rule).
-                private bool HasTemplate => this._game?.TemplateId is not null;
-
                 /// <summary>"Udgiv spil" was clicked: open the dialog with no old results.</summary>
                 private void OpenPublish()
                 {

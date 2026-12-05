@@ -8,11 +8,7 @@
        Title="Udgiv spil"
        CloseOnBackdropClick="@(!this.IsPublishing)">
     <ChildContent>
-        @if (!this.HasTemplate)
-        {
-            <span class="message">Vælg en skabelon, før spillet kan udgives.</span>
-        }
-        else if (this.Results is not null)
+        @if (this.Results is not null)
         {
             <div class="screen-list">
                 @foreach (ScreenPublishResultResponse result in this.Results)
@@ -96,10 +92,6 @@
     [Parameter]
     public bool IsOpen { get; set; }
 
-    /// <summary>False when the game has no template yet; publishing is then not possible. Comes DOWN from the page.</summary>
-    [Parameter]
-    public bool HasTemplate { get; set; }
-
     /// <summary>True while the page is sending the game. Comes DOWN from the page.</summary>
     [Parameter]
     public bool IsPublishing { get; set; }
@@ -125,7 +117,7 @@
     {
         get
         {
-            if (!this.HasTemplate || this.Results is not null)
+            if (this.Results is not null)
             {
                 return false;
             }
@@ -166,7 +158,7 @@
         bool justOpened = this.IsOpen && !this._wasOpen;
         this._wasOpen = this.IsOpen;
 
-        if (justOpened && this.HasTemplate)
+        if (justOpened)
         {
             this._selectedIds.Clear();
             await this.LoadScreensAsync();

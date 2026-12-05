@@ -35,7 +35,7 @@ namespace EditorService.Application.Tests.TestData
                 }
 
                 /// <summary>
-                /// A locked game with everything publishing needs: a template, one receiver and one item.
+                /// A locked game with everything publishing needs: one receiver and one item.
                 /// </summary>
                 /// <returns>The game and the lock token.</returns>
                 public static GameWithLock CreateReadyToPublish()
@@ -43,8 +43,6 @@ namespace EditorService.Application.Tests.TestData
                         GameWithLock locked = CreateLocked();
                         SortingGameEntity game = locked.Game;
                         Guid lockToken = locked.LockToken;
-
-                        game.ChangeTemplate(templateId: Guid.NewGuid(), lockToken: lockToken, actorId: ACTOR, now: NOW);
 
                         CategoryReceiverEntity receiver = game.AddCategoryReceiver(
                                 name: "Madaffald", color: null, imageId: null, lockToken: lockToken, actorId: ACTOR, now: NOW);

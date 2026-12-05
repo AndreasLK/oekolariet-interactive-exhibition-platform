@@ -157,11 +157,7 @@ namespace EditorService.Domain.Entities
                 {
                         this.EnsureLockHeld(lockToken: lockToken, now: now);
 
-                        if (this.TemplateId is null)
-                        {
-                                throw new DomainValidationException(message: "A template must be chosen before the game can be published.");
-                        }
-
+                        // The template is optional: the game's own content decides what the screen shows.
                         this.EnsureReadyToPublish();
 
                         this.Status = GameStatus.Published;
