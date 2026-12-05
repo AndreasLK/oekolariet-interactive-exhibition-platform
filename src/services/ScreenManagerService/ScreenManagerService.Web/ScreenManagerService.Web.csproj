@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+        <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <Nullable>enable</Nullable>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <!-- Emit XML documentation across all public web types. -->
+                <GenerateDocumentationFile>true</GenerateDocumentationFile>
+                <!-- Avoid shipping ~2 MB of ICU globalization data when only standard formatting is used. -->
+                <InvariantGlobalization>true</InvariantGlobalization>
+        </PropertyGroup>
+
+        <ItemGroup>
+                <PackageReference Include="ALKsPersonalUI" Version="3.*" />
+                <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
+                <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0" PrivateAssets="all" />
+        </ItemGroup>
+
+        <ItemGroup>
+                <ProjectReference Include="..\ScreenManagerService.Sdk\ScreenManagerService.Sdk.csproj" />
+        </ItemGroup>
+
+</Project>
+
