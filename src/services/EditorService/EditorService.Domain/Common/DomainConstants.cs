@@ -100,5 +100,16 @@ namespace EditorService.Domain.Common
 
                 /// <summary>The longest allowed game duration in seconds.</summary>
                 public const int MAX_GAME_DURATION_SECONDS = 600;
+
+                /// <summary>
+                /// The last seconds of a round where no new items appear, so the last item can still be sorted.
+                /// </summary>
+                public const int NO_SPAWN_SECONDS_AT_END = 3;
+
+                /// <summary>Points for an item thrown in the right bin.</summary>
+                public const int POINTS_PER_CORRECT_ITEM = 10;
+
+                /// <summary>Points taken away for an item thrown in the wrong bin. The score may go below zero.</summary>
+                public const int POINTS_PER_WRONG_ITEM = 10;
         }
 }

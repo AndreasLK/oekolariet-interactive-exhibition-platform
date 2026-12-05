@@ -97,6 +97,30 @@ namespace EditorService.Domain.Entities.SortingGames
                 }
 
                 /// <summary>
+                /// The highest score a player can get: every item that appears during the round, sorted right.
+                /// No new items appear in the last <see cref="DomainConstants.NO_SPAWN_SECONDS_AT_END"/> seconds,
+                /// so the last item can still be sorted. The screen uses the same rule.
+                /// </summary>
+                /// <returns>The maximum score in points.</returns>
+                public int CalculateMaxScore()
+                {
+                        // 1. Items only appear until a few seconds before the end.
+                        int spawnWindowSeconds = this.DurationSeconds - DomainConstants.NO_SPAWN_SECONDS_AT_END;
+
+                        // 2. Count every item that appears. An item appears after each interval, as long as it is inside the window.
+                        //    Integer division rounds down, so an interval that does not fit one more time is not counted.
+                        int itemCount = 0;
+                        foreach (CategoryItemEntity item in this._categoryItems)
+                        {
+                                int timesItAppears = spawnWindowSeconds / item.SpawnRate.IntervalSeconds;
+                                itemCount += timesItAppears * item.SpawnRate.Count;
+                        }
+
+                        // 3. Every item sorted right gives points.
+                        return itemCount * DomainConstants.POINTS_PER_CORRECT_ITEM;
+                }
+
+                /// <summary>
                 /// Adds a new category receiver, e.g. a bin, to the game.
                 /// </summary>
                 /// <param name="name">The name of the category receiver.</param>
