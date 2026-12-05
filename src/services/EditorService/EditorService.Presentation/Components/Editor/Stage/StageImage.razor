@@ -1,0 +1,23 @@
+@using ContentService.Sdk.Clients
+
+@* A picture from ContentService on the stage, for a receiver or an item.
+   draggable=false: otherwise the browser's own "drag the image" takes the press,
+   and the stage could not move the receiver or the item. *@
+<img class="stage-image" src="@this.Source" alt="@this.AltText" draggable="false" />
+
+@code {
+    /// <summary>Builds the image's address in ContentService.</summary>
+    [Inject]
+    private IContentServiceImageClient ImageClient { get; set; } = default!;
+
+    /// <summary>The image in ContentService. Comes DOWN from the receiver or the item.</summary>
+    [Parameter, EditorRequired]
+    public Guid ImageId { get; set; }
+
+    /// <summary>The text for screen readers, e.g. the receiver's name. Comes DOWN.</summary>
+    [Parameter]
+    public string AltText { get; set; } = string.Empty;
+
+    // The full image, not the small preview: the stage can be big on the exhibition screen.
+    private string Source => this.ImageClient.GetImageContentUri(imageId: this.ImageId).ToString();
+}

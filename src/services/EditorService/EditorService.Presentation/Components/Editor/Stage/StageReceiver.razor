@@ -3,13 +3,23 @@
 
 @* One category on the stage, placed by its middle. Pressing it starts a drag; the stage does the rest. *@
 <div class="@this.ReceiverClass" style="@this.PositionStyle" @onclick="@this.HandleClickAsync" @onpointerdown="@this.OnDragStart">
-    <svg viewBox="0 0 64 80" class="bin" role="img" aria-label="@this.Receiver.Name">
-        <rect x="0" y="0" width="64" height="10" rx="3" fill="@this.Color" />
-        <rect x="0" y="0" width="64" height="10" rx="3" fill="#000000" fill-opacity="0.2" />
-        <rect x="4" y="10" width="56" height="62" rx="4" fill="@this.Color" />
-        <circle cx="16" cy="74" r="6" fill="#1F2A24" />
-        <circle cx="48" cy="74" r="6" fill="#1F2A24" />
-    </svg>
+    @* The chosen picture instead of the drawn bin. No picture: the bin in the category's color. *@
+    @if (this.Receiver.ImageId is Guid imageId)
+    {
+        <div class="picture">
+            <StageImage ImageId="@imageId" AltText="@this.Receiver.Name" />
+        </div>
+    }
+    else
+    {
+        <svg viewBox="0 0 64 80" class="bin" role="img" aria-label="@this.Receiver.Name">
+            <rect x="0" y="0" width="64" height="10" rx="3" fill="@this.Color" />
+            <rect x="0" y="0" width="64" height="10" rx="3" fill="#000000" fill-opacity="0.2" />
+            <rect x="4" y="10" width="56" height="62" rx="4" fill="@this.Color" />
+            <circle cx="16" cy="74" r="6" fill="#1F2A24" />
+            <circle cx="48" cy="74" r="6" fill="#1F2A24" />
+        </svg>
+    }
     <div class="name">@this.Receiver.Name</div>
 </div>
 

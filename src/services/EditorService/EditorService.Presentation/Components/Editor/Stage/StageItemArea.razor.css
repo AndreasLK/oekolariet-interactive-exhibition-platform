@@ -9,6 +9,9 @@
         border-radius: 8px;
         background: rgba(255, 255, 255, 0.35);
         cursor: move;
+        flex-direction: column;
+        gap: 4px;
+        padding: 6px;
 }
 
         .area.selected {
@@ -60,3 +63,10 @@
                 top: 100%;
                 cursor: nwse-resize;
         }
+/* The picture takes the free height above the name. min-height:0 lets it shrink in a small area. */
+.picture {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        pointer-events: none;
+}

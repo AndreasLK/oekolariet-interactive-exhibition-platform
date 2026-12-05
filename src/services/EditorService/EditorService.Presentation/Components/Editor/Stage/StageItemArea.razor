@@ -3,7 +3,14 @@
 
 @* The dashed area where one item can appear. Press inside to move it; press a corner to resize it. *@
 <div class="@this.AreaClass" style="@this.PositionStyle" @onclick="@this.HandleClickAsync" @onpointerdown="@this.OnMoveStart">
-    <span class="label">@this.Item.Name</span>
+    @* The item's picture, if it has one, with the name under it. *@
+    @if (this.Item.ImageId is Guid imageId)
+    {
+        <div class="picture">
+            <StageImage ImageId="@imageId" AltText="@this.Item.Name" />
+        </div>
+    }
+        <span class="label">@this.Item.Name</span>
 
     @* The four corner handles, only when the item is selected, like in the mockup. *@
     @if (this.IsSelected)

@@ -28,3 +28,10 @@
         font-size: 0.9rem;
         color: #1F2A24;
 }
+/* The picture box has the same shape as the drawn bin (64 × 80),
+   so a receiver keeps its size on the stage when it gets a picture. */
+.picture {
+        width: 100%;
+        aspect-ratio: 4 / 5;
+        pointer-events: none;
+}
