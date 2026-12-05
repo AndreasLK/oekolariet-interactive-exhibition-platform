@@ -1,0 +1,89 @@
+@* Render each registered screen inside a bordered ALKsPersonalUI Box so status badges and lifecycle actions group cleanly. *@
+<Box Modifier="@this.BuildCardModifier()">
+        <Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                <Row HorizontalArrangement="Arrangement.SpaceBetween"
+                     VerticalAlignment="VerticalAlignment.Center"
+                     Wrap="true"
+                     Gap="0.75rem"
+                     Modifier="@UIModifier.New.FillMaxWidth()">
+                        <Column Gap="0.2rem">
+                                <Text Value="@ScreenStatusDisplayMapper.ResolveDisplayTitle(screen: this.Screen)"
+                                      Variant="TypographyVariant.Subtitle" />
+                                <Text Value="@($"Node: {this.Screen.NodeId} · ID: {this.Screen.ScreenId}")"
+                                      Variant="TypographyVariant.Caption"
+                                      Muted="true" />
+                        </Column>
+
+                        @* Display registration, live presence, and readiness pills side by side for instant operator scanning. *@
+                        <Row Gap="0.5rem" Wrap="true" VerticalAlignment="VerticalAlignment.Center">
+                                <Pill Text="@this.Screen.RegistrationStatus"
+                                      Variant="@ScreenStatusDisplayMapper.ResolveRegistrationVariant(registrationStatus: this.Screen.RegistrationStatus)" />
+                                <Pill Text="@this.Screen.PresenceStatus"
+                                      Variant="@ScreenStatusDisplayMapper.ResolvePresenceVariant(presenceStatus: this.Screen.PresenceStatus)" />
+                                <Pill Text="@(this.Screen.CanAcceptChanges ? "Ready" : "Busy")"
+                                      Variant="@(this.Screen.CanAcceptChanges ? Pill.PillVariant.Accent : Pill.PillVariant.Warning)" />
+                        </Row>
+                </Row>
+
+                <Divider />
+
+                @* Show key network, placement, and telemetry fields in a wrapping row to avoid horizontal scrolling on narrow viewports. *@
+                <Row Gap="1.25rem" Wrap="true" Modifier="@UIModifier.New.FillMaxWidth()">
+                        <Column Gap="0.15rem">
+                                <Text Value="Location" Variant="TypographyVariant.Caption" Muted="true" />
+                                <Text Value="@ScreenStatusDisplayMapper.FormatOptionalText(value: this.Screen.Location)"
+                                      Variant="TypographyVariant.Body" />
+                        </Column>
+                        <Column Gap="0.15rem">
+                                <Text Value="MAC Address" Variant="TypographyVariant.Caption" Muted="true" />
+                                <Text Value="@ScreenStatusDisplayMapper.FormatOptionalText(value: this.Screen.MacAddress)"
+                                      Variant="TypographyVariant.Body" />
+                        </Column>
+                        <Column Gap="0.15rem">
+                                <Text Value="Local IP / Public IP" Variant="TypographyVariant.Caption" Muted="true" />
+                                <Text Value="@($"{ScreenStatusDisplayMapper.FormatOptionalText(value: this.Screen.LocalIpAddress)} / {ScreenStatusDisplayMapper.FormatOptionalText(value: this.Screen.PublicIpAddress)}")"
+                                      Variant="TypographyVariant.Body" />
+                        </Column>
+                        <Column Gap="0.15rem">
+                                <Text Value="Last Heartbeat" Variant="TypographyVariant.Caption" Muted="true" />
+                                <Text Value="@ScreenStatusDisplayMapper.FormatTimestamp(timestamp: this.Screen.LastHeartbeatUtc)"
+                                      Variant="TypographyVariant.Body" />
+                        </Column>
+                        <Column Gap="0.15rem">
+                                <Text Value="Hardware & App" Variant="TypographyVariant.Caption" Muted="true" />
+                                <Text Value="@ScreenStatusDisplayMapper.FormatSpecsSummary(specs: this.Screen.Specs)"
+                                      Variant="TypographyVariant.Body" />
+                        </Column>
+                </Row>
+
+                <Row HorizontalArrangement="Arrangement.SpaceBetween"
+                     VerticalAlignment="VerticalAlignment.Center"
+                     Wrap="true"
+                     Gap="0.75rem"
+                     Modifier="@UIModifier.New.FillMaxWidth()">
+                        <Text Value="@($"Endpoint: {ScreenStatusDisplayMapper.FormatOptionalText(value: this.Screen.ReachableBaseUrl)}")"
+                              Variant="TypographyVariant.Caption"
+                              Muted="true" />
+
+                        <Row Gap="0.5rem" VerticalAlignment="VerticalAlignment.Center">
+                                @if (ScreenStatusDisplayMapper.CanApprove(screen: this.Screen))
+                                {
+                                        <ActionButton Text="Approve"
+                                                      Variant="ActionButton.ButtonVariant.Solid"
+                                                      Size="ActionButton.ButtonSize.Small"
+                                                      IsDisabled="@this.IsBusy"
+                                                      OnClick="@this.HandleApproveClickedAsync" />
+                                }
+                                @if (ScreenStatusDisplayMapper.CanRevoke(screen: this.Screen))
+                                {
+                                        <ActionButton Text="Revoke"
+                                                      Variant="ActionButton.ButtonVariant.Outline"
+                                                      Size="ActionButton.ButtonSize.Small"
+                                                      IsDisabled="@this.IsBusy"
+                                                      OnClick="@this.HandleRevokeClickedAsync" />
+                                }
+                        </Row>
+                </Row>
+        </Column>
+</Box>
+
