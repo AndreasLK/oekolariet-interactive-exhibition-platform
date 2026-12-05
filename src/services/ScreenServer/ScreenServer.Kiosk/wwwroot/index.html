@@ -1,19 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Oekolariet Kiosk</title>
-    <base href="/" />
-    <link rel="stylesheet" href="_content/ALKsPersonalUI/personal-ui.css" />
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Oekolariet Kiosk</title>
+        <base href="/" />
+        <link rel="stylesheet" href="_content/ALKsPersonalUI/personal-ui.css" />
+        <style>
+                /* Remove default browser body margin/padding so the kiosk display fills the viewport without an outer border. */
+                html, body {
+                        margin: 0;
+                        padding: 0;
+                        width: 100%;
+                        min-height: 100vh;
+                        box-sizing: border-box;
+                        overflow-x: hidden;
+                        overscroll-behavior: none;
+                }
+        </style>
 </head>
 <body>
-    <div id="app">Loading exhibition experience...</div>
-    <div id="blazor-error-ui" style="display: none; position: fixed; inset: auto 0 0 0; z-index: 1000; padding: 0.75rem 1.25rem; background: #b91c1c; color: #ffffff; font-family: sans-serif;">
-        An unexpected error occurred in the kiosk display.
-        <a href="." style="color: #ffffff; text-decoration: underline; margin-left: 0.75rem;">Reload</a>
-    </div>
-    <script src="_framework/blazor.webassembly.js"></script>
+        <div id="app">Loading exhibition experience...</div>
+        <div id="blazor-error-ui" style="display: none; position: fixed; inset: auto 0 0 0; z-index: 1000; padding: 0.75rem 1.25rem; background: #b91c1c; color: #ffffff; font-family: sans-serif;">
+                An unexpected error occurred in the kiosk display.
+                <a href="." style="color: #ffffff; text-decoration: underline; margin-left: 0.75rem;">Reload</a>
+        </div>
+        <script src="_framework/blazor.webassembly.js"></script>
 </body>
 </html>
-
