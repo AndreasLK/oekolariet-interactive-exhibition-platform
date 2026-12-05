@@ -1,8 +1,7 @@
 /* The stage is the visitor's screen, so it keeps its own colors. */
 
-/* The whole screen. The shape of the exhibition screen is 16:9 (an assumption);
-   change aspect-ratio here if the screen is different.
-   container-type lets the top bar size its text in cqw (percent of the screen's width). */
+/* The whole screen in the game's screen format. 16:9 is the default; the classes below change the shape.
+   container-type lets the top bar size itself in cqmin (percent of the screen's shorter side). */
 .frame {
         display: flex;
         flex-direction: column;
@@ -10,9 +9,32 @@
         overflow: hidden;
         border-radius: 12px;
         border: 4px solid #1E4634;
-        container-type: inline-size;
+        container-type: size;
         aspect-ratio: 16 / 9;
 }
+
+        /* 4:3 still fills the width, it is just a bit taller. */
+        .frame.standard {
+                aspect-ratio: 4 / 3;
+        }
+
+        /* Standing and square screens get a fixed height instead, so they are not taller than the window.
+   The width follows from the shape, and the frame is centered in its column. */
+        .frame.portrait,
+        .frame.square {
+                width: auto;
+                height: 75vh;
+                max-width: 100%;
+                justify-self: center;
+        }
+
+        .frame.portrait {
+                aspect-ratio: 9 / 16;
+        }
+
+        .frame.square {
+                aspect-ratio: 1 / 1;
+        }
 
 /* The play area under the top bar. All positions are in percent of THIS area, not the whole screen.
    touch-action:none stops the page from scrolling while dragging on a touch screen. */
@@ -22,4 +44,5 @@
         background: #E8F3EA;
         touch-action: none;
         user-select: none;
+        container-type: size;
 }

@@ -24,8 +24,9 @@
 </div>
 
 @code {
-    // A receiver at 100 % is 10 % of the stage's width.
-    private const double BASE_WIDTH_PERCENT = 10;
+    // A receiver at 100 % is 20 % of the play area's shorter side (20cqmin).
+    // On a 16:9 screen that is the same as 10 % of the width, so existing games look the same.
+    private const double BASE_SIZE_SHORTER_SIDE = 20;
     private const string DEFAULT_COLOR = "#6B7280";
 
     /// <summary>The category to show. Comes DOWN from the stage.</summary>
@@ -51,17 +52,17 @@
     // No color chosen → a grey default container.
     private string Color => this.Receiver.Color ?? DEFAULT_COLOR;
 
-    // Position is the MIDDLE of the receiver; the width follows the scale: 100 % = 10 % of the stage, 150 % = 15 %.
-    // This is data, so it stays in style.
+    // Position is the MIDDLE of the receiver, in percent of the play area.
+    // The width follows the scale and the play area's shorter side, so it fits any screen format. This is data, so it stays in style.
     private string PositionStyle
     {
         get
         {
-            double widthPercent = BASE_WIDTH_PERCENT * this.Receiver.ScalePercent / 100.0;
+            double width = BASE_SIZE_SHORTER_SIDE * this.Receiver.ScalePercent / 100.0;
 
             return $"left:{StageCss.Percent(this.Position.X)};"
                 + $"top:{StageCss.Percent(this.Position.Y)};"
-                + $"width:{StageCss.Percent(widthPercent)};";
+                + $"width:{StageCss.ShorterSide(width)};";
         }
     }
 

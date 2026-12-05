@@ -39,6 +39,12 @@ namespace EditorService.Api.Mapper
                         return new UpdateGameTemplateCommand(GameId: gameId, LockToken: lockToken, TemplateId: request.TemplateId, ActorId: actorId);
                 }
 
+                /// <summary>Turns a screen format request into a command.</summary>
+                public static ChangeScreenFormatCommand ToCommand(ChangeScreenFormatRequest request, Guid gameId, Guid lockToken, string actorId)
+                {
+                        return new ChangeScreenFormatCommand(GameId: gameId, LockToken: lockToken, ScreenFormat: request.ScreenFormat, ActorId: actorId);
+                }
+
                 /// <summary>Turns a publish request into a command.</summary>
                 public static PublishGameCommand ToCommand(PublishGameRequest request, Guid gameId, Guid lockToken, string actorId)
                 {

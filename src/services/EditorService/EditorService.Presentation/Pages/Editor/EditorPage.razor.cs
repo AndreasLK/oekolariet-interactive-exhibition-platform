@@ -192,5 +192,12 @@ namespace EditorService.Presentation.Pages.Editor
                         await this.RunChangeAsync(change: lockToken =>
                                 this.Api.ChangeDurationAsync(gameId: this.GameId, lockToken: lockToken, request: new ChangeDurationRequest(DurationSeconds: durationSeconds)));
                 }
+
+                /// <summary>A new screen format was chosen in the side panel: save it, then the stage changes shape.</summary>
+                private async Task HandleScreenFormatChangedAsync(string screenFormat)
+                {
+                        await this.RunChangeAsync(change: lockToken => this.Api.ChangeScreenFormatAsync(
+                                gameId: this.GameId, lockToken: lockToken, screenFormat: screenFormat));
+                }
         }
 }

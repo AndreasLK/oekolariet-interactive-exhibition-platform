@@ -27,6 +27,11 @@ namespace EditorService.Infrastructure.Persistence.Configurations
                         // If two people save the same game at the same time, the second one gets an error instead of overwriting
                         builder.Property(propertyExpression: game => game.ConcurrencyStamp).IsConcurrencyToken();
 
+                        // The screen format is stored as text, e.g. "Portrait9x16", like the screen outcome
+                        builder.Property(propertyExpression: game => game.ScreenFormat)
+                                .HasConversion<string>()
+                                .HasMaxLength(maxLength: 20);
+
                         // The edit lock is part of the game, so it is stored as extra columns in the Games table
                         builder.OwnsOne(navigationExpression: game => game.EditLock);
 

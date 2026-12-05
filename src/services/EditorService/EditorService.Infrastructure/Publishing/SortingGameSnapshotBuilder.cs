@@ -70,6 +70,9 @@ namespace EditorService.Infrastructure.Publishing
                                 Version = sortingGame.PublishedAt,
                                 // The stage's look from ContentService, or null for the default look.
                                 sortingGame.TemplateId,
+                                // The shape of the screen the game is made for, e.g. "Portrait9x16".
+                                // A screen with another shape shows the game with black edges.
+                                ScreenFormat = sortingGame.ScreenFormat.ToString(),
                                 sortingGame.DurationSeconds,
                                 Receivers = receivers,
                                 Items = items

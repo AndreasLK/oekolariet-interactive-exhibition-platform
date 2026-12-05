@@ -42,6 +42,7 @@
                         <ScreenOption @key="screen.Id"
                                       Screen="@screen"
                                       IsSelected="@this._selectedIds.Contains(screen.Id)"
+                                      PublicationText="@this.PublicationTextFor(screenId: screen.Id)"
                                       OnToggle="@(() => this.HandleToggle(screenId: screen.Id))" />
                     }
                 </div>
@@ -80,6 +81,12 @@
 </Modal>
 
 @code {
+    // The outcomes EditorService.Api sends, see ScreenPublicationResponse.
+    private const string DELIVERED = "Delivered";
+    private const string QUEUED = "Queued";
+
+    // The game's status when it has not been changed since it was published.
+    private const string PUBLISHED = "Published";
     private IReadOnlyList<ScreenResponse> _screens = [];
     private readonly HashSet<Guid> _selectedIds = [];
     private bool _isLoadingScreens;
@@ -107,6 +114,18 @@
     /// <summary>The box should close. Goes UP.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    /// <summary>The screens the game has been sent to, with the version each one got. Comes DOWN from the page.</summary>
+    [Parameter]
+    public IReadOnlyList<ScreenPublicationResponse> Publications { get; set; } = [];
+
+    /// <summary>When the game was last published (the newest version), or null. Comes DOWN from the page.</summary>
+    [Parameter]
+    public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>The game's status, "Draft" or "Published". Comes DOWN from the page.</summary>
+    [Parameter]
+    public string GameStatus { get; set; } = string.Empty;
 
     /// <summary>Gets the screens from EditorService.Api.</summary>
     [Inject]
@@ -162,6 +181,7 @@
         {
             this._selectedIds.Clear();
             await this.LoadScreensAsync();
+            this.SelectScreensRunningTheGame();
         }
     }
 
@@ -233,5 +253,67 @@
         {
             await this.OnClose.InvokeAsync();
         }
+    }
+
+    // Ticks the screens that run the game now, so a new version reaches all of them.
+    // Screens where it failed last time are not ticked; Mette chooses those herself.
+    private void SelectScreensRunningTheGame()
+    {
+        foreach (ScreenPublicationResponse publication in this.Publications)
+        {
+            bool isInList = this._screens.Any(predicate: screen => screen.Id == publication.ScreenId);
+
+            if (RunsTheGame(publication: publication) && isInList)
+            {
+                this._selectedIds.Add(publication.ScreenId);
+            }
+        }
+    }
+
+    // The line under a screen about the version it has, or null if the game was never sent to it.
+    private string? PublicationTextFor(Guid screenId)
+    {
+        ScreenPublicationResponse? publication = this.Publications.FirstOrDefault(predicate: publication => publication.ScreenId == screenId);
+
+        if (publication is null)
+        {
+            return null;
+        }
+
+        if (!RunsTheGame(publication: publication))
+        {
+            return "Fik ikke spillet sidst";
+        }
+
+        if (this.IsNewestVersion(publication: publication))
+        {
+            return "Har den nyeste version";
+        }
+
+        return $"Har en ældre version ({FormatVersion(version: publication.GameVersion)})";
+    }
+
+    // Delivered, or queued and shown after the round: the screen runs the game.
+    private static bool RunsTheGame(ScreenPublicationResponse publication)
+    {
+        return publication.Outcome == DELIVERED || publication.Outcome == QUEUED;
+    }
+
+    // Newest: the game has not been changed since it was published, and the screen got that publish.
+    private bool IsNewestVersion(ScreenPublicationResponse publication)
+    {
+        if (this.GameStatus != PUBLISHED)
+        {
+            return false;
+        }
+
+        return publication.GameVersion == this.PublishedAt;
+    }
+
+    // E.g. "5/12 kl. 14:20" in the employee's own time zone.
+    // The slash is quoted, so it stays a slash whatever the browser's language is.
+    private static string FormatVersion(DateTimeOffset version)
+    {
+        return version.ToLocalTime().ToString(format: "d'/'M 'kl.' HH:mm");
     }
 }

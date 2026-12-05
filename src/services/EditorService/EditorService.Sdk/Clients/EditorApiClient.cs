@@ -75,6 +75,15 @@ namespace EditorService.Sdk.Clients
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
 
+                /// <summary>Changes the shape of the screen the game is made for. PUT api/v1/games/{gameId}/screen-format</summary>
+                public async Task ChangeScreenFormatAsync(Guid gameId, Guid lockToken, string screenFormat, CancellationToken cancellationToken = default)
+                {
+                        ChangeScreenFormatRequest request = new(ScreenFormat: screenFormat);
+
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/games/{gameId}/screen-format", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
                 // ---------- Edit lock ----------
 
                 /// <summary>Takes the edit lock, so only this employee can change the game. POST api/v1/games/{gameId}/lock</summary>
