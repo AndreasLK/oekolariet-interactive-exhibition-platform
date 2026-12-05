@@ -23,8 +23,6 @@ namespace EditorService.Facade.DTOs.SortingGames
                 /// <summary>The chosen template in Content Service, or null.</summary>
                 public Guid? TemplateId { get; init; }
 
-                /// <summary>The chosen theme in Content Service, or null.</summary>
-                public Guid? ThemeId { get; init; }
 
                 /// <summary>All categories in the game.</summary>
                 public required IReadOnlyList<CategoryReceiverDto> CategoryReceivers { get; init; }

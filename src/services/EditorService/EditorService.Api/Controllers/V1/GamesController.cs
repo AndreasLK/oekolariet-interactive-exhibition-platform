@@ -25,7 +25,6 @@ namespace EditorService.Api.Controllers.V1
                 private readonly ICreateSortingGameCommandHandler _createSortingGame;
                 private readonly IRenameGameCommandHandler _renameGame;
                 private readonly IUpdateGameTemplateCommandHandler _updateGameTemplate;
-                private readonly IUpdateGameThemeCommandHandler _updateGameTheme;
                 private readonly IPublishGameCommandHandler _publishGame;
                 private readonly IDeleteGameCommandHandler _deleteGame;
                 private readonly IGameQueries _gameQueries;
@@ -37,19 +36,17 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="createSortingGame">Creates sorting games.</param>
                 /// <param name="renameGame">Renames games.</param>
                 /// <param name="updateGameTemplate">Updates game templates.</param>
-                /// <param name="updateGameTheme">Updates game themes.</param>
                 /// <param name="publishGame">Publishes games.</param>
                 /// <param name="deleteGame">Deletes games.</param>
                 /// <param name="gameQueries">Provides queries for retrieving game information.</param>
                 public GamesController(ICreateSortingGameCommandHandler createSortingGame,
                                        IRenameGameCommandHandler renameGame, IUpdateGameTemplateCommandHandler updateGameTemplate,
-                                       IUpdateGameThemeCommandHandler updateGameTheme, IPublishGameCommandHandler publishGame,
+                                       IPublishGameCommandHandler publishGame,
                                        IDeleteGameCommandHandler deleteGame, IGameQueries gameQueries)
                 {
                         this._createSortingGame = createSortingGame;
                         this._renameGame = renameGame;
                         this._updateGameTemplate = updateGameTemplate;
-                        this._updateGameTheme = updateGameTheme;
                         this._publishGame = publishGame;
                         this._deleteGame = deleteGame;
                         this._gameQueries = gameQueries;
@@ -162,34 +159,6 @@ namespace EditorService.Api.Controllers.V1
                 public async Task<ActionResult> UpdateGameTemplateAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] UpdateGameTemplateRequest request, CancellationToken cancellationToken)
                 {
                         await this._updateGameTemplate.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
-                        return this.NoContent();
-                }
-
-                /// <summary>
-                /// Changes the theme of a game.
-                /// When an employee picks colors and look for the game, this endpoint saves the choice.
-                /// The game must be in draft, and the employee must hold the edit lock,
-                /// so two people cannot change the same game at the same time.
-                /// Nothing is sent back, because the frontend already knows which theme it chose.
-                /// </summary>
-                /// <remarks>
-                /// 204 when the theme is changed. 400 when the theme id is not valid.
-                /// 404 when the game does not exist. 409 when the lock token is wrong or the game was saved by someone else in the meantime.
-                /// 423 when another employee holds the lock.
-                /// </remarks>
-                /// <param name="gameId">The unique identifier of the game.</param>
-                /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
-                /// <param name="request">The new theme.</param>
-                /// <param name="cancellationToken">A token that cancels the operation.</param>
-                /// <returns>No content when the theme is changed.</returns>
-                [HttpPut(template: "{gameId:guid}/theme")]
-                [EndpointSummary(summary: "Opdaterer et eksisterende spil med et nyt tema")]
-                [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
-                [ProducesResponseType(statusCode: StatusCodes.Status404NotFound)]
-                [ProducesResponseType(statusCode: StatusCodes.Status409Conflict)]
-                public async Task<ActionResult> UpdateGameThemeAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] UpdateGameThemeRequest request, CancellationToken cancellationToken)
-                {
-                        await this._updateGameTheme.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
                         return this.NoContent();
                 }
 

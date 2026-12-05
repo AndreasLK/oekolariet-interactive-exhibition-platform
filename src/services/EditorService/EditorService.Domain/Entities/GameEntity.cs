@@ -26,7 +26,6 @@ namespace EditorService.Domain.Entities
                 public string Title { get; private set; } = string.Empty;
                 public GameStatus Status { get; private set; }
                 public Guid? TemplateId { get; private set; }
-                public Guid? ThemeId { get; private set; }
                 public DateTimeOffset? PublishedAt { get; private set; }
                 public EditLockEntity? EditLock { get; private set; }
 
@@ -129,20 +128,6 @@ namespace EditorService.Domain.Entities
                 {
                         this.EnsureLockHeld(lockToken: lockToken, now: now);
                         this.TemplateId = ValidateReference(id: templateId, fieldName: "Template ID");
-                        this.MarkEdited(actorId: actorId, now: now);
-                }
-
-                /// <summary>
-                /// Chooses the theme (frame) of the game (F12).
-                /// </summary>
-                /// <param name="themeId">The identifier of the theme in Content Service.</param>
-                /// <param name="lockToken">The token of the lock held by the caller.</param>
-                /// <param name="actorId">The identifier of the actor making the change.</param>
-                /// <param name="now">The current UTC time.</param>
-                public void ChangeTheme(Guid themeId, Guid lockToken, string actorId, DateTimeOffset now)
-                {
-                        this.EnsureLockHeld(lockToken: lockToken, now: now);
-                        this.ThemeId = ValidateReference(id: themeId, fieldName: "Theme ID");
                         this.MarkEdited(actorId: actorId, now: now);
                 }
 

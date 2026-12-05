@@ -114,7 +114,6 @@ namespace EditorService.Api.Mapper
                                 Title: dto.Title,
                                 Status: dto.Status,
                                 TemplateId: dto.TemplateId,
-                                ThemeId: dto.ThemeId,
                                 DurationSeconds: dto.DurationSeconds,
                                 // Each category and item uses the two ToResponse methods above.
                                 CategoryReceivers: dto.CategoryReceivers.Select(selector: ToResponse).ToList(),
