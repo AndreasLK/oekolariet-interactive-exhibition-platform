@@ -39,12 +39,6 @@ namespace EditorService.Api.Mapper
                         return new UpdateGameTemplateCommand(GameId: gameId, LockToken: lockToken, TemplateId: request.TemplateId, ActorId: actorId);
                 }
 
-                /// <summary>Turns a theme request into a command.</summary>
-                public static UpdateGameThemeCommand ToCommand(UpdateGameThemeRequest request, Guid gameId, Guid lockToken, string actorId)
-                {
-                        return new UpdateGameThemeCommand(GameId: gameId, LockToken: lockToken, ThemeId: request.ThemeId, ActorId: actorId);
-                }
-
                 /// <summary>Turns a publish request into a command.</summary>
                 public static PublishGameCommand ToCommand(PublishGameRequest request, Guid gameId, Guid lockToken, string actorId)
                 {

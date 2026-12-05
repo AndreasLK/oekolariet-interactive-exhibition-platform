@@ -45,7 +45,6 @@ namespace EditorService.Infrastructure.Queries.SortingGames
                                 Title = game.Title,
                                 Status = game.Status.ToString(),
                                 TemplateId = game.TemplateId,
-                                ThemeId = game.ThemeId,
                                 DurationSeconds = game.DurationSeconds,
                                 CategoryReceivers = game.CategoryReceivers
                                         .Select(selector: receiver => new CategoryReceiverDto
