@@ -64,7 +64,11 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+bool enableSwagger = app.Environment.IsDevelopment()
+        || app.Environment.IsStaging()
+        || app.Configuration.GetValue<bool>("Swagger:Enabled");
+
+if (enableSwagger)
 {
         app.MapOpenApi();
         app.UseSwaggerUI(options =>

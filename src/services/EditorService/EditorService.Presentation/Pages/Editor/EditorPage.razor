@@ -16,7 +16,14 @@ else if (this._game is not null)
                                               Variant="ActionButton.ButtonVariant.Outline"
                                               Size="ActionButton.ButtonSize.Small"
                                               OnClick="@this.GoBack" />
-                                <EditLockBanner />
+                @* Right side: who holds the lock, and the publish button. *@
+                <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
+                    <EditLockBanner />
+                    <ActionButton Text="Udgiv spil"
+                                  Variant="ActionButton.ButtonVariant.Solid"
+                                  Size="ActionButton.ButtonSize.Small"
+                                  OnClick="@this.OpenPublish" />
+                </Row>
                         </Row>
 
                         <Column Gap="0.5rem">
@@ -67,6 +74,14 @@ else if (this._game is not null)
                                            Message="@(this._pendingDelete?.Message ?? string.Empty)"
                                            OnConfirm="@this.ConfirmDeleteAsync"
                                            OnCancel="@this.CancelDelete" />
+
+        @* The publish box: choose screens, publish, see the outcome per screen. *@
+        <PublishDialog IsOpen="@this._isPublishOpen"
+                       HasTemplate="@this.HasTemplate"
+                       IsPublishing="@this._isPublishing"
+                       Results="@this._publishResults"
+                       OnPublish="@this.HandlePublishAsync"
+                       OnClose="@this.ClosePublish" />
 
                   @* ContentService's gallery: browse albums and choose an image. *@
                   <ContentImagePickerModal IsOpen="@this._isGalleryOpen"

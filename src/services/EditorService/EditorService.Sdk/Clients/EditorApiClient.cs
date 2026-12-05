@@ -1,16 +1,17 @@
-using System.Net.Http.Json;
-using System.Text.Json;
 using EditorService.Sdk.EditLocks.Responses;
 using EditorService.Sdk.EditLocks.Reuests;
 using EditorService.Sdk.Errors;
 using EditorService.Sdk.Games.Requests;
 using EditorService.Sdk.Games.Responses;
-using EditorService.Sdk.SortingGames.Responses;
+using EditorService.Sdk.Screens.Responses;
+using EditorService.Sdk.SortingGames.Requests;
 using EditorService.Sdk.SortingGames.Requests.CategoryItems;
 using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
+using EditorService.Sdk.SortingGames.Responses;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
-using EditorService.Sdk.SortingGames.Requests;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace EditorService.Sdk.Clients
 {
@@ -252,6 +253,35 @@ namespace EditorService.Sdk.Clients
                 {
                         HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/sorting-games/{gameId}/items/{itemId}/spawn-rate", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                // ---------- Publishing ----------
+
+                /// <summary>
+                /// Gets the approved exhibition screens the game can be published to. GET api/v1/screens
+                /// Throws EditorApiException with status 503 when the screens cannot be fetched right now.
+                /// </summary>
+                public async Task<IReadOnlyList<ScreenResponse>> GetScreensAsync(CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this._httpClient.GetAsync(requestUri: "api/v1/screens", cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        List<ScreenResponse>? screens = await response.Content.ReadFromJsonAsync<List<ScreenResponse>>(cancellationToken: cancellationToken);
+                        return screens ?? [];
+                }
+
+                /// <summary>
+                /// Publishes the game and sends it to the chosen screens. POST api/v1/games/{gameId}/publish
+                /// Returns 200 even if some screens did not get it; the outcome for each screen is in the response.
+                /// </summary>
+                public async Task<PublishResultResponse> PublishGameAsync(Guid gameId, Guid lockToken, IReadOnlyList<Guid> screenIds, CancellationToken cancellationToken = default)
+                {
+                        PublishGameRequest request = new(ScreenIds: screenIds);
+
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Post, requestUri: $"api/v1/games/{gameId}/publish", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        return await ReadRequiredAsync<PublishResultResponse>(response: response, cancellationToken: cancellationToken);
                 }
         }
 }

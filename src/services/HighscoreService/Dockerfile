@@ -3,21 +3,21 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Copy all project files first so NuGet restore is cached across source edits.
-COPY HighscoreService.Domain/HighscoreService.Domain.csproj HighscoreService.Domain/
-COPY HighscoreService.Facade/HighscoreService.Facade.csproj HighscoreService.Facade/
-COPY HighscoreService.Application/HighscoreService.Application.csproj HighscoreService.Application/
-COPY HighscoreService.Sdk/HighscoreService.Sdk.csproj HighscoreService.Sdk/
-COPY HighscoreService.Hub.Infrastructure/HighscoreService.Hub.Infrastructure.csproj HighscoreService.Hub.Infrastructure/
-COPY HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj HighscoreService.Hub.Api/
-COPY HighscoreService.Screen.Infrastructure/HighscoreService.Screen.Infrastructure.csproj HighscoreService.Screen.Infrastructure/
-COPY HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj HighscoreService.Screen.Api/
-RUN dotnet restore HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj \
-    && dotnet restore HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj
+COPY src/services/HighscoreService/HighscoreService.Domain/HighscoreService.Domain.csproj src/services/HighscoreService/HighscoreService.Domain/
+COPY src/services/HighscoreService/HighscoreService.Facade/HighscoreService.Facade.csproj src/services/HighscoreService/HighscoreService.Facade/
+COPY src/services/HighscoreService/HighscoreService.Application/HighscoreService.Application.csproj src/services/HighscoreService/HighscoreService.Application/
+COPY src/services/HighscoreService/HighscoreService.Sdk/HighscoreService.Sdk.csproj src/services/HighscoreService/HighscoreService.Sdk/
+COPY src/services/HighscoreService/HighscoreService.Hub.Infrastructure/HighscoreService.Hub.Infrastructure.csproj src/services/HighscoreService/HighscoreService.Hub.Infrastructure/
+COPY src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj src/services/HighscoreService/HighscoreService.Hub.Api/
+COPY src/services/HighscoreService/HighscoreService.Screen.Infrastructure/HighscoreService.Screen.Infrastructure.csproj src/services/HighscoreService/HighscoreService.Screen.Infrastructure/
+COPY src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj src/services/HighscoreService/HighscoreService.Screen.Api/
+RUN dotnet restore src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj \
+    && dotnet restore src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj
 
 # Copy source and publish both Hub and Screen hosts into one image so CI/CD and Watchtower need no changes.
-COPY . .
-RUN dotnet publish HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj --configuration Release --no-restore --output /app/publish/hub /p:UseAppHost=false \
-    && dotnet publish HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj --configuration Release --no-restore --output /app/publish/screen /p:UseAppHost=false
+COPY src/services/HighscoreService/ src/services/HighscoreService/
+RUN dotnet publish src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj --configuration Release --no-restore --output /app/publish/hub /p:UseAppHost=false \
+    && dotnet publish src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj --configuration Release --no-restore --output /app/publish/screen /p:UseAppHost=false
 
 # ---------- Stage 2: runtime ----------
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime

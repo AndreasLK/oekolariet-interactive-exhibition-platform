@@ -1,5 +1,6 @@
-﻿using EditorService.Domain.Enums;
+using EditorService.Domain.Enums;
 using EditorService.Domain.Exceptions;
+using EditorService.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -273,6 +274,84 @@ namespace EditorService.Domain.Tests.Entities
                         // Assert
                         Assert.Equal(expected: GameStatus.Draft, actual: game.Status);
                         Assert.NotNull(@object: game.PublishedAt);
+                }
+
+                // ---------- Sending to screens ----------
+
+                /// <summary>Creates a test game, takes the lock and publishes it, so it can be sent to screens.</summary>
+                /// <returns>A published test game.</returns>
+                private static TestGame CreatePublishedGame()
+                {
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+                        Guid token = game.AcquireLock(holderName: "Lise", deviceName: "PC1", now: NOW);
+                        game.ChangeTemplate(templateId: Guid.NewGuid(), lockToken: token, actorId: ACTOR, now: NOW);
+                        game.Publish(lockToken: token, actorId: ACTOR, now: NOW);
+                        return game;
+                }
+
+                /// <summary>Sending to a new screen records the screen, the outcome and the version that was sent.</summary>
+                [Fact]
+                public void RecordScreenPublicationAddsScreen()
+                {
+                        // Arrange
+                        TestGame game = CreatePublishedGame();
+                        Guid screenId = Guid.NewGuid();
+
+                        // Act
+                        game.RecordScreenPublication(screenId: screenId, outcome: ScreenPublishOutcome.Delivered, now: NOW);
+
+                        // Assert
+                        ScreenPublicationEntity publication = Assert.Single(collection: game.ScreenPublications);
+                        Assert.Equal(expected: screenId, actual: publication.ScreenId);
+                        Assert.Equal(expected: ScreenPublishOutcome.Delivered, actual: publication.Outcome);
+                        Assert.Equal(expected: game.PublishedAt, actual: publication.GameVersion);
+                }
+
+                /// <summary>Sending to the same screen again updates its row instead of adding a new one.</summary>
+                [Fact]
+                public void RecordScreenPublicationUpdatesSameScreen()
+                {
+                        // Arrange
+                        TestGame game = CreatePublishedGame();
+                        Guid screenId = Guid.NewGuid();
+                        DateTimeOffset later = NOW.AddMinutes(minutes: 5);
+                        game.RecordScreenPublication(screenId: screenId, outcome: ScreenPublishOutcome.Offline, now: NOW);
+
+                        // Act
+                        game.RecordScreenPublication(screenId: screenId, outcome: ScreenPublishOutcome.Delivered, now: later);
+
+                        // Assert
+                        ScreenPublicationEntity publication = Assert.Single(collection: game.ScreenPublications);
+                        Assert.Equal(expected: ScreenPublishOutcome.Delivered, actual: publication.Outcome);
+                        Assert.Equal(expected: later, actual: publication.SentAt);
+                }
+
+                /// <summary>Sending to a screen is not an edit, so the game stays published.</summary>
+                [Fact]
+                public void RecordScreenPublicationKeepsGamePublished()
+                {
+                        // Arrange
+                        TestGame game = CreatePublishedGame();
+
+                        // Act
+                        game.RecordScreenPublication(screenId: Guid.NewGuid(), outcome: ScreenPublishOutcome.Queued, now: NOW);
+
+                        // Assert
+                        Assert.Equal(expected: GameStatus.Published, actual: game.Status);
+                }
+
+                /// <summary>A draft cannot be on a screen.</summary>
+                [Fact]
+                public void RecordScreenPublicationThrowsWhenGameIsDraft()
+                {
+                        // Arrange
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+
+                        // Act
+                        Action act = () => game.RecordScreenPublication(screenId: Guid.NewGuid(), outcome: ScreenPublishOutcome.Delivered, now: NOW);
+
+                        // Assert
+                        Assert.Throws<DomainValidationException>(testCode: act);
                 }
         }
 }

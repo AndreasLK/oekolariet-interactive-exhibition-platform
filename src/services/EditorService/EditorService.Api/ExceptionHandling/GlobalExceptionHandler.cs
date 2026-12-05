@@ -40,6 +40,7 @@ namespace EditorService.Api.ExceptionHandling
                                 DomainValidationException => (StatusCodes.Status400BadRequest, "Valideringsfejl"),
                                 DomainException => (StatusCodes.Status400BadRequest, "Forretningsregel overtrådt"),
                                 GameNotFoundException => (StatusCodes.Status404NotFound, "Spillet findes ikke"),
+                                ScreensUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Skærmene kan ikke hentes lige nu"),
                                 _ => (0, string.Empty) // Any other exception: mark it as unknown with status code 0.
                         };
 

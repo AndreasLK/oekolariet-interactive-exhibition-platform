@@ -30,6 +30,12 @@ namespace EditorService.Domain.Entities
                 public DateTimeOffset? PublishedAt { get; private set; }
                 public EditLockEntity? EditLock { get; private set; }
 
+                // The screens the game has been sent to. Changed only through RecordScreenPublication.
+                private readonly List<ScreenPublicationEntity> _screenPublications = [];
+
+                /// <summary>Gets the screens the game has been sent to, and what happened on each.</summary>
+                public IReadOnlyList<ScreenPublicationEntity> ScreenPublications => this._screenPublications;
+
                 /// <summary>
                 /// Determines whether the game is currently locked for editing by another user.
                 /// </summary>
@@ -164,6 +170,38 @@ namespace EditorService.Domain.Entities
                 }
 
                 /// <summary>
+                /// Records what happened when the published game was sent to one screen.
+                /// Sending is not an edit, so the game stays published.
+                /// </summary>
+                /// <param name="screenId">The screen the game was sent to.</param>
+                /// <param name="outcome">What happened on the screen.</param>
+                /// <param name="now">The current UTC time.</param>
+                /// <exception cref="DomainValidationException">Thrown when the game is not published.</exception>
+                public void RecordScreenPublication(Guid screenId, ScreenPublishOutcome outcome, DateTimeOffset now)
+                {
+                        // Only a published game can be on a screen. PublishedAt is the version that was sent.
+                        if (this.Status != GameStatus.Published || this.PublishedAt is not DateTimeOffset gameVersion)
+                        {
+                                throw new DomainValidationException(message: "Only a published game can be sent to a screen.");
+                        }
+
+                        ScreenPublicationEntity? existing = this._screenPublications.FirstOrDefault(predicate: publication => publication.ScreenId == screenId);
+
+                        if (existing is null)
+                        {
+                                ScreenPublicationEntity publication = ScreenPublicationEntity.Create(screenId: screenId, outcome: outcome, gameVersion: gameVersion, now: now);
+                                this._screenPublications.Add(item: publication);
+                        }
+                        else
+                        {
+                                existing.Update(outcome: outcome, gameVersion: gameVersion, now: now);
+                        }
+
+                        // Not MarkEdited: that would turn the game back into a draft. Only a new stamp, so parallel saves are caught.
+                        this.RenewConcurrencyStamp();
+                }
+
+                /// <summary>
                 /// Checks that the game may be deleted. Deleting it from the database is done by the application layer.
                 /// </summary>
                 /// <param name="lockToken">The token of the lock held by the caller.</param>
@@ -226,6 +264,12 @@ namespace EditorService.Domain.Entities
                 /// for example that a quiz has questions. Throws <see cref="DomainValidationException"/> if not.
                 /// </summary>
                 protected abstract void EnsureReadyToPublish();
+
+                /// <summary>
+                /// Gets the ContentService images the game uses. A screen may only fetch these images when it shows the game.
+                /// </summary>
+                /// <returns>Each image identifier once.</returns>
+                public abstract IReadOnlyList<Guid> GetImageIds();
 
                 private static string ValidateTitle(string title)
                 {
