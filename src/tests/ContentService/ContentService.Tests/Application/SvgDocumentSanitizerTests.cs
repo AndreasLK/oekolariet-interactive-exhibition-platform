@@ -52,7 +52,7 @@ public sealed class SvgDocumentSanitizerTests
         [Fact]
         public void Sanitize_SvgWithActiveVectors_StripsDangerousElementsAndAttributes()
         {
-                const string maliciousSvg =
+                const string MALICIOUS_SVG =
                         """
                         <?xml-stylesheet type="text/xsl" href="https://evil.example/xss.xsl"?>
                         <svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" onload="alert(1)" viewBox="0 0 10 10">
@@ -65,7 +65,7 @@ public sealed class SvgDocumentSanitizerTests
                           <style>@import url(https://evil.example/a.css);</style>
                         </svg>
                         """;
-                byte[] rawBytes = Encoding.UTF8.GetBytes(s: maliciousSvg);
+                byte[] rawBytes = Encoding.UTF8.GetBytes(s: MALICIOUS_SVG);
 
                 byte[] sanitizedBytes = SvgDocumentSanitizer.Sanitize(
                         rawPayload: rawBytes,
@@ -109,15 +109,15 @@ public sealed class SvgDocumentSanitizerTests
         [Fact]
         public void Sanitize_DeeplyNestedSvg_ThrowsDomainValidationException()
         {
-                const int excessiveDepth = 70;
+                const int EXCESSIVE_DEPTH = 70;
                 StringBuilder builder = new();
                 builder.Append(value: "<svg xmlns=\"http://www.w3.org/2000/svg\">");
-                for (int i = 0; i < excessiveDepth; i++)
+                for (int i = 0; i < EXCESSIVE_DEPTH; i++)
                 {
                         builder.Append(value: "<g>");
                 }
 
-                for (int i = 0; i < excessiveDepth; i++)
+                for (int i = 0; i < EXCESSIVE_DEPTH; i++)
                 {
                         builder.Append(value: "</g>");
                 }
@@ -137,14 +137,14 @@ public sealed class SvgDocumentSanitizerTests
         [Fact]
         public void Sanitize_TextElementWithBackslashOrDataPrefix_PreservesTextContent()
         {
-                const string svgWithText =
+                const string SVG_WITH_TEXT =
                         """
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
                           <title>data: exhibition diagram</title>
                           <text x="10" y="20">100% \ 2</text>
                         </svg>
                         """;
-                byte[] rawBytes = Encoding.UTF8.GetBytes(s: svgWithText);
+                byte[] rawBytes = Encoding.UTF8.GetBytes(s: SVG_WITH_TEXT);
 
                 byte[] sanitizedBytes = SvgDocumentSanitizer.Sanitize(
                         rawPayload: rawBytes,
