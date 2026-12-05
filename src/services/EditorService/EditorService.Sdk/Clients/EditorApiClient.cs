@@ -66,6 +66,14 @@ namespace EditorService.Sdk.Clients
                         return await ReadRequiredAsync<SortingGameDetailsResponse>(response: response, cancellationToken: cancellationToken);
                 }
 
+                /// <summary>Chooses the template (the stage's look) for a game. PUT api/v1/games/{gameId}/template</summary>
+                public async Task UpdateGameTemplateAsync(Guid gameId, Guid lockToken, Guid templateId, CancellationToken cancellationToken = default)
+                {
+                        UpdateGameTemplateRequest request = new(TemplateId: templateId);
+
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/games/{gameId}/template", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
 
                 // ---------- Edit lock ----------
 
