@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+        <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <Nullable>enable</Nullable>
+                <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        </PropertyGroup>
+
+        <ItemGroup>
+                <ProjectReference Include="..\ScreenServer.Domain\ScreenServer.Domain.csproj" />
+                <ProjectReference Include="..\ScreenServer.Facade\ScreenServer.Facade.csproj" />
+                <ProjectReference Include="..\..\HighscoreService\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />
+                <ProjectReference Include="..\..\ScreenManagerService\ScreenManagerService.Sdk\ScreenManagerService.Sdk.csproj" />
+        </ItemGroup>
+
+</Project>
