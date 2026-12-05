@@ -8,10 +8,11 @@ namespace ScreenManagerService.Api.Common;
 /// Configures the fail-closed CORS policy (<see cref="ApiConstants.CORS_POLICY_NAME"/>) for Blazor WebAssembly clients.
 /// </summary>
 /// <remarks>
-/// Non-standard CORS policy configuration: Fails closed when <c>Cors:AllowedOrigins</c> is empty or missing by
-/// registering the policy without calling <c>WithOrigins</c> or <c>AllowAnyOrigin</c>, rather than falling back to
-/// wildcard origins in Development.
-/// <para>What we gain (Pros): Eliminates accidental wildcard CORS exposure in misconfigured deployments while keeping normalizes/deduplicated origin matching and exposing <c>Location</c>, <c>Content-Disposition</c>, and <c>Content-Length</c> to Blazor WASM. What we lose (Cons): Browser clients are blocked until at least one origin is explicitly configured in <c>Cors:AllowedOrigins</c>.</para>
+/// Non-standard CORS policy configuration: Fails closed when <c>Cors:AllowedOrigins</c> is empty unless
+/// <see cref="ApiConstants.CORS_ALLOW_ANY_ORIGIN_KEY"/> is <see langword="true"/> (or <c>"*"</c> is listed), in
+/// which case any origin is permitted so standalone <c>ScreenManagerService.Web</c> test instances work from any port.
+/// <c>AllowCredentials()</c> is intentionally omitted (auth uses explicit <c>Authorization: Bearer</c> headers, not
+/// cookies), which prevents cookie CSRF and keeps <c>AllowAnyOrigin()</c> valid in ASP.NET Core.
 /// </remarks>
 internal sealed class BlazorCorsOptionsSetup : IConfigureOptions<CorsOptions>
 {
@@ -36,6 +37,8 @@ internal sealed class BlazorCorsOptionsSetup : IConfigureOptions<CorsOptions>
         /// <param name="options">The <see cref="CorsOptions"/> instance being configured.</param>
         public void Configure(CorsOptions options)
         {
+                bool allowAnyOrigin = this._configuration.GetValue<bool>(key: ApiConstants.CORS_ALLOW_ANY_ORIGIN_KEY);
+
                 // Normalize configured origins (trim whitespace and trailing slashes) so exact origin matching never fails on formatting differences.
                 string[] origins = this._configuration
                         .GetSection(key: ApiConstants.CORS_ALLOWED_ORIGINS_KEY)
@@ -45,10 +48,16 @@ internal sealed class BlazorCorsOptionsSetup : IConfigureOptions<CorsOptions>
                         .Distinct(comparer: StringComparer.OrdinalIgnoreCase)
                         .ToArray() ?? [];
 
+                bool hasWildcardOrigin = origins.Contains(value: "*", comparer: StringComparer.Ordinal);
+
                 options.AddPolicy(name: ApiConstants.CORS_POLICY_NAME, configurePolicy: policy =>
                 {
-                        // Only whitelist origins when explicitly configured; leaving origins empty makes the policy fail closed.
-                        if (origins.Length > 0)
+                        // Allow any origin when open test mode is enabled; otherwise require explicit origins so production fails closed.
+                        if (allowAnyOrigin || hasWildcardOrigin)
+                        {
+                                policy.AllowAnyOrigin();
+                        }
+                        else if (origins.Length > 0)
                         {
                                 policy.WithOrigins(origins: origins);
                         }

@@ -11,9 +11,10 @@ namespace ScreenManagerService.Api.Common;
 /// </summary>
 /// <remarks>
 /// Non-standard endpoint authorization: Validates the <c>X-Internal-Api-Key</c> shared secret header using
-/// <see cref="CryptographicOperations.FixedTimeEquals(ReadOnlySpan{byte}, ReadOnlySpan{byte})"/>; fails closed
-/// (<c>403 Forbidden</c>) in non-Development environments when unconfigured, but passes through in Development.
-/// <para>What we gain (Pros): Zero-friction local development and simple service-to-service protection without standing up an OAuth2/OIDC client-credentials flow. What we lose (Cons): Shared-secret rotation requires coordinated config updates across callers, and Development behavior diverges from Staging/Production when no key is configured.</para>
+/// <see cref="CryptographicOperations.FixedTimeEquals(ReadOnlySpan{byte}, ReadOnlySpan{byte})"/>. When no key is
+/// configured, it fails closed (<c>403 Forbidden</c>) unless running in <c>Development</c> or open test mode
+/// (<see cref="ApiConstants.ALLOW_ANONYMOUS_ADMIN_ACCESS_KEY"/>).
+/// <para>What we gain (Pros): Zero-friction local testing while keeping constant-time shared-secret enforcement whenever a key is configured. What we lose (Cons): Shared-secret rotation requires coordinated updates across internal callers.</para>
 /// </remarks>
 public sealed class InternalApiKeyFilter : IEndpointFilter
 {
@@ -28,14 +29,24 @@ public sealed class InternalApiKeyFilter : IEndpointFilter
         private readonly IHostEnvironment _environment;
 
         /// <summary>
+        /// Application configuration checked for <see cref="ApiConstants.ALLOW_ANONYMOUS_ADMIN_ACCESS_KEY"/> open test mode.
+        /// </summary>
+        private readonly IConfiguration _configuration;
+
+        /// <summary>
         /// Initializes a new instance of <see cref="InternalApiKeyFilter"/>.
         /// </summary>
         /// <param name="options">Configured <see cref="ScreenManagerOptions"/> snapshot.</param>
         /// <param name="environment">Current ASP.NET Core hosting environment.</param>
-        public InternalApiKeyFilter(IOptions<ScreenManagerOptions> options, IHostEnvironment environment)
+        /// <param name="configuration">Application configuration for checking open test mode.</param>
+        public InternalApiKeyFilter(
+                IOptions<ScreenManagerOptions> options,
+                IHostEnvironment environment,
+                IConfiguration configuration)
         {
                 this._options = options;
                 this._environment = environment;
+                this._configuration = configuration;
         }
 
         /// <summary>
@@ -44,7 +55,7 @@ public sealed class InternalApiKeyFilter : IEndpointFilter
         /// <param name="context">The invocation context for the guarded internal endpoint.</param>
         /// <param name="next">Delegate invoking the remaining filter pipeline and endpoint handler.</param>
         /// <returns>
-        /// <c>403 Forbidden</c> when unconfigured outside Development, <c>401 Unauthorized</c> when the header is missing
+        /// <c>403 Forbidden</c> when unconfigured outside Development/test mode, <c>401 Unauthorized</c> when the header is missing
         /// or mismatched, or the result of <paramref name="next"/> when authorized.
         /// </returns>
         public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -52,14 +63,15 @@ public sealed class InternalApiKeyFilter : IEndpointFilter
                 string? configuredKey = this._options.Value.InternalApiKey;
                 if (string.IsNullOrWhiteSpace(value: configuredKey))
                 {
-                        // Fail closed with 403 (server misconfiguration, not client credential failure) outside Development
-                        // so an omitted secret never leaves internal endpoints open in Staging/Production.
-                        if (!this._environment.IsDevelopment())
+                        bool allowOpenTestAccess = this._configuration.GetValue<bool>(key: ApiConstants.ALLOW_ANONYMOUS_ADMIN_ACCESS_KEY);
+
+                        // Fail closed with 403 outside Development unless open test mode is explicitly enabled.
+                        if (!this._environment.IsDevelopment() && !allowOpenTestAccess)
                         {
                                 return ValueTask.FromResult<object?>(result: Results.StatusCode(statusCode: StatusCodes.Status403Forbidden));
                         }
 
-                        // Allow unauthenticated local calls in Development when no key has been provisioned.
+                        // Allow unauthenticated local/test calls when no key has been provisioned.
                         return next(context: context);
                 }
 
