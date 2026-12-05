@@ -26,6 +26,9 @@ namespace EditorService.Domain.Entities
                 public string Title { get; private set; } = string.Empty;
                 public GameStatus Status { get; private set; }
                 public Guid? TemplateId { get; private set; }
+
+                /// <summary>Gets the shape of the screen the game is made for. New games are 16:9.</summary>
+                public ScreenFormat ScreenFormat { get; private set; } = ScreenFormat.Landscape16x9;
                 public DateTimeOffset? PublishedAt { get; private set; }
                 public EditLockEntity? EditLock { get; private set; }
 
@@ -128,6 +131,29 @@ namespace EditorService.Domain.Entities
                 {
                         this.EnsureLockHeld(lockToken: lockToken, now: now);
                         this.TemplateId = ValidateReference(id: templateId, fieldName: "Template ID");
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Chooses the shape of the screen the game is made for, e.g. a standing 9:16 screen.
+                /// Positions stay the same, because they are in percent; the employee may move things afterwards.
+                /// </summary>
+                /// <param name="screenFormat">The new shape.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                /// <exception cref="DomainValidationException">Thrown when the value is not a known format.</exception>
+                public void ChangeScreenFormat(ScreenFormat screenFormat, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        // An enum can hold any number, e.g. (ScreenFormat)99 from a bad request. Only the four shapes are allowed.
+                        if (!Enum.IsDefined(value: screenFormat))
+                        {
+                                throw new DomainValidationException(message: "The screen format is not known.");
+                        }
+
+                        this.ScreenFormat = screenFormat;
                         this.MarkEdited(actorId: actorId, now: now);
                 }
 
