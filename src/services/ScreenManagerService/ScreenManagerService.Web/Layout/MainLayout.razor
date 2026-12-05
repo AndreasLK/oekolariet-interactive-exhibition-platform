@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+
+@* Wrap the app in ALKsPersonalUI <Scaffold EnableToasts="true"> so --ui-* CSS custom properties (used by cards and pills)
+   and the global ToastService overlay host are mounted once for every routed page. *@
+<Scaffold EnableToasts="true"
+          Modifier="@this.BuildScaffoldModifier()">
+        <TopBar>
+                <Navbar Title="ScreenManager" BrandHref="/" />
+        </TopBar>
+        <ChildContent>
+                <Column Modifier="@this.BuildContentColumnModifier()" Gap="1.5rem">
+                        @this.Body
+                </Column>
+        </ChildContent>
+</Scaffold>
