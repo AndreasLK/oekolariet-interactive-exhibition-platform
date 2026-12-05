@@ -21,8 +21,8 @@ services:
 
   highscore-hub-api:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: src/services/HighscoreService/Dockerfile
     container_name: highscore-hub-api
     restart: on-failure
     environment:
@@ -40,8 +40,8 @@ services:
 
   highscore-screen-1:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: src/services/HighscoreService/Dockerfile
     container_name: highscore-screen-1
     environment:
       APP_DLL: screen/HighscoreService.Screen.Api.dll
@@ -64,8 +64,8 @@ services:
 
   highscore-screen-2:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: src/services/HighscoreService/Dockerfile
     container_name: highscore-screen-2
     environment:
       APP_DLL: screen/HighscoreService.Screen.Api.dll
