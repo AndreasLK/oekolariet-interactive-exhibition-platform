@@ -1,0 +1,146 @@
+@inject KioskBackendClient BackendClient
+@implements IDisposable
+
+@if (string.IsNullOrWhiteSpace(value: this._activeJson))
+{
+        <Column>
+                <SimpleSpinner />
+                <Text>Waiting for exhibition package...</Text>
+        </Column>
+}
+else
+{
+        <JsonUiRenderer
+                @ref="this._renderer"
+                Json="@this._activeJson"
+                IsOffline="@this._isOffline"
+                DataSources="@this._dataSources"
+                OnHostCommand="this.HandleHostCommandAsync" />
+}
+
+@code {
+        /// <summary>
+        /// Polling interval in seconds for checking package version updates and Hub connectivity changes.
+        /// </summary>
+        private const int STATUS_POLL_INTERVAL_SECONDS = 3;
+
+        private readonly CancellationTokenSource _lifetimeCts = new();
+        private readonly Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> _dataSources =
+                new(comparer: StringComparer.Ordinal);
+
+        private JsonUiRenderer? _renderer;
+        private string? _activeJson;
+        private long _activeVersion;
+        private bool _isOffline;
+
+        /// <summary>
+        /// Loads the initial active package and starts background status polling.
+        /// </summary>
+        protected override async Task OnInitializedAsync()
+        {
+                await this.LoadActivePackageAsync();
+
+                // Run the polling loop unawaited over the component's lifetime; errors/cancellation are handled inside PollStatusLoopAsync.
+                _ = this.PollStatusLoopAsync(cancellationToken: this._lifetimeCts.Token);
+        }
+
+        /// <summary>
+        /// Fetches the active UI package snapshot from <c>ScreenServer.Api</c> and updates the rendered JSON version.
+        /// </summary>
+        private async Task LoadActivePackageAsync()
+        {
+                KioskPackageSnapshot? snapshot = await this.BackendClient.GetActivePackageAsync(
+                        cancellationToken: this._lifetimeCts.Token);
+
+                if (snapshot is null)
+                {
+                        return;
+                }
+
+                // Store the rewritten JSON (with /api/screen/assets/* URLs) and its monotonic SequenceVersion.
+                this._activeJson = snapshot.ResolvedImplementationJson;
+                this._activeVersion = snapshot.Package.SequenceVersion;
+        }
+
+        /// <summary>
+        /// Periodically polls <c>/api/screen/status</c> to refresh offline status and swap in newly activated UI packages.
+        /// </summary>
+        /// <param name="cancellationToken">Component lifetime cancellation token.</param>
+        private async Task PollStatusLoopAsync(CancellationToken cancellationToken)
+        {
+                using PeriodicTimer timer = new(period: TimeSpan.FromSeconds(seconds: STATUS_POLL_INTERVAL_SECONDS));
+
+                try
+                {
+                        while (await timer.WaitForNextTickAsync(cancellationToken: cancellationToken))
+                        {
+                                KioskStatusSnapshot? status = await this.BackendClient.GetStatusAsync(cancellationToken: cancellationToken);
+
+                                if (status is null)
+                                {
+                                        continue;
+                                }
+
+                                bool changed = status.IsHubOffline != this._isOffline;
+                                this._isOffline = status.IsHubOffline;
+
+                                // Reload the full JSON package only when the backend bumps SequenceVersion after an atomic swap.
+                                if (status.PackageVersion > this._activeVersion)
+                                {
+                                        await this.LoadActivePackageAsync();
+                                        changed = true;
+                                }
+
+                                if (changed)
+                                {
+                                        await this.InvokeAsync(workItem: this.StateHasChanged);
+                                }
+                        }
+                }
+                catch (OperationCanceledException)
+                {
+                        // Expected on component disposal when the kiosk page unmounts.
+                }
+        }
+
+        /// <summary>
+        /// Forwards a <c>JsonUiRenderer</c> host command to <c>ScreenServer.Api</c> and applies returned state and data sources.
+        /// </summary>
+        /// <param name="hostCommand">Command name and payload emitted by the rendered JSON UI.</param>
+        private async Task HandleHostCommandAsync(JsonUiHostCommand hostCommand)
+        {
+                KioskHostCommandResponse? response = await this.BackendClient.DispatchHostCommandAsync(
+                        request: new KioskHostCommandRequest(Command: hostCommand.Command, Payload: hostCommand.Payload),
+                        cancellationToken: this._lifetimeCts.Token);
+
+                if (response is null)
+                {
+                        return;
+                }
+
+                this._isOffline = response.IsOffline;
+
+                // Merge named collections (such as "leaderboard") into the DataSources dictionary bound to JsonUiRenderer.
+                foreach (KeyValuePair<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> entry in response.DataSources)
+                {
+                        this._dataSources[entry.Key] = entry.Value;
+                }
+
+                // Apply host-computed state updates (e.g., sanitizedPlayerName, playerRank, isOffline) directly into the active JSON UI state.
+                if (this._renderer is not null && response.StateUpdates.Count > 0)
+                {
+                        await this._renderer.UpdateStateAsync(stateUpdates: response.StateUpdates);
+                }
+
+                await this.InvokeAsync(workItem: this.StateHasChanged);
+        }
+
+        /// <summary>
+        /// Cancels background status polling when the component is disposed.
+        /// </summary>
+        public void Dispose()
+        {
+                this._lifetimeCts.Cancel();
+                this._lifetimeCts.Dispose();
+        }
+}
