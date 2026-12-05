@@ -26,6 +26,8 @@
 
     <TemplateSetting TemplateId="@this.TemplateId" OnChooseTemplate="@this.OnChooseTemplate" />
 
+    <ScreenFormatSetting ScreenFormat="@this.ScreenFormat" OnScreenFormatChanged="@this.OnScreenFormatChanged" />
+
     @if (this.SelectedReceiver is CategoryReceiverResponse selectedReceiver)
     {
         <Divider />
@@ -92,6 +94,15 @@
     /// <summary>"Vælg skabelon…" was clicked. Goes UP; the page opens the picker.</summary>
     [Parameter]
     public EventCallback OnChooseTemplate { get; set; }
+
+    /// <summary>The game's screen format, e.g. "Landscape16x9". Comes DOWN from the page.</summary>
+    [Parameter]
+    public string ScreenFormat { get; set; } = string.Empty;
+
+    /// <summary>A new screen format was chosen. Goes UP with the format.</summary>
+    [Parameter]
+    public EventCallback<string> OnScreenFormatChanged { get; set; }
+
     [Parameter] public EventCallback<(Guid Id, string Color)> OnReceiverColorChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnReceiverScaleChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnItemScaleChanged { get; set; }

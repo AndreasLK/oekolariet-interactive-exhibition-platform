@@ -1,11 +1,11 @@
 /* The stage is the visitor's screen, so it keeps its own colors and sizes.
-   cqw follows the width of the screen frame, so the text scales with the screen. */
+   cqmin follows the screen's shorter side, so the text has the same size on a wide, tall or square screen. */
 .stat {
-        font-size: 1.4cqw;
+        font-size: 2.5cqmin;
         letter-spacing: 0.08em;
 }
 
 .value {
-        font-size: 2.4cqw;
+        font-size: 4.3cqmin;
         letter-spacing: 0;
 }

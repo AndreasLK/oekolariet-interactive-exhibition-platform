@@ -53,6 +53,8 @@ else if (this._game is not null)
                                                  OnDurationChanged="@this.HandleDurationChangedAsync"
                                                  TemplateId="@this._game.TemplateId"
                                                  OnChooseTemplate="@this.OpenTemplatePicker"
+                                                 ScreenFormat="@this._game.ScreenFormat"
+                                                 OnScreenFormatChanged="@this.HandleScreenFormatChangedAsync"
                                                  OnReceiverColorChanged="@this.HandleReceiverColorChangedAsync"
                                                  OnReceiverScaleChanged="@this.HandleReceiverScaleChangedAsync"
                                                  OnItemScaleChanged="@this.HandleItemScaleChangedAsync"
@@ -69,7 +71,8 @@ else if (this._game is not null)
                                              OnReceiverMoved="@this.HandleReceiverMovedAsync"
                                              OnAreaChanged="@this.HandleAreaChangedAsync"
                                              Title="@this._game.Title"
-                                             DurationSeconds="@this._game.DurationSeconds" />
+                                             DurationSeconds="@this._game.DurationSeconds"
+                                             ScreenFormat="@this._game.ScreenFormat" />
 
                         </div>
                 </Column>

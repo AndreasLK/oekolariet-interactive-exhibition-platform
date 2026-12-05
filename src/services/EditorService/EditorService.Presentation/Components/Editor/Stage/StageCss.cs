@@ -15,5 +15,16 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 {
                         return value.ToString(provider: CultureInfo.InvariantCulture) + "%";
                 }
+
+                /// <summary>
+                /// Turns a number into a CSS size that follows the play area's shorter side, e.g. 20 → "20cqmin".
+                /// The same size then looks right on a wide, tall or square screen.
+                /// </summary>
+                /// <param name="value">The size in percent of the shorter side.</param>
+                /// <returns>The value as CSS, with a dot and "cqmin".</returns>
+                public static string ShorterSide(double value)
+                {
+                        return value.ToString(provider: CultureInfo.InvariantCulture) + "cqmin";
+                }
         }
 }
