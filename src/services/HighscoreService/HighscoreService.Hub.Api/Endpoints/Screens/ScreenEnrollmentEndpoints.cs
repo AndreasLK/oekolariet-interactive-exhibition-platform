@@ -33,14 +33,25 @@ namespace HighscoreService.Hub.Api.Endpoints.Screens
                         RouteGroupBuilder adminGroup = app.MapGroup("/api/v1/screens")
                                 .RequireAuthorization(HubAuthSetup.POLICY_HUB_ADMIN);
 
-                        adminGroup.MapGet("/", HandleListAsync)
+                        RouteHandlerBuilder listEndpoint = adminGroup.MapGet("/", HandleListAsync)
                                 .WithName("ListScreens")
                                 .Produces<IReadOnlyList<ScreenRegistrationDto>>(StatusCodes.Status200OK);
 
-                        adminGroup.MapPost("/{screenId:guid}/approve", HandleApproveAsync)
+#warning TEMPORARY STAGING BYPASS: Remove Auth:AllowAnonymousScreenApproval before production release!
+                        // TODO: SECURITY — TEMPORARY STAGING BYPASS! Remove AllowAnonymousScreenApproval once AuthService is running on staging.
+                        IConfiguration? configuration = app.ServiceProvider.GetService<IConfiguration>();
+                        bool allowAnonymousApproval = configuration?.GetValue<bool>("Auth:AllowAnonymousScreenApproval") == true;
+
+                        RouteHandlerBuilder approveEndpoint = adminGroup.MapPost("/{screenId:guid}/approve", HandleApproveAsync)
                                 .WithName("ApproveScreen")
                                 .Produces<ScreenRegistrationDto>(StatusCodes.Status200OK)
                                 .Produces(StatusCodes.Status404NotFound);
+
+                        if (allowAnonymousApproval)
+                        {
+                                listEndpoint.AllowAnonymous();
+                                approveEndpoint.AllowAnonymous();
+                        }
 
                         adminGroup.MapPost("/{screenId:guid}/revoke", HandleRevokeAsync)
                                 .WithName("RevokeScreen")

@@ -1,0 +1,237 @@
+@using EditorService.Sdk.Screens.Responses
+
+@* The publish box. It fetches the approved screens itself (reading needs no lock),
+   lets the employee tick screens and sends the chosen ids UP. The page does the publishing,
+   because it holds the lock, and sends the results back DOWN. *@
+<Modal IsOpen="@this.IsOpen"
+       IsOpenChanged="@this.HandleOpenChangedAsync"
+       Title="Udgiv spil"
+       CloseOnBackdropClick="@(!this.IsPublishing)">
+    <ChildContent>
+        @if (this.Results is not null)
+        {
+            <div class="screen-list">
+                @foreach (ScreenPublishResultResponse result in this.Results)
+                {
+                    <ScreenResultRow @key="result.ScreenId"
+                                     ScreenName="@this.ScreenNameFor(screenId: result.ScreenId)"
+                                     Outcome="@result.Outcome"
+                                     OnRetry="@(() => this.HandleRetryAsync(screenId: result.ScreenId))" />
+                }
+            </div>
+        }
+        else if (this._isLoadingScreens)
+        {
+            <span class="message muted">Henter skærme…</span>
+        }
+        else if (this._loadError is not null)
+        {
+            <span class="message">@this._loadError</span>
+        }
+        else if (this._screens.Count == 0)
+        {
+            <span class="message">Der er ingen godkendte skærme endnu.</span>
+        }
+        else
+        {
+            <Column Gap="0.75rem">
+                <Text Value="Vælg de skærme, der skal have spillet." Variant="TypographyVariant.Body" Muted="true" />
+                <div class="screen-list">
+                    @foreach (ScreenResponse screen in this._screens)
+                    {
+                        <ScreenOption @key="screen.Id"
+                                      Screen="@screen"
+                                      IsSelected="@this._selectedIds.Contains(screen.Id)"
+                                      OnToggle="@(() => this.HandleToggle(screenId: screen.Id))" />
+                    }
+                </div>
+            </Column>
+        }
+    </ChildContent>
+    <FooterContent>
+        <Row Gap="0.5rem" HorizontalArrangement="Arrangement.End" Modifier="@UIModifier.New.FillMaxWidth()">
+            @if (this.IsChoosingScreens)
+            {
+                <ActionButton Text="Annuller"
+                              Variant="ActionButton.ButtonVariant.Outline"
+                              IsDisabled="@this.IsPublishing"
+                              OnClick="@this.OnClose" />
+                <ActionButton Text="@this.PublishButtonText"
+                              Variant="ActionButton.ButtonVariant.Solid"
+                              IsDisabled="@(this._selectedIds.Count == 0)"
+                              IsLoading="@this.IsPublishing"
+                              OnClick="@this.HandlePublishAsync" />
+            }
+            else
+            {
+                @if (this._loadError is not null && this.Results is null)
+                {
+                    <ActionButton Text="Prøv igen"
+                                  Variant="ActionButton.ButtonVariant.Outline"
+                                  OnClick="@this.LoadScreensAsync" />
+                }
+                <ActionButton Text="Luk"
+                              Variant="ActionButton.ButtonVariant.Solid"
+                              IsDisabled="@this.IsPublishing"
+                              OnClick="@this.OnClose" />
+            }
+        </Row>
+    </FooterContent>
+</Modal>
+
+@code {
+    private IReadOnlyList<ScreenResponse> _screens = [];
+    private readonly HashSet<Guid> _selectedIds = [];
+    private bool _isLoadingScreens;
+    private string? _loadError;
+
+    // Remembers if the box was open last time, so we can see the moment it opens.
+    private bool _wasOpen;
+
+    /// <summary>True while the box is shown. Comes DOWN from the page.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>True while the page is sending the game. Comes DOWN from the page.</summary>
+    [Parameter]
+    public bool IsPublishing { get; set; }
+
+    /// <summary>The outcome for each screen after publishing, or null before. Comes DOWN from the page.</summary>
+    [Parameter]
+    public IReadOnlyList<ScreenPublishResultResponse>? Results { get; set; }
+
+    /// <summary>"Udgiv" or "Send igen" was clicked. Goes UP with the chosen screen ids.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<Guid>> OnPublish { get; set; }
+
+    /// <summary>The box should close. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Gets the screens from EditorService.Api.</summary>
+    [Inject]
+    private EditorApiClient Api { get; set; } = default!;
+
+    // The normal step: screens are loaded and nothing has been published yet.
+    private bool IsChoosingScreens
+    {
+        get
+        {
+            if (this.Results is not null)
+            {
+                return false;
+            }
+
+            if (this._isLoadingScreens || this._loadError is not null)
+            {
+                return false;
+            }
+
+            return this._screens.Count > 0;
+        }
+    }
+
+    // E.g. "Udgiv på 2 skærme".
+    private string PublishButtonText
+    {
+        get
+        {
+            if (this._selectedIds.Count == 0)
+            {
+                return "Vælg skærme";
+            }
+
+            if (this._selectedIds.Count == 1)
+            {
+                return "Udgiv på 1 skærm";
+            }
+
+            return $"Udgiv på {this._selectedIds.Count} skærme";
+        }
+    }
+
+    /// <summary>
+    /// Loads the screens each time the box opens, because online and busy change all the time.
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        bool justOpened = this.IsOpen && !this._wasOpen;
+        this._wasOpen = this.IsOpen;
+
+        if (justOpened)
+        {
+            this._selectedIds.Clear();
+            await this.LoadScreensAsync();
+        }
+    }
+
+    private async Task LoadScreensAsync()
+    {
+        this._isLoadingScreens = true;
+        this._loadError = null;
+
+        try
+        {
+            this._screens = await this.Api.GetScreensAsync();
+        }
+        catch (EditorApiException exception)
+        {
+            // E.g. 503 "Skærmene kan ikke hentes lige nu" from the API.
+            this._loadError = exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            this._loadError = "Kan ikke få forbindelse til Editor API'et.";
+        }
+        finally
+        {
+            this._isLoadingScreens = false;
+        }
+    }
+
+    private void HandleToggle(Guid screenId)
+    {
+        if (this._selectedIds.Contains(screenId))
+        {
+            this._selectedIds.Remove(screenId);
+        }
+        else
+        {
+            this._selectedIds.Add(screenId);
+        }
+    }
+
+    private async Task HandlePublishAsync()
+    {
+        await this.OnPublish.InvokeAsync(this._selectedIds.ToList());
+    }
+
+    // "Send igen" on one result: publish again, only to that screen.
+    private async Task HandleRetryAsync(Guid screenId)
+    {
+        await this.OnPublish.InvokeAsync(new List<Guid> { screenId });
+    }
+
+    // Results only have the screen id, so the name is looked up in the list we loaded.
+    private string ScreenNameFor(Guid screenId)
+    {
+        foreach (ScreenResponse screen in this._screens)
+        {
+            if (screen.Id == screenId)
+            {
+                return screen.Name;
+            }
+        }
+
+        return "Ukendt skærm";
+    }
+
+    // The Modal closes itself on Escape or a backdrop click. Not while sending.
+    private async Task HandleOpenChangedAsync(bool isOpen)
+    {
+        if (!isOpen && !this.IsPublishing)
+        {
+            await this.OnClose.InvokeAsync();
+        }
+    }
+}

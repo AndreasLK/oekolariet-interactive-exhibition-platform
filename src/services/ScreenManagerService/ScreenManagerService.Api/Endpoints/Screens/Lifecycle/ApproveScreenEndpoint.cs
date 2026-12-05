@@ -20,10 +20,21 @@ public static class ApproveScreenEndpoint
         /// <returns>A <see cref="RouteHandlerBuilder"/> requiring <see cref="ScreenAuthSetup.POLICY_ADMIN"/>.</returns>
         public static RouteHandlerBuilder Map(RouteGroupBuilder group)
         {
-                // Only administrators may promote a Pending or Revoked screen to Approved.
-                return group.MapPost(pattern: "/{id:guid}/approve", handler: HandleAsync)
-                        .RequireAuthorization(policyNames: ScreenAuthSetup.POLICY_ADMIN)
+#warning TEMPORARY STAGING BYPASS: Remove Auth:AllowAnonymousScreenApproval before production release!
+                // TODO: SECURITY — TEMPORARY STAGING BYPASS! Remove AllowAnonymousScreenApproval once AuthService is running on staging.
+                IConfiguration? configuration = ((IEndpointRouteBuilder)group).ServiceProvider.GetService<IConfiguration>();
+                bool allowAnonymousApproval = configuration?.GetValue<bool>("Auth:AllowAnonymousScreenApproval") == true;
+
+                RouteHandlerBuilder endpoint = group.MapPost(pattern: "/{id:guid}/approve", handler: HandleAsync)
                         .Produces<ScreenResponse>(statusCode: StatusCodes.Status200OK);
+
+                // Only administrators may promote a Pending or Revoked screen to Approved unless staging bypass is enabled.
+                if (allowAnonymousApproval)
+                {
+                        return endpoint.AllowAnonymous();
+                }
+
+                return endpoint.RequireAuthorization(policyNames: ScreenAuthSetup.POLICY_ADMIN);
         }
 
         /// <summary>

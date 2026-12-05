@@ -43,8 +43,8 @@ services:
   # ContentService Storage Node 1 (no PeerStorageNodeIds needed; discovers peers via Dapr Pub/Sub)
   contentservice-node-1:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: src/services/ContentService/Dockerfile
     depends_on:
       sql-node-1:
         condition: service_healthy
@@ -94,8 +94,8 @@ services:
   # ContentService Storage Node 2 (no PeerStorageNodeIds needed; discovers peers via Dapr Pub/Sub)
   contentservice-node-2:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: src/services/ContentService/Dockerfile
     depends_on:
       sql-node-2:
         condition: service_healthy

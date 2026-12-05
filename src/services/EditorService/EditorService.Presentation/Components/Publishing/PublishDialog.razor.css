@@ -1,0 +1,16 @@
+/* The screens or results, one under the other. A long list scrolls inside the box, so the buttons stay visible. */
+.screen-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        max-height: 50vh;
+        overflow-y: auto;
+}
+/* Plain messages instead of <Text>: a <Text> right under @if is read as Razor's own <text> tag. */
+.message {
+        color: var(--ui-text);
+}
+
+        .message.muted {
+                color: var(--ui-text-muted);
+        }

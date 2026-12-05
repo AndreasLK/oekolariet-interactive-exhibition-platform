@@ -1,0 +1,151 @@
+@* What happened when the game was sent to one screen: the name, a Danish status and a short explanation.
+   "Send igen" is only shown when trying again can help (the screen could not be reached). *@
+<div class="screen-result">
+    <span class="text">
+        <span class="name">@this.ScreenName</span>
+        <span class="hint">@this.HintText</span>
+    </span>
+
+    @if (this.CanRetry)
+    {
+        <ActionButton Text="Send igen"
+                      Variant="ActionButton.ButtonVariant.Outline"
+                      Size="ActionButton.ButtonSize.Small"
+                      OnClick="@this.OnRetry" />
+    }
+
+    <Pill Text="@this.StatusText" Variant="@this.StatusVariant" />
+</div>
+
+@code {
+    // The outcomes EditorService.Api sends, see ScreenPublishResultResponse.
+    private const string DELIVERED = "Delivered";
+    private const string QUEUED = "Queued";
+    private const string OFFLINE = "Offline";
+    private const string NOT_APPROVED = "NotApproved";
+    private const string NOT_FOUND = "NotFound";
+
+    /// <summary>The name of the screen. Comes DOWN from the dialog.</summary>
+    [Parameter, EditorRequired]
+    public string ScreenName { get; set; } = string.Empty;
+
+    /// <summary>What happened on the screen, e.g. "Delivered". Comes DOWN from the dialog.</summary>
+    [Parameter, EditorRequired]
+    public string Outcome { get; set; } = string.Empty;
+
+    /// <summary>"Send igen" was clicked. Goes UP.</summary>
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+
+    // Only when the screen could not be reached. A screen that is not approved or does not exist
+    // gets the same answer every time, so trying again would not help.
+    private bool CanRetry
+    {
+        get
+        {
+            if (this.Outcome == DELIVERED || this.Outcome == QUEUED)
+            {
+                return false;
+            }
+
+            if (this.Outcome == NOT_APPROVED || this.Outcome == NOT_FOUND)
+            {
+                return false;
+            }
+
+            return true;
+        }
+    }
+
+    // The short status on the right.
+    private string StatusText
+    {
+        get
+        {
+            if (this.Outcome == DELIVERED)
+            {
+                return "Udgivet";
+            }
+
+            if (this.Outcome == QUEUED)
+            {
+                return "Venter i kø";
+            }
+
+            if (this.Outcome == OFFLINE)
+            {
+                return "Offline";
+            }
+
+            if (this.Outcome == NOT_APPROVED)
+            {
+                return "Ikke godkendt";
+            }
+
+            if (this.Outcome == NOT_FOUND)
+            {
+                return "Findes ikke";
+            }
+
+            return "Kunne ikke sende";
+        }
+    }
+
+    // Green when shown, accent while waiting, yellow when it could not be reached, red when it will not work.
+    private Pill.PillVariant StatusVariant
+    {
+        get
+        {
+            if (this.Outcome == DELIVERED)
+            {
+                return Pill.PillVariant.Success;
+            }
+
+            if (this.Outcome == QUEUED)
+            {
+                return Pill.PillVariant.Accent;
+            }
+
+            if (this.Outcome == OFFLINE)
+            {
+                return Pill.PillVariant.Warning;
+            }
+
+            return Pill.PillVariant.Danger;
+        }
+    }
+
+    // The line under the name: what the status means for Mette.
+    private string HintText
+    {
+        get
+        {
+            if (this.Outcome == DELIVERED)
+            {
+                return "Skærmen viser spillet nu";
+            }
+
+            if (this.Outcome == QUEUED)
+            {
+                return "Vises, når skærmen er klar";
+            }
+
+            if (this.Outcome == OFFLINE)
+            {
+                return "Skærmen kunne ikke nås";
+            }
+
+            if (this.Outcome == NOT_APPROVED)
+            {
+                return "Skærmen skal godkendes, før den kan få spil";
+            }
+
+            if (this.Outcome == NOT_FOUND)
+            {
+                return "Skærmen er fjernet";
+            }
+
+            return "ScreenManager svarede ikke. Prøv igen om lidt";
+        }
+    }
+}

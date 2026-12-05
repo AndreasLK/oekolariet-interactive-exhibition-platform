@@ -24,6 +24,8 @@
 
     <GameSettings DurationSeconds="@this.DurationSeconds" OnDurationChanged="@this.OnDurationChanged" />
 
+    <TemplateSetting TemplateId="@this.TemplateId" OnChooseTemplate="@this.OnChooseTemplate" />
+
     @if (this.SelectedReceiver is CategoryReceiverResponse selectedReceiver)
     {
         <Divider />
@@ -80,8 +82,16 @@
     [Parameter]
     public int DurationSeconds { get; set; }
 
+
     // Settings events, passed UP to the page with the id of what was changed.
     [Parameter] public EventCallback<int> OnDurationChanged { get; set; }
+    /// <summary>The chosen template's id, or null. Comes DOWN from the page.</summary>
+    [Parameter]
+    public Guid? TemplateId { get; set; }
+
+    /// <summary>"Vælg skabelon…" was clicked. Goes UP; the page opens the picker.</summary>
+    [Parameter]
+    public EventCallback OnChooseTemplate { get; set; }
     [Parameter] public EventCallback<(Guid Id, string Color)> OnReceiverColorChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnReceiverScaleChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnItemScaleChanged { get; set; }

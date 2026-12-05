@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using HighscoreService.Application.Interfaces;
@@ -71,6 +72,34 @@ namespace HighscoreService.Tests.Screen
 
                         // Assert
                         Assert.Empty(sut.GetActivePeers());
+                }
+
+                /// <summary>
+                /// Ensures that when <see cref="PeerHeartbeat.ApiBaseUrl"/> is empty or loopback, the peer URL
+                /// is dynamically derived from the UDP packet's source IP address and <see cref="PeerHeartbeat.ApiPort"/>.
+                /// </summary>
+                [Theory]
+                [InlineData("", 5281, "http://10.42.0.15:5281")]
+                [InlineData("http://127.0.0.1:5281", 5285, "http://10.42.0.15:5285")]
+                [InlineData("http://localhost:5281", null, "http://10.42.0.15:5281")]
+                public void HandleIncomingPacket_DerivesDynamicPeerUrlFromRemoteAddress(
+                        string apiBaseUrl,
+                        int? apiPort,
+                        string expectedUrl)
+                {
+                        // Arrange
+                        UdpPeerDiscoveryService sut = CreateService("screen-1");
+                        string json = JsonSerializer.Serialize(new PeerHeartbeat("screen-2", apiBaseUrl, 7, apiPort));
+                        byte[] packet = Encoding.UTF8.GetBytes(json);
+
+                        // Act
+                        sut.HandleIncomingPacket(packet, IPAddress.Parse("10.42.0.15"));
+
+                        // Assert
+                        DiscoveredPeer peer = Assert.Single(sut.GetActivePeers());
+                        Assert.Equal("screen-2", peer.NodeId);
+                        Assert.Equal(expectedUrl, peer.ApiBaseUrl);
+                        Assert.Equal(7, peer.LatestSequence);
                 }
 
                 private static UdpPeerDiscoveryService CreateService(string nodeId)

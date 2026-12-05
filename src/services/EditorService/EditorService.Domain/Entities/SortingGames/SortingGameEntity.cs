@@ -68,6 +68,35 @@ namespace EditorService.Domain.Entities.SortingGames
                 }
 
                 /// <summary>
+                /// Gets the images on the category receivers and category items.
+                /// Receivers and items without an image are skipped, and an image used more than once is only listed once.
+                /// </summary>
+                /// <returns>Each image identifier once.</returns>
+                public override IReadOnlyList<Guid> GetImageIds()
+                {
+                        // A HashSet only keeps each value once, so the same image on two items is not sent twice.
+                        HashSet<Guid> imageIds = [];
+
+                        foreach (CategoryReceiverEntity receiver in this._categoryReceivers)
+                        {
+                                if (receiver.ImageId is Guid imageId)
+                                {
+                                        imageIds.Add(item: imageId);
+                                }
+                        }
+
+                        foreach (CategoryItemEntity item in this._categoryItems)
+                        {
+                                if (item.ImageId is Guid imageId)
+                                {
+                                        imageIds.Add(item: imageId);
+                                }
+                        }
+
+                        return imageIds.ToList();
+                }
+
+                /// <summary>
                 /// Adds a new category receiver, e.g. a bin, to the game.
                 /// </summary>
                 /// <param name="name">The name of the category receiver.</param>

@@ -1,0 +1,5 @@
+/* The explanation above the button. Colors come from the UI library's theme. */
+.message {
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}
