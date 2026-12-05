@@ -62,6 +62,7 @@
     <Project Path="src/tests/EditorService/EditorService.Domain.Tests/EditorService.Domain.Tests.csproj" />
   </Folder>
   <Folder Name="/src/tests/AuthService/">
+    <Project Path="src/tests/AuthService/AuthService.Application.Tests/AuthService.Application.Tests.csproj" />
     <Project Path="src/tests/AuthService/AuthService.Domain.Tests/AuthService.Domain.Tests.csproj" />
     <Project Path="src/tests/AuthService/AuthService.Infrastructure.Tests/AuthService.Infrastructure.Tests.csproj" />
   </Folder>
