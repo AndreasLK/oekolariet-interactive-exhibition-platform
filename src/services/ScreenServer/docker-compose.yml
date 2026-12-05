@@ -1,0 +1,57 @@
+services:
+  highscore-screen:
+    build:
+      context: ../HighscoreService
+      dockerfile: Dockerfile
+    container_name: ${HIGHSCORE_CONTAINER_NAME:-oekolariet-highscore-screen}
+    environment:
+      - APP_DLL=screen/HighscoreService.Screen.Api.dll
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
+      - ASPNETCORE_URLS=http://+:${HIGHSCORE_SCREEN_PORT:-5281}
+      - ConnectionStrings__HighscoreDatabase=Data Source=/app/data/highscores_screen.db
+      - ScreenSync__NodeId=${SCREEN_NODE_ID:-oekolariet-screen-01}
+      - ScreenSync__CentralHubBaseUrl=${HIGHSCORE_HUB_URL:-https://highscore.vm2.maleneogandreas.dk}
+      - ScreenSync__AdvertisedBaseUrl=${SCREEN_ADVERTISED_URL:-}
+      - ScreenSync__ApiPort=${HIGHSCORE_SCREEN_PORT:-5281}
+      - ScreenSync__EnableUdpDiscovery=${ENABLE_UDP_DISCOVERY:-true}
+      - ScreenSync__UdpDiscoveryPort=${UDP_DISCOVERY_PORT:-47890}
+      - ScreenSync__StaticPeerBaseUrls__0=${STATIC_PEER_URL_0:-}
+      - ScreenSync__StaticPeerBaseUrls__1=${STATIC_PEER_URL_1:-}
+      - ScreenSync__SyncIntervalSeconds=${HIGHSCORE_SYNC_INTERVAL_SECONDS:-15}
+      - ScreenSync__IdentityFilePath=/app/data/screen-identity.json
+    ports:
+      - "${HIGHSCORE_SCREEN_PORT:-5281}:${HIGHSCORE_SCREEN_PORT:-5281}"
+    volumes:
+      - highscore-screen-data:/app/data
+    restart: unless-stopped
+
+  screen-server:
+    build:
+      context: ../../..
+      dockerfile: src/services/ScreenServer/Dockerfile
+    container_name: ${SCREEN_SERVER_CONTAINER_NAME:-oekolariet-screen-server}
+    depends_on:
+      - highscore-screen
+    environment:
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
+      - ASPNETCORE_URLS=http://+:8080
+      - ScreenServer__DataDirectory=/app/data
+      - ScreenServer__NodeId=${SCREEN_NODE_ID:-oekolariet-screen-01}
+      - ScreenServer__MacAddress=${SCREEN_MAC_ADDRESS:-02:42:AC:11:00:10}
+      - ScreenServer__ScreenName=${SCREEN_NAME:-Exhibition Kiosk 01}
+      - ScreenServer__Location=${SCREEN_LOCATION:-Main Gallery}
+      - ScreenServer__ScreenManagerProxyBaseUrl=${SCREEN_MANAGER_URL:-https://screenmanager.vm2.maleneogandreas.dk}
+      - ScreenServer__HighscoreHubProxyBaseUrl=http://highscore-screen:${HIGHSCORE_SCREEN_PORT:-5281}
+      - ScreenServer__LocalHighscoreBaseUrl=http://highscore-screen:${HIGHSCORE_SCREEN_PORT:-5281}
+      - ScreenServer__KioskPort=${SCREEN_SERVER_PORT:-5295}
+      - ScreenServer__KioskBaseUrl=${SCREEN_KIOSK_BASE_URL:-}
+      - ScreenServer__SeedSamplePackageOnStartup=${SEED_SAMPLE_PACKAGE_ON_STARTUP:-true}
+    ports:
+      - "${SCREEN_SERVER_PORT:-5295}:8080"
+    volumes:
+      - screen-server-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  highscore-screen-data:
+  screen-server-data:
