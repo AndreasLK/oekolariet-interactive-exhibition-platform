@@ -47,6 +47,27 @@
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Infrastructure/ScreenManagerService.Infrastructure.csproj" />
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj" />
   </Folder>
+  <Folder Name="/src/Services/ScreenServer/">
+    <File Path="src/services/ScreenServer/.env.example" />
+    <File Path="src/services/ScreenServer/docker-compose.internal.yml" />
+    <File Path="src/services/ScreenServer/docker-compose.yml" />
+    <File Path="src/services/ScreenServer/Dockerfile" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Api/ScreenServer.Api.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Application/ScreenServer.Application.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Domain/ScreenServer.Domain.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Facade/ScreenServer.Facade.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Infrastructure/ScreenServer.Infrastructure.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Kiosk/ScreenServer.Kiosk.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/ScreenServer/deploy/" />
+  <Folder Name="/src/Services/ScreenServer/deploy/ubuntu/">
+    <File Path="src/services/ScreenServer/deploy/ubuntu/oekolariet-kiosk.service" />
+    <File Path="src/services/ScreenServer/deploy/ubuntu/README.md" />
+    <File Path="src/services/ScreenServer/deploy/ubuntu/start-kiosk.sh" />
+  </Folder>
+  <Folder Name="/src/Services/ScreenServer/reverse-proxy/">
+    <File Path="src/services/ScreenServer/reverse-proxy/nginx.conf" />
+  </Folder>
   <Folder Name="/src/tests/" />
   <Folder Name="/src/tests/ContentService/">
     <Project Path="src/tests/ContentService/ContentService.Tests/ContentService.Tests.csproj" />
@@ -56,6 +77,9 @@
   </Folder>
   <Folder Name="/src/tests/ScreenManagerService/">
     <Project Path="src/tests/ScreenManagerService/ScreenManagerService.Tests/ScreenManagerService.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/tests/ScreenServer/">
+    <Project Path="src/tests/ScreenServer/ScreenServer.Tests/ScreenServer.Tests.csproj" />
   </Folder>
   <Folder Name="/src/tests/EditorService/">
     <Project Path="src/tests/EditorService/EditorService.Application.Tests/EditorService.Application.Tests.csproj" />

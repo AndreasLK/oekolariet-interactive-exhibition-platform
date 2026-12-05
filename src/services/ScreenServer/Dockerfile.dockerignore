@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.agents/
+**/node_modules/
+**/TestResults/
+graphify-out/
+**/.env
+
