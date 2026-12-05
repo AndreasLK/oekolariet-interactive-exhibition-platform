@@ -11,6 +11,7 @@ namespace EditorService.Sdk.SortingGames.Responses
         /// <param name="Title">The title of the game.</param>
         /// <param name="Status">Draft or Published.</param>
         /// <param name="TemplateId">The chosen template, or null.</param>
+        /// <param name="ScreenFormat">The shape of the screen the game is made for, e.g. "Landscape16x9".</param>
         /// <param name="PublishedAt">When the game was last published (the newest version), or null if never.</param>
         /// <param name="ScreenPublications">The screens the game has been sent to, with the version each one got.</param>
         /// <param name="CategoryReceivers">All categories in the game.</param>
@@ -21,6 +22,7 @@ namespace EditorService.Sdk.SortingGames.Responses
                 string Title,
                 string Status,
                 Guid? TemplateId,
+                string ScreenFormat,
                 DateTimeOffset? PublishedAt,
                 IReadOnlyList<ScreenPublicationResponse> ScreenPublications,
                 int DurationSeconds,

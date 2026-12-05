@@ -25,6 +25,7 @@ namespace EditorService.Api.Controllers.V1
                 private readonly ICreateSortingGameCommandHandler _createSortingGame;
                 private readonly IRenameGameCommandHandler _renameGame;
                 private readonly IUpdateGameTemplateCommandHandler _updateGameTemplate;
+                private readonly IChangeScreenFormatCommandHandler _changeScreenFormat;
                 private readonly IPublishGameCommandHandler _publishGame;
                 private readonly IDeleteGameCommandHandler _deleteGame;
                 private readonly IGameQueries _gameQueries;
@@ -36,17 +37,20 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="createSortingGame">Creates sorting games.</param>
                 /// <param name="renameGame">Renames games.</param>
                 /// <param name="updateGameTemplate">Updates game templates.</param>
+                /// <param name="changeScreenFormat">Changes the screen format of games.</param>
                 /// <param name="publishGame">Publishes games.</param>
                 /// <param name="deleteGame">Deletes games.</param>
                 /// <param name="gameQueries">Provides queries for retrieving game information.</param>
                 public GamesController(ICreateSortingGameCommandHandler createSortingGame,
                                        IRenameGameCommandHandler renameGame, IUpdateGameTemplateCommandHandler updateGameTemplate,
+                                       IChangeScreenFormatCommandHandler changeScreenFormat,
                                        IPublishGameCommandHandler publishGame,
                                        IDeleteGameCommandHandler deleteGame, IGameQueries gameQueries)
                 {
                         this._createSortingGame = createSortingGame;
                         this._renameGame = renameGame;
                         this._updateGameTemplate = updateGameTemplate;
+                        this._changeScreenFormat = changeScreenFormat;
                         this._publishGame = publishGame;
                         this._deleteGame = deleteGame;
                         this._gameQueries = gameQueries;
@@ -159,6 +163,35 @@ namespace EditorService.Api.Controllers.V1
                 public async Task<ActionResult> UpdateGameTemplateAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] UpdateGameTemplateRequest request, CancellationToken cancellationToken)
                 {
                         await this._updateGameTemplate.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
+                        return this.NoContent();
+                }
+
+                /// <summary>
+                /// Changes the shape of the screen a game is made for.
+                /// When an employee makes a game for a standing or square screen, this endpoint saves the choice.
+                /// Positions stay the same, because they are in percent. The employee must hold the edit lock.
+                /// Nothing is sent back; the editor loads the game again.
+                /// </summary>
+                /// <remarks>
+                /// 204 when the format is changed. 400 when the format is not one of "Landscape16x9", "Portrait9x16", "Standard4x3" or "Square1x1".
+                /// 404 when the game does not exist. 409 when the lock token is wrong or the game was saved by someone else in the meantime.
+                /// 423 when another employee holds the lock.
+                /// </remarks>
+                /// <param name="gameId">The unique identifier of the game.</param>
+                /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
+                /// <param name="request">The new screen format.</param>
+                /// <param name="cancellationToken">A token that cancels the operation.</param>
+                /// <returns>No content when the format is changed.</returns>
+                [HttpPut(template: "{gameId:guid}/screen-format")]
+                [EndpointSummary(summary: "Ændrer skærmformatet for et spil")]
+                [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
+                [ProducesResponseType(statusCode: StatusCodes.Status400BadRequest)]
+                [ProducesResponseType(statusCode: StatusCodes.Status404NotFound)]
+                [ProducesResponseType(statusCode: StatusCodes.Status409Conflict)]
+                [ProducesResponseType(statusCode: StatusCodes.Status423Locked)]
+                public async Task<ActionResult> ChangeScreenFormatAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] ChangeScreenFormatRequest request, CancellationToken cancellationToken)
+                {
+                        await this._changeScreenFormat.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
                         return this.NoContent();
                 }
 

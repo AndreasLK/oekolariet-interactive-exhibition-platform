@@ -115,6 +115,7 @@ namespace EditorService.Api.Mapper
                                 Title: dto.Title,
                                 Status: dto.Status,
                                 TemplateId: dto.TemplateId,
+                                ScreenFormat: dto.ScreenFormat,
                                 PublishedAt: dto.PublishedAt,
                                 ScreenPublications: dto.ScreenPublications
                                         .Select(selector: publication => new ScreenPublicationResponse(
