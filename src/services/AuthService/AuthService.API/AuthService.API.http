@@ -1,7 +1,7 @@
 @AuthService.API_HostAddress = https://localhost:7185
 
 
-### Login - Invalid credentials
+### Login - Invalid credentials (Expected 401)
 POST {{AuthService.API_HostAddress}}/api/auth/login
 Content-Type: application/json
 
@@ -9,3 +9,12 @@ Content-Type: application/json
   "username": "unknown-user",
   "password": "wrong-password"
 }
+
+
+### Refresh without CSRF header (Expected 403)
+POST {{AuthService.API_HostAddress}}/api/auth/refresh
+
+
+### Refresh without cookie (Expected 401)
+POST {{AuthService.API_HostAddress}}/api/auth/refresh
+X-Oekolariet-CSRF: 1

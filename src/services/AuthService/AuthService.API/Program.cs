@@ -50,7 +50,11 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<IUserAccountReader, IdentityUserAccountReader>();
 
 // Each login request gets its own scoped use case.
+// Scoped use cases share the request's persistence dependencies.
 builder.Services.AddScoped<LoginUseCase>();
+builder.Services.AddScoped<RefreshSessionUseCase>();
+builder.Services.AddScoped<LogoutSessionUseCase>();
+
 
 // Session lifetime rules shared across login requests.
 builder.Services.AddSingleton(

@@ -1,0 +1,1417 @@
+{
+  "info": {
+    "name": "Oekolariet - AuthService - Login, Refresh, Replay & Logout (v2)",
+    "description": "Run all 19 requests locally, in order, one iteration. Reuse Oekolariet - Local with base_url, auth_username and auth_password. Cookie jar disabled per request; tokens are run-local. Never use a cloud runner or share credential-bearing logs. Successful runs revoke their test sessions. Logout tests cover current and consumed tokens, missing/unknown cookies, CSRF, idempotency and isolation of sessions for one account.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://localhost:7185",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Invalid login",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 401) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 401) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"__postman_unknown_user__\", \"password\": \"not-a-valid-password\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Refresh without CSRF header",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 403) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 403) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - Refresh without cookie",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 401) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 401) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Valid login (capture A)",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Credentials are provided locally, never embedded in the collection.",
+              "pm.variables.unset(\"auth_token_a\");",
+              "pm.variables.unset(\"auth_token_b\");",
+              "pm.variables.unset(\"auth_cookie_expiry\");",
+              "const username = pm.environment.get(\"auth_username\");",
+              "const password = pm.environment.get(\"auth_password\");",
+              "if (!username || !password) {",
+              "    throw new Error(\"Set local auth_username and auth_password in the active environment.\");",
+              "}",
+              "pm.variables.set(\"auth_login_body\", JSON.stringify({ username, password }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 200) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 200) {",
+              "    // Read Set-Cookie explicitly; the automatic cookie jar is disabled.",
+              "    const cookie = pm.response.headers.all().find(h =>",
+              "        h.key.toLowerCase() === \"set-cookie\" &&",
+              "        h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const token = parts.length ? parts[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    const expiresMs = expires ? Date.parse(expires.substring(8)) : NaN;",
+              "    pm.test(\"Refresh cookie exists\", () => pm.expect(token.length > 0).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "    pm.test(\"Cookie has valid future expiry\", () => pm.expect(Number.isFinite(expiresMs) && expiresMs > Date.now()).to.equal(true));",
+              "    // Only the short-lived access token belongs in the JSON response.",
+              "    let body = null;",
+              "    try { body = pm.response.json(); } catch (_) { }",
+              "    pm.test(\"Access token and expiry returned\", () => {",
+              "        pm.expect(!!body && typeof body.accessToken === \"string\" && body.accessToken.length > 0 && Number.isFinite(Date.parse(body.expiresAtUtc))).to.equal(true);",
+              "    });",
+              "    pm.test(\"No raw refresh token in JSON\", () => {",
+              "        pm.expect(!!body && !Object.keys(body).some(k => k.toLowerCase() === \"refreshtoken\") && (!token || !pm.response.text().includes(token))).to.equal(true);",
+              "    });",
+              "    // Run-local variables keep the original and rotated tokens separate.",
+              "    if (token && Number.isFinite(expiresMs)) {",
+              "        pm.variables.set(\"auth_token_a\", token);",
+              "        pm.variables.set(\"auth_cookie_expiry\", String(expiresMs));",
+              "    } else {",
+              "        pm.execution.setNextRequest(null);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{auth_login_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Rotate A to B",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Do not send a request without the expected run-local token.",
+              "if (!pm.variables.get(\"auth_token_a\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 200) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 200) {",
+              "    // Read Set-Cookie explicitly; the automatic cookie jar is disabled.",
+              "    const cookie = pm.response.headers.all().find(h =>",
+              "        h.key.toLowerCase() === \"set-cookie\" &&",
+              "        h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const token = parts.length ? parts[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    const expiresMs = expires ? Date.parse(expires.substring(8)) : NaN;",
+              "    pm.test(\"Refresh cookie exists\", () => pm.expect(token.length > 0).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "    pm.test(\"Cookie has valid future expiry\", () => pm.expect(Number.isFinite(expiresMs) && expiresMs > Date.now()).to.equal(true));",
+              "    // Only the short-lived access token belongs in the JSON response.",
+              "    let body = null;",
+              "    try { body = pm.response.json(); } catch (_) { }",
+              "    pm.test(\"Access token and expiry returned\", () => {",
+              "        pm.expect(!!body && typeof body.accessToken === \"string\" && body.accessToken.length > 0 && Number.isFinite(Date.parse(body.expiresAtUtc))).to.equal(true);",
+              "    });",
+              "    pm.test(\"No raw refresh token in JSON\", () => {",
+              "        pm.expect(!!body && !Object.keys(body).some(k => k.toLowerCase() === \"refreshtoken\") && (!token || !pm.response.text().includes(token))).to.equal(true);",
+              "    });",
+              "    const original = pm.variables.get(\"auth_token_a\");",
+              "    const rotated = !!token && !!original && token !== original;",
+              "    pm.test(\"Refresh token rotated\", () => pm.expect(rotated).to.equal(true));",
+              "    pm.test(\"Absolute cookie expiry unchanged\", () => {",
+              "        pm.expect(Number.isFinite(expiresMs) && expiresMs === Number(pm.variables.get(\"auth_cookie_expiry\"))).to.equal(true);",
+              "    });",
+              "    if (rotated) {",
+              "        pm.variables.set(\"auth_token_b\", token);",
+              "    } else {",
+              "        pm.execution.setNextRequest(null);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_a}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Replay A",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Do not send a request without the expected run-local token.",
+              "if (!pm.variables.get(\"auth_token_a\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 401) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 401) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_a}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Reject B after replay",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Do not send a request without the expected run-local token.",
+              "if (!pm.variables.get(\"auth_token_b\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 401) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 401) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_b}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Logout without cookie",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Cache-Control includes no-store\", () => pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true));",
+              "if (pm.response.code !== 204) {",
+              "    pm.execution.setNextRequest(null);",
+              "} else {",
+              "    // Logout must not return credentials or any response body.",
+              "    pm.test(\"Empty response body\", () => pm.expect(pm.response.text()).to.equal(\"\"));",
+              "    const cookie = pm.response.headers.all().find(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    // A deletion directive must target the original cookie and expire it.",
+              "    pm.test(\"Refresh cookie cleared\", () => pm.expect(parts[0] === \"__Host-oekolariet-refresh=\").to.equal(true));",
+              "    pm.test(\"Cookie deletion expiry\", () => pm.expect(attrs.includes(\"max-age=0\") || (!!expires && Number.isFinite(Date.parse(expires.substring(8))) && Date.parse(expires.substring(8)) <= Date.now())).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Deletion cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/logout",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Logout unknown token",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Cache-Control includes no-store\", () => pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true));",
+              "if (pm.response.code !== 204) {",
+              "    pm.execution.setNextRequest(null);",
+              "} else {",
+              "    // Logout must not return credentials or any response body.",
+              "    pm.test(\"Empty response body\", () => pm.expect(pm.response.text()).to.equal(\"\"));",
+              "    const cookie = pm.response.headers.all().find(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    // A deletion directive must target the original cookie and expire it.",
+              "    pm.test(\"Refresh cookie cleared\", () => pm.expect(parts[0] === \"__Host-oekolariet-refresh=\").to.equal(true));",
+              "    pm.test(\"Cookie deletion expiry\", () => pm.expect(attrs.includes(\"max-age=0\") || (!!expires && Number.isFinite(Date.parse(expires.substring(8))) && Date.parse(expires.substring(8)) <= Date.now())).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Deletion cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh=__postman_unknown_refresh_token__",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/logout",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Login session C",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Credentials are provided locally, never embedded in the collection.",
+              "pm.variables.unset(\"auth_token_c\");",
+              "pm.variables.unset(\"auth_token_e\");",
+              "pm.variables.unset(\"auth_cookie_expiry_c\");",
+              "const username = pm.environment.get(\"auth_username\");",
+              "const password = pm.environment.get(\"auth_password\");",
+              "if (!username || !password) {",
+              "    throw new Error(\"Set local auth_username and auth_password in the active environment.\");",
+              "}",
+              "pm.variables.set(\"auth_login_body\", JSON.stringify({ username, password }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 200) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 200) {",
+              "    // Read Set-Cookie explicitly; the automatic cookie jar is disabled.",
+              "    const cookie = pm.response.headers.all().find(h =>",
+              "        h.key.toLowerCase() === \"set-cookie\" &&",
+              "        h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const token = parts.length ? parts[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    const expiresMs = expires ? Date.parse(expires.substring(8)) : NaN;",
+              "    pm.test(\"Refresh cookie exists\", () => pm.expect(token.length > 0).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "    pm.test(\"Cookie has valid future expiry\", () => pm.expect(Number.isFinite(expiresMs) && expiresMs > Date.now()).to.equal(true));",
+              "    // Only the short-lived access token belongs in the JSON response.",
+              "    let body = null;",
+              "    try { body = pm.response.json(); } catch (_) { }",
+              "    pm.test(\"Access token and expiry returned\", () => {",
+              "        pm.expect(!!body && typeof body.accessToken === \"string\" && body.accessToken.length > 0 && Number.isFinite(Date.parse(body.expiresAtUtc))).to.equal(true);",
+              "    });",
+              "    pm.test(\"No raw refresh token in JSON\", () => {",
+              "        pm.expect(!!body && !Object.keys(body).some(k => k.toLowerCase() === \"refreshtoken\") && (!token || !pm.response.text().includes(token))).to.equal(true);",
+              "    });",
+              "    // Run-local variables keep the original and rotated tokens separate.",
+              "    if (token && Number.isFinite(expiresMs)) {",
+              "        pm.variables.set(\"auth_token_c\", token);",
+              "        pm.variables.set(\"auth_cookie_expiry_c\", String(expiresMs));",
+              "    } else {",
+              "        pm.execution.setNextRequest(null);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{auth_login_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Login session D (same account)",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Credentials are provided locally, never embedded in the collection.",
+              "pm.variables.unset(\"auth_token_d\");",
+              "pm.variables.unset(\"auth_token_f\");",
+              "pm.variables.unset(\"auth_cookie_expiry_d\");",
+              "const username = pm.environment.get(\"auth_username\");",
+              "const password = pm.environment.get(\"auth_password\");",
+              "if (!username || !password) {",
+              "    throw new Error(\"Set local auth_username and auth_password in the active environment.\");",
+              "}",
+              "pm.variables.set(\"auth_login_body\", JSON.stringify({ username, password }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 200) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 200) {",
+              "    // Read Set-Cookie explicitly; the automatic cookie jar is disabled.",
+              "    const cookie = pm.response.headers.all().find(h =>",
+              "        h.key.toLowerCase() === \"set-cookie\" &&",
+              "        h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const token = parts.length ? parts[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    const expiresMs = expires ? Date.parse(expires.substring(8)) : NaN;",
+              "    pm.test(\"Refresh cookie exists\", () => pm.expect(token.length > 0).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "    pm.test(\"Cookie has valid future expiry\", () => pm.expect(Number.isFinite(expiresMs) && expiresMs > Date.now()).to.equal(true));",
+              "    // Only the short-lived access token belongs in the JSON response.",
+              "    let body = null;",
+              "    try { body = pm.response.json(); } catch (_) { }",
+              "    pm.test(\"Access token and expiry returned\", () => {",
+              "        pm.expect(!!body && typeof body.accessToken === \"string\" && body.accessToken.length > 0 && Number.isFinite(Date.parse(body.expiresAtUtc))).to.equal(true);",
+              "    });",
+              "    pm.test(\"No raw refresh token in JSON\", () => {",
+              "        pm.expect(!!body && !Object.keys(body).some(k => k.toLowerCase() === \"refreshtoken\") && (!token || !pm.response.text().includes(token))).to.equal(true);",
+              "    });",
+              "    // Run-local variables keep the original and rotated tokens separate.",
+              "    if (token && Number.isFinite(expiresMs)) {",
+              "        pm.variables.set(\"auth_token_d\", token);",
+              "        pm.variables.set(\"auth_cookie_expiry_d\", String(expiresMs));",
+              "    } else {",
+              "        pm.execution.setNextRequest(null);",
+              "    }",
+              "}",
+              "// Distinct login sessions must never share a refresh token.",
+              "const c = pm.variables.get(\"auth_token_c\");",
+              "const d = pm.variables.get(\"auth_token_d\");",
+              "const distinct = !!c && !!d && c !== d;",
+              "pm.test(\"Independent session cookies\", () => pm.expect(distinct).to.equal(true));",
+              "if (!distinct) pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{auth_login_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12 - Logout C without CSRF",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Require the exact run-local token rather than a stored cookie.",
+              "if (!pm.variables.get(\"auth_token_c\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 403) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 403) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_c}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/logout",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 - Rotate C to E (CSRF rejection preserved session)",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Do not send a request without the expected run-local token.",
+              "if (!pm.variables.get(\"auth_token_c\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 200) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 200) {",
+              "    // Read Set-Cookie explicitly; the automatic cookie jar is disabled.",
+              "    const cookie = pm.response.headers.all().find(h =>",
+              "        h.key.toLowerCase() === \"set-cookie\" &&",
+              "        h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const token = parts.length ? parts[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    const expiresMs = expires ? Date.parse(expires.substring(8)) : NaN;",
+              "    pm.test(\"Refresh cookie exists\", () => pm.expect(token.length > 0).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "    pm.test(\"Cookie has valid future expiry\", () => pm.expect(Number.isFinite(expiresMs) && expiresMs > Date.now()).to.equal(true));",
+              "    // Only the short-lived access token belongs in the JSON response.",
+              "    let body = null;",
+              "    try { body = pm.response.json(); } catch (_) { }",
+              "    pm.test(\"Access token and expiry returned\", () => {",
+              "        pm.expect(!!body && typeof body.accessToken === \"string\" && body.accessToken.length > 0 && Number.isFinite(Date.parse(body.expiresAtUtc))).to.equal(true);",
+              "    });",
+              "    pm.test(\"No raw refresh token in JSON\", () => {",
+              "        pm.expect(!!body && !Object.keys(body).some(k => k.toLowerCase() === \"refreshtoken\") && (!token || !pm.response.text().includes(token))).to.equal(true);",
+              "    });",
+              "    const original = pm.variables.get(\"auth_token_c\");",
+              "    const rotated = !!token && !!original && token !== original;",
+              "    pm.test(\"Refresh token rotated\", () => pm.expect(rotated).to.equal(true));",
+              "    pm.test(\"Absolute cookie expiry unchanged\", () => {",
+              "        pm.expect(Number.isFinite(expiresMs) && expiresMs === Number(pm.variables.get(\"auth_cookie_expiry_c\"))).to.equal(true);",
+              "    });",
+              "    if (rotated) {",
+              "        pm.variables.set(\"auth_token_e\", token);",
+              "    } else {",
+              "        pm.execution.setNextRequest(null);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_c}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 - Logout using consumed C",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Require the exact run-local token rather than a stored cookie.",
+              "if (!pm.variables.get(\"auth_token_c\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Cache-Control includes no-store\", () => pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true));",
+              "if (pm.response.code !== 204) {",
+              "    pm.execution.setNextRequest(null);",
+              "} else {",
+              "    // Logout must not return credentials or any response body.",
+              "    pm.test(\"Empty response body\", () => pm.expect(pm.response.text()).to.equal(\"\"));",
+              "    const cookie = pm.response.headers.all().find(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    // A deletion directive must target the original cookie and expire it.",
+              "    pm.test(\"Refresh cookie cleared\", () => pm.expect(parts[0] === \"__Host-oekolariet-refresh=\").to.equal(true));",
+              "    pm.test(\"Cookie deletion expiry\", () => pm.expect(attrs.includes(\"max-age=0\") || (!!expires && Number.isFinite(Date.parse(expires.substring(8))) && Date.parse(expires.substring(8)) <= Date.now())).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Deletion cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_c}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/logout",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "15 - Reject E after logout",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Do not send a request without the expected run-local token.",
+              "if (!pm.variables.get(\"auth_token_e\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 401) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 401) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_e}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16 - Repeat logout C (idempotent)",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Require the exact run-local token rather than a stored cookie.",
+              "if (!pm.variables.get(\"auth_token_c\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Cache-Control includes no-store\", () => pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true));",
+              "if (pm.response.code !== 204) {",
+              "    pm.execution.setNextRequest(null);",
+              "} else {",
+              "    // Logout must not return credentials or any response body.",
+              "    pm.test(\"Empty response body\", () => pm.expect(pm.response.text()).to.equal(\"\"));",
+              "    const cookie = pm.response.headers.all().find(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    // A deletion directive must target the original cookie and expire it.",
+              "    pm.test(\"Refresh cookie cleared\", () => pm.expect(parts[0] === \"__Host-oekolariet-refresh=\").to.equal(true));",
+              "    pm.test(\"Cookie deletion expiry\", () => pm.expect(attrs.includes(\"max-age=0\") || (!!expires && Number.isFinite(Date.parse(expires.substring(8))) && Date.parse(expires.substring(8)) <= Date.now())).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Deletion cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_c}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/logout",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "17 - Rotate D to F (other session survives)",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Do not send a request without the expected run-local token.",
+              "if (!pm.variables.get(\"auth_token_d\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 200) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 200) {",
+              "    // Read Set-Cookie explicitly; the automatic cookie jar is disabled.",
+              "    const cookie = pm.response.headers.all().find(h =>",
+              "        h.key.toLowerCase() === \"set-cookie\" &&",
+              "        h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const token = parts.length ? parts[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    const expiresMs = expires ? Date.parse(expires.substring(8)) : NaN;",
+              "    pm.test(\"Refresh cookie exists\", () => pm.expect(token.length > 0).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "    pm.test(\"Cookie has valid future expiry\", () => pm.expect(Number.isFinite(expiresMs) && expiresMs > Date.now()).to.equal(true));",
+              "    // Only the short-lived access token belongs in the JSON response.",
+              "    let body = null;",
+              "    try { body = pm.response.json(); } catch (_) { }",
+              "    pm.test(\"Access token and expiry returned\", () => {",
+              "        pm.expect(!!body && typeof body.accessToken === \"string\" && body.accessToken.length > 0 && Number.isFinite(Date.parse(body.expiresAtUtc))).to.equal(true);",
+              "    });",
+              "    pm.test(\"No raw refresh token in JSON\", () => {",
+              "        pm.expect(!!body && !Object.keys(body).some(k => k.toLowerCase() === \"refreshtoken\") && (!token || !pm.response.text().includes(token))).to.equal(true);",
+              "    });",
+              "    const original = pm.variables.get(\"auth_token_d\");",
+              "    const rotated = !!token && !!original && token !== original;",
+              "    pm.test(\"Refresh token rotated\", () => pm.expect(rotated).to.equal(true));",
+              "    pm.test(\"Absolute cookie expiry unchanged\", () => {",
+              "        pm.expect(Number.isFinite(expiresMs) && expiresMs === Number(pm.variables.get(\"auth_cookie_expiry_d\"))).to.equal(true);",
+              "    });",
+              "    if (rotated) {",
+              "        pm.variables.set(\"auth_token_f\", token);",
+              "    } else {",
+              "        pm.execution.setNextRequest(null);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_d}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "18 - Logout using current F",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Require the exact run-local token rather than a stored cookie.",
+              "if (!pm.variables.get(\"auth_token_f\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Cache-Control includes no-store\", () => pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true));",
+              "if (pm.response.code !== 204) {",
+              "    pm.execution.setNextRequest(null);",
+              "} else {",
+              "    // Logout must not return credentials or any response body.",
+              "    pm.test(\"Empty response body\", () => pm.expect(pm.response.text()).to.equal(\"\"));",
+              "    const cookie = pm.response.headers.all().find(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const parts = cookie ? cookie.value.split(\";\").map(p => p.trim()) : [];",
+              "    const attrs = parts.slice(1).map(p => p.toLowerCase());",
+              "    const expires = parts.slice(1).find(p => /^expires=/i.test(p));",
+              "    // A deletion directive must target the original cookie and expire it.",
+              "    pm.test(\"Refresh cookie cleared\", () => pm.expect(parts[0] === \"__Host-oekolariet-refresh=\").to.equal(true));",
+              "    pm.test(\"Cookie deletion expiry\", () => pm.expect(attrs.includes(\"max-age=0\") || (!!expires && Number.isFinite(Date.parse(expires.substring(8))) && Date.parse(expires.substring(8)) <= Date.now())).to.equal(true));",
+              "    for (const attribute of [\"httponly\", \"secure\", \"samesite=strict\", \"path=/\"]) {",
+              "        pm.test(\"Deletion cookie attribute: \" + attribute, () => pm.expect(attrs.includes(attribute)).to.equal(true));",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_f}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/logout",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "19 - Reject F after logout",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Do not send a request without the expected run-local token.",
+              "if (!pm.variables.get(\"auth_token_f\")) {",
+              "    throw new Error(\"Run the full collection in order.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "// Verify authentication responses cannot be cached.",
+              "pm.test(\"Cache-Control includes no-store\", function () {",
+              "    pm.expect(/(?:^|,)\\s*no-store(?:\\s*,|$)/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true);",
+              "});",
+              "// Stop the collection on a failed prerequisite rather than using stale tokens.",
+              "if (pm.response.code !== 401) {",
+              "    pm.execution.setNextRequest(null);",
+              "}",
+              "if (pm.response.code === 401) {",
+              "    // Rejected requests must not return new credentials or a new cookie.",
+              "    pm.test(\"No access token returned\", () => {",
+              "        let body = null;",
+              "        try { body = pm.response.json(); } catch (_) { }",
+              "        pm.expect(!body || !Object.keys(body).some(k => k.toLowerCase() === \"accesstoken\")).to.equal(true);",
+              "    });",
+              "    pm.test(\"No replacement refresh cookie\", () => {",
+              "        const issued = pm.response.headers.all().some(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"__Host-oekolariet-refresh=\") && h.value.split(\";\")[0] !== \"__Host-oekolariet-refresh=\");",
+              "        pm.expect(issued).to.equal(false);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{auth_token_f}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    }
+  ]
+}
