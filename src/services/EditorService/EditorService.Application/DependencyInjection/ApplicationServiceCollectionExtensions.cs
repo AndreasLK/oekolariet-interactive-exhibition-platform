@@ -8,6 +8,8 @@ using EditorService.Application.Interfaces.CommandHandlers.Games;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames.CategoryItems;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames.CategoryRecievers;
+using EditorService.Application.Interfaces.QueryHandlers.Games;
+using EditorService.Application.QueryHandlers.Games;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -59,6 +61,9 @@ namespace EditorService.Application.DependencyInjection
                         services.AddScoped<IChangeSpawnAreaCommandHandler, ChangeSpawnAreaCommandHandler>();
                         services.AddScoped<IChangeSpawnRateCommandHandler, ChangeSpawnRateCommandHandler>();
                         services.AddScoped<IChangeDurationCommandHandler, ChangeDurationCommandHandler>();
+
+                        // Query handlers: read only, no lock.
+                        services.AddScoped<IGetGameStatisticsQueryHandler, GetGameStatisticsQueryHandler>();
 
                         return services;
                 }
