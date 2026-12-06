@@ -13,16 +13,21 @@ namespace HighscoreService.Application.Options
                 public const string SECTION_NAME = "HighscoreRanking";
 
                 /// <summary>
+                /// Default rolling window duration in hours.
+                /// </summary>
+                public const int DEFAULT_WINDOW_HOURS = 3;
+
+                /// <summary>
                 /// Gets or sets the rolling lookback window in hours used to compute <c>RankingAtTimeOfScoring</c>.
                 /// </summary>
                 [Range(1, 8760)]
-                public int RollingRankingWindowHours { get; set; } = 5;
+                public int RollingRankingWindowHours { get; set; } = DEFAULT_WINDOW_HOURS;
 
                 /// <summary>
                 /// Gets or sets the default lookback window in hours when querying leaderboards without explicit dates.
                 /// </summary>
                 [Range(1, 8760)]
-                public int DefaultLeaderboardWindowHours { get; set; } = 5;
+                public int DefaultLeaderboardWindowHours { get; set; } = DEFAULT_WINDOW_HOURS;
         }
 }
 

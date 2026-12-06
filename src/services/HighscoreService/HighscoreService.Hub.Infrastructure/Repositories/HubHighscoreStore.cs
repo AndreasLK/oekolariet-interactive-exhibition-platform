@@ -169,6 +169,8 @@ namespace HighscoreService.Hub.Infrastructure.Repositories
                         CancellationToken cancellationToken)
                 {
                         DateTimeOffset windowStart = entity.PlayedAtUtc.AddHours(-windowHours);
+                        // Bound both ends of the window so ranking reflects the exact scoreboard at PlayedAtUtc;
+                        // equal-score plays strictly in the past do not beat the newer submission (newest ties rank higher).
                         int betterCount = await this._dbContext.Highscores
                                 .AsNoTracking()
                                 .Where(e => e.GameId == entity.GameId
@@ -176,6 +178,7 @@ namespace HighscoreService.Hub.Infrastructure.Repositories
                                         && !e.IsTimedOut
                                         && e.Name != null
                                         && e.PlayedAtUtc >= windowStart
+                                        && e.PlayedAtUtc <= entity.PlayedAtUtc
                                         && (e.Score > entity.Score
                                                 || (e.Score == entity.Score && e.PlayedAtUtc > entity.PlayedAtUtc)))
                                 .CountAsync(cancellationToken);

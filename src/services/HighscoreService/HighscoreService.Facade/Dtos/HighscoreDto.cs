@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HighscoreService.Facade.Dtos
 {
         /// <summary>
@@ -15,6 +17,8 @@ namespace HighscoreService.Facade.Dtos
                 bool IsTimedOut,
                 bool IsDeleted,
                 DateTimeOffset? DeletedAtUtc,
-                long SyncSequence);
+                long SyncSequence,
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+                IReadOnlyList<ItemThrowDto>? ItemThrows = null);
 }
 
