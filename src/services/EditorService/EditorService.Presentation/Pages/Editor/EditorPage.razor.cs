@@ -16,7 +16,7 @@ namespace EditorService.Presentation.Pages.Editor
         {
                 private const int STATUS_LOCKED = 423;
                 private const int STATUS_NOT_FOUND = 404;
-                private const string GAMES_URL = "/games";
+                private const string GAMES_URL = "/games/{id}";
                 private const int STATUS_CONFLICT = 409;
 
                 private SortingGameDetailsResponse? _game;
