@@ -1,6 +1,7 @@
 using EditorService.Application.Interfaces.Publishing;
 using EditorService.Domain.Entities;
 using EditorService.Domain.Entities.SortingGames;
+using EditorService.Domain.Common;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -75,7 +76,12 @@ namespace EditorService.Infrastructure.Publishing
                                 ScreenFormat = sortingGame.ScreenFormat.ToString(),
                                 sortingGame.DurationSeconds,
                                 Receivers = receivers,
-                                Items = items
+                                Items = items,
+                                // The scoring rules, so the screen counts exactly like the editor and the statistics.
+                                MaxScore = sortingGame.CalculateMaxScore(),
+                                PointsPerCorrectItem = DomainConstants.POINTS_PER_CORRECT_ITEM,
+                                PointsPerWrongItem = DomainConstants.POINTS_PER_WRONG_ITEM,
+                                NoSpawnSecondsAtEnd = DomainConstants.NO_SPAWN_SECONDS_AT_END,
                         };
 
                         // Anonymous objects keep the format in this one class. When the real screen format

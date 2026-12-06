@@ -17,6 +17,7 @@ namespace EditorService.Sdk.SortingGames.Responses
         /// <param name="CategoryReceivers">All categories in the game.</param>
         /// <param name="CategoryItems">All items in the game. Each item points to its category with CategoryReceiverId.</param>
         /// <param name="DurationSeconds">How long one round of the game lasts, in seconds.</param>
+        /// <param name="MaxScore">The highest score a player can get: every item that appears, sorted right.</param>
         public sealed record SortingGameDetailsResponse(
                 Guid Id,
                 string Title,
@@ -26,6 +27,7 @@ namespace EditorService.Sdk.SortingGames.Responses
                 DateTimeOffset? PublishedAt,
                 IReadOnlyList<ScreenPublicationResponse> ScreenPublications,
                 int DurationSeconds,
+                int MaxScore,
                 IReadOnlyList<CategoryReceiverResponse> CategoryReceivers,
                 IReadOnlyList<CategoryItemResponse> CategoryItems);
 }

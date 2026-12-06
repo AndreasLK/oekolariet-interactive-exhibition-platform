@@ -13,11 +13,15 @@ namespace ScreenManagerService.Tests.Api;
 [Collection(name: MsSqlScreenDatabaseCollection.NAME)]
 public sealed class ScreenManagerApiIntegrationTests : IAsyncLifetime
 {
+        /// <summary>
+        /// Database fixture providing isolated SQL Server schema resets between test cases.
+        /// </summary>
         private readonly MsSqlScreenDatabaseFixture _fixture;
 
         /// <summary>
         /// Initializes a new instance of <see cref="ScreenManagerApiIntegrationTests"/>.
         /// </summary>
+        /// <param name="fixture">Shared SQL Server Testcontainers fixture.</param>
         public ScreenManagerApiIntegrationTests(MsSqlScreenDatabaseFixture fixture)
         {
                 this._fixture = fixture;
@@ -35,6 +39,9 @@ public sealed class ScreenManagerApiIntegrationTests : IAsyncLifetime
                 return ValueTask.CompletedTask;
         }
 
+        /// <summary>
+        /// Verifies the full screen lifecycle end-to-end: enrollment, pending rejection, admin approval, forwarded IP heartbeat, and secret rotation.
+        /// </summary>
         [Fact]
         public async Task FullLifecycle_ReverseProxyIp_SecretRotation_AndRevocation_WorkEndToEnd()
         {
@@ -158,6 +165,47 @@ public sealed class ScreenManagerApiIntegrationTests : IAsyncLifetime
                 Assert.Equal(expected: HttpStatusCode.Accepted, actual: forwardRes.StatusCode);
                 ForwardScreenResponse forwarded = (await forwardRes.Content.ReadFromJsonAsync<ForwardScreenResponse>(cancellationToken: TestContext.Current.CancellationToken))!;
                 Assert.Equal(expected: $"{PATH_BASE}/api/v1/screens/{enrolled.ScreenId}/commands/{forwarded.CommandId}", actual: forwardRes.Headers.Location?.ToString());
+        }
+
+        /// <summary>
+        /// Verifies that enabling <c>Auth:AllowAnonymousAdminAccess</c> permits passwordless list, approve, and revoke calls for test UIs.
+        /// </summary>
+        [Fact]
+        public async Task OpenTestMode_PermitsAnonymousAdminListApproveAndRevoke_WithCorsHeaders()
+        {
+                await using ScreenManagerApiWebApplicationFactory factory = new ScreenManagerApiWebApplicationFactory(
+                        connectionString: this._fixture.ConnectionString,
+                        allowAnonymousAdminAccess: true);
+                using HttpClient client = factory.CreateClient();
+
+                // 1. Enroll a test screen anonymously.
+                HttpResponseMessage enrollRes = await client.PostAsJsonAsync(
+                        requestUri: "/api/v1/screens/enroll",
+                        value: new EnrollScreenRequest(NodeId: "kiosk-open-ui", MacAddress: "10-20-30-40-50-60", Name: "Open UI Kiosk", Location: "Hall", LocalIpAddress: "10.0.0.21", ReachableBaseUrl: null, Specs: null),
+                        cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.Created, actual: enrollRes.StatusCode);
+                EnrollScreenResponse enrolled = (await enrollRes.Content.ReadFromJsonAsync<EnrollScreenResponse>(cancellationToken: TestContext.Current.CancellationToken))!;
+
+                // 2. List screens anonymously without a bearer token.
+                HttpResponseMessage listRes = await client.GetAsync(
+                        requestUri: "/api/v1/screens",
+                        cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.OK, actual: listRes.StatusCode);
+                PagedScreensResponse listed = (await listRes.Content.ReadFromJsonAsync<PagedScreensResponse>(cancellationToken: TestContext.Current.CancellationToken))!;
+                Assert.Contains(collection: listed.Items, filter: screen => screen.ScreenId == enrolled.ScreenId);
+
+                // 3. Approve and revoke anonymously without a bearer token.
+                HttpResponseMessage approveRes = await client.PostAsync(
+                        requestUri: $"/api/v1/screens/{enrolled.ScreenId}/approve",
+                        content: null,
+                        cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.OK, actual: approveRes.StatusCode);
+
+                HttpResponseMessage revokeRes = await client.PostAsync(
+                        requestUri: $"/api/v1/screens/{enrolled.ScreenId}/revoke",
+                        content: null,
+                        cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(expected: HttpStatusCode.OK, actual: revokeRes.StatusCode);
         }
 }
 

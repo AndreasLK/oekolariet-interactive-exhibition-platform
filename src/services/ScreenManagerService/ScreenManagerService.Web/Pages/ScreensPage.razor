@@ -1,0 +1,98 @@
+@page "/"
+
+<PageTitle>ScreenManager - Screens</PageTitle>
+
+@* Root vertical stack holding the summary header, status filter pills, and screen card list. *@
+<Column Gap="1.25rem" Modifier="@UIModifier.New.FillMaxWidth()">
+        <Row HorizontalArrangement="Arrangement.SpaceBetween"
+             VerticalAlignment="VerticalAlignment.Center"
+             Wrap="true"
+             Gap="0.75rem"
+             Modifier="@UIModifier.New.FillMaxWidth()">
+                <Column Gap="0.25rem">
+                        <Text Value="Registered Screens" Variant="TypographyVariant.H2" />
+                        <Text Value="Inspect enrolled exhibition screens, monitor live status, and approve or revoke devices."
+                              Variant="TypographyVariant.Body"
+                              Muted="true" />
+                </Column>
+
+                <ActionButton Text="Refresh"
+                              Variant="ActionButton.ButtonVariant.Outline"
+                              Size="ActionButton.ButtonSize.Small"
+                              IsDisabled="@this._isLoading"
+                              OnClick="@this.HandleRefreshClickedAsync" />
+        </Row>
+
+        @* Summary counts and registration status filter pills allow quick triage of Pending vs Approved screens. *@
+        <Row HorizontalArrangement="Arrangement.SpaceBetween"
+             VerticalAlignment="VerticalAlignment.Center"
+             Wrap="true"
+             Gap="0.75rem"
+             Modifier="@UIModifier.New.FillMaxWidth()">
+                <Row Gap="0.5rem" Wrap="true" VerticalAlignment="VerticalAlignment.Center">
+                        <Pill Text="All"
+                              Variant="@this.ResolveFilterVariant(filterValue: null)"
+                              OnClick="@(() => this.HandleFilterSelectedAsync(registrationStatus: null))" />
+                        <Pill Text="Pending"
+                              Variant="@this.ResolveFilterVariant(filterValue: FILTER_PENDING)"
+                              OnClick="@(() => this.HandleFilterSelectedAsync(registrationStatus: FILTER_PENDING))" />
+                        <Pill Text="Approved"
+                              Variant="@this.ResolveFilterVariant(filterValue: FILTER_APPROVED)"
+                              OnClick="@(() => this.HandleFilterSelectedAsync(registrationStatus: FILTER_APPROVED))" />
+                        <Pill Text="Revoked"
+                              Variant="@this.ResolveFilterVariant(filterValue: FILTER_REVOKED)"
+                              OnClick="@(() => this.HandleFilterSelectedAsync(registrationStatus: FILTER_REVOKED))" />
+                </Row>
+
+                <Row Gap="0.5rem" Wrap="true" VerticalAlignment="VerticalAlignment.Center">
+                        <Pill Text="@($"{this._totalCount} total")" Variant="Pill.PillVariant.Neutral" />
+                        <Pill Text="@($"{this.CountOnlineScreens()} online")" Variant="Pill.PillVariant.Success" />
+                        <Pill Text="@($"{this.CountPendingScreens()} pending")" Variant="Pill.PillVariant.Warning" />
+                </Row>
+        </Row>
+
+        @if (this._isLoading)
+        {
+                <Box ContentAlignment="BoxAlignment.Center" Modifier="@this.BuildStateBoxModifier()">
+                        <Column Gap="0.75rem" HorizontalAlignment="HorizontalAlignment.Center">
+                                <SimpleSpinner Size="2rem" />
+                                <Text Value="Loading registered screens..." Variant="TypographyVariant.Caption" Muted="true" />
+                        </Column>
+                </Box>
+        }
+        else if (!string.IsNullOrWhiteSpace(value: this._loadError))
+        {
+                <Box ContentAlignment="BoxAlignment.Center" Modifier="@this.BuildStateBoxModifier()">
+                        <Column Gap="0.75rem" HorizontalAlignment="HorizontalAlignment.Center">
+                                <Text Value="@this._loadError" Variant="TypographyVariant.Body" />
+                                <ActionButton Text="Try Again"
+                                              Variant="ActionButton.ButtonVariant.Solid"
+                                              Size="ActionButton.ButtonSize.Small"
+                                              OnClick="@this.HandleRefreshClickedAsync" />
+                        </Column>
+                </Box>
+        }
+        else if (this._screens.Count == 0)
+        {
+                <Box ContentAlignment="BoxAlignment.Center" Modifier="@this.BuildStateBoxModifier()">
+                        <Column Gap="0.5rem" HorizontalAlignment="HorizontalAlignment.Center">
+                                <Text Value="No screens found" Variant="TypographyVariant.Subtitle" />
+                                <Text Value="@this.ResolveEmptyStateMessage()" Variant="TypographyVariant.Caption" Muted="true" />
+                        </Column>
+                </Box>
+        }
+        else
+        {
+                <Column Gap="0.85rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                        @foreach (ScreenResponse screen in this._screens)
+                        {
+                                <ScreenCard @key="screen.ScreenId"
+                                            Screen="@screen"
+                                            IsBusy="@this.IsScreenBusy(screenId: screen.ScreenId)"
+                                            OnApprove="@this.HandleApproveScreenAsync"
+                                            OnRevoke="@this.HandleRevokeScreenAsync" />
+                        }
+                </Column>
+        }
+</Column>
+

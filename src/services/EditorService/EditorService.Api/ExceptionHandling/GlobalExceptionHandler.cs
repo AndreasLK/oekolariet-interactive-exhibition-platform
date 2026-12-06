@@ -41,6 +41,7 @@ namespace EditorService.Api.ExceptionHandling
                                 DomainException => (StatusCodes.Status400BadRequest, "Forretningsregel overtrådt"),
                                 GameNotFoundException => (StatusCodes.Status404NotFound, "Spillet findes ikke"),
                                 ScreensUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Skærmene kan ikke hentes lige nu"),
+                                HighscoresUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Highscore-listen kan ikke nås lige nu. Prøv igen om lidt"),
                                 _ => (0, string.Empty) // Any other exception: mark it as unknown with status code 0.
                         };
 

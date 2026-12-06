@@ -12,6 +12,18 @@
         <!-- Scoped CSS: every Component.razor.css file, bundled by Blazor. -->
         <link href="EditorService.Presentation.styles.css" rel="stylesheet" />
         <script type="importmap"></script>
+        <style>
+                /* Remove default browser body margin/padding so the kiosk display fills the viewport without an outer border. */
+                html, body {
+                        margin: 0;
+                        padding: 0;
+                        width: 100%;
+                        min-height: 100vh;
+                        box-sizing: border-box;
+                        overflow-x: hidden;
+                        overscroll-behavior: none;
+                }
+        </style>
 </head>
 
 <body>

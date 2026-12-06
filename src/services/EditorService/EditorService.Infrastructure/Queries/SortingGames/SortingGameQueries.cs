@@ -58,6 +58,7 @@ namespace EditorService.Infrastructure.Queries.SortingGames
                                         })
                                         .ToList(),
                                 DurationSeconds = game.DurationSeconds,
+                                MaxScore = game.CalculateMaxScore(),
                                 CategoryReceivers = game.CategoryReceivers
                                         .Select(selector: receiver => new CategoryReceiverDto
                                         {
