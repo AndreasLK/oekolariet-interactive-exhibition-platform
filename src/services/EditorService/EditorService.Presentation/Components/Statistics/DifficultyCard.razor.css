@@ -1,0 +1,38 @@
+/* Like a number box, with a colored edge that shows the verdict. Colors come from the theme. */
+.difficulty {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 1rem 1rem 1rem 1.25rem;
+        border: 1px solid var(--ui-border);
+        border-left-width: 6px;
+        border-radius: var(--ui-radius-md);
+        background: var(--ui-bg-surface);
+}
+
+        .difficulty.fitting {
+                border-left-color: var(--ui-success);
+        }
+
+        .difficulty.too-hard {
+                border-left-color: var(--ui-danger);
+        }
+
+        .difficulty.too-easy {
+                border-left-color: var(--ui-accent);
+        }
+
+.label {
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}
+
+.value {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: var(--ui-text);
+}
+
+.explanation {
+        color: var(--ui-text-muted);
+}

@@ -1,5 +1,39 @@
-﻿<h3>AgeGroupList</h3>
+@* The numbers for each age group, as a small table: five numbers per group read best in columns. *@
+@if (this.Groups.Count == 0)
+{
+    <span class="message">Der er ingen aldersgrupper at vise.</span>
+}
+else
+{
+    <table class="groups">
+        <thead>
+            <tr>
+                <th>Alder</th>
+                <th>Spil</th>
+                <th>Gennemsnit</th>
+                <th>Top 10</th>
+                <th>1. plads</th>
+                <th>Maks. score</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (AgeGroupStatisticsResponse group in this.Groups)
+            {
+                <tr>
+                    <td>@group.Label</td>
+                    <td>@StatisticsFormat.Number(value: group.TotalPlays)</td>
+                    <td>@StatisticsFormat.Number(value: group.AverageScore)</td>
+                    <td>@StatisticsFormat.Percent(percent: group.Top10Percent)</td>
+                    <td>@StatisticsFormat.Percent(percent: group.FirstPlacePercent)</td>
+                    <td>@StatisticsFormat.Percent(percent: group.MaxScorePercent)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
 
 @code {
-
+    /// <summary>The age groups from the API. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AgeGroupStatisticsResponse> Groups { get; set; } = [];
 }

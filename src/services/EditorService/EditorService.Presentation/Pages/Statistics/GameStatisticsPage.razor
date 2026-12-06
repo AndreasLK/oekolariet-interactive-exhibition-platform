@@ -61,22 +61,41 @@ else
         }
         else if (this._statistics is not null)
         {
-            <div class="stat-cards">
-                <StatCard Label="Antal spil"
-                          Value="@FormatNumber(value: this._statistics.Plays.TotalPlays)" />
-                <StatCard Label="Gennemsnit"
-                          Value="@FormatNumber(value: this._statistics.Plays.AverageScore)"
-                          Hint="@($"af {this._statistics.MaxScore} mulige point")" />
-                <StatCard Label="Fik maks. score"
-                          Value="@FormatPercent(percent: this._statistics.Plays.MaxScorePercent)"
-                          Hint="@($"{this._statistics.Plays.MaxScoreCount} spil")" />
-                <StatCard Label="Kom i top 10"
-                          Value="@FormatPercent(percent: this._statistics.Plays.Top10Percent)"
-                          Hint="@($"{this._statistics.Plays.Top10Count} spil")" />
-                <StatCard Label="Fik 1. pladsen"
-                          Value="@FormatPercent(percent: this._statistics.Plays.FirstPlacePercent)"
-                          Hint="@($"{this._statistics.Plays.FirstPlaceCount} spil")" />
-            </div>
+            <Column Gap="2rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                <DifficultyCard Difficulty="@this._statistics.Difficulty" />
+
+                <div class="stat-cards">
+                    <StatCard Label="Antal spil"
+                              Value="@FormatNumber(value: this._statistics.Plays.TotalPlays)" />
+                    <StatCard Label="Gennemsnit"
+                              Value="@FormatNumber(value: this._statistics.Plays.AverageScore)"
+                              Hint="@($"af {this._statistics.MaxScore} mulige point")" />
+                    <StatCard Label="Fik maks. score"
+                              Value="@FormatPercent(percent: this._statistics.Plays.MaxScorePercent)"
+                              Hint="@($"{this._statistics.Plays.MaxScoreCount} spil")" />
+                    <StatCard Label="Kom i top 10"
+                              Value="@FormatPercent(percent: this._statistics.Plays.Top10Percent)"
+                              Hint="@($"{this._statistics.Plays.Top10Count} spil")" />
+                    <StatCard Label="Fik 1. pladsen"
+                              Value="@FormatPercent(percent: this._statistics.Plays.FirstPlacePercent)"
+                              Hint="@($"{this._statistics.Plays.FirstPlaceCount} spil")" />
+                </div>
+
+                <section class="section">
+                    <h2>Score-fordeling</h2>
+                    <ScoreDistribution Intervals="@this._statistics.Plays.ScoreDistribution" />
+                </section>
+
+                <section class="section">
+                    <h2>Sværeste affald</h2>
+                    <HardestItems Items="@this._statistics.Plays.Items" />
+                </section>
+
+                <section class="section">
+                    <h2>Aldersgrupper</h2>
+                    <AgeGroupList Groups="@this._statistics.Plays.AgeGroups" />
+                </section>
+            </Column>
         }
     </Column>
 }
