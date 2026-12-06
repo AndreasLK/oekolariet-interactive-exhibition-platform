@@ -5,6 +5,10 @@ using System.Text.Json;
 /// <summary>
 /// Extracts strongly typed values from untyped <c>JsonUiHostCommand</c> payload dictionaries.
 /// </summary>
+/// <remarks>
+/// WHY: Keeps nullable vs. defaulted parsing explicit (<see cref="ReadNullableInt"/> vs. <see cref="ReadInt"/>)
+/// so omitted EditorService parameters stay <see langword="null"/> instead of skewing statistics with fake defaults.
+/// </remarks>
 public static class CommandPayloadReader
 {
         /// <summary>
@@ -45,20 +49,76 @@ public static class CommandPayloadReader
         /// <returns>The parsed integer or <paramref name="fallback"/>.</returns>
         public static int ReadInt(IReadOnlyDictionary<string, object?> payload, string key, int fallback)
         {
+                return ReadNullableInt(payload: payload, key: key) ?? fallback;
+        }
+
+        /// <summary>
+        /// Reads an optional integer value from <paramref name="payload"/> without inventing a fallback.
+        /// </summary>
+        /// <param name="payload">Command payload dictionary.</param>
+        /// <param name="key">Target key.</param>
+        /// <returns>The parsed integer, or <see langword="null"/> when absent or unparseable.</returns>
+        public static int? ReadNullableInt(IReadOnlyDictionary<string, object?> payload, string key)
+        {
                 if (!payload.TryGetValue(key: key, value: out object? raw) || raw is null)
                 {
-                        return fallback;
+                        return null;
                 }
 
                 if (raw is JsonElement element)
                 {
-                        // Accept both JSON numbers (42) and numeric strings ("42") because JSON UI inputs may bind either form.
-                        return element.ValueKind == JsonValueKind.Number && element.TryGetInt32(value: out int parsedJson)
-                                ? parsedJson
-                                : int.TryParse(s: element.ToString(), result: out int parsedText) ? parsedText : fallback;
+                        // Accept JSON integers, whole-number decimals (e.g. -10.0), and numeric strings ("-10").
+                        if (element.ValueKind == JsonValueKind.Number)
+                        {
+                                if (element.TryGetInt32(value: out int parsedJson))
+                                {
+                                        return parsedJson;
+                                }
+
+                                if (element.TryGetDouble(value: out double parsedDouble)
+                                        && parsedDouble >= int.MinValue
+                                        && parsedDouble <= int.MaxValue
+                                        && Math.Truncate(d: parsedDouble) == parsedDouble)
+                                {
+                                        return (int)parsedDouble;
+                                }
+                        }
+
+                        return int.TryParse(s: element.ToString(), result: out int parsedText) ? parsedText : null;
                 }
 
-                return int.TryParse(s: raw.ToString(), result: out int parsed) ? parsed : fallback;
+                return int.TryParse(s: raw.ToString(), result: out int parsed) ? parsed : null;
+        }
+
+        /// <summary>
+        /// Reads an optional rolling window length in hours from EditorService-supplied payload keys.
+        /// </summary>
+        /// <param name="payload">Command payload dictionary.</param>
+        /// <returns>The window length in hours when specified; otherwise <see langword="null"/>.</returns>
+        public static int? ResolveRollingWindowHours(IReadOnlyDictionary<string, object?> payload)
+        {
+                return ReadNullableInt(payload: payload, key: "rollingWindowHours")
+                        ?? ReadNullableInt(payload: payload, key: "lastHours")
+                        ?? ReadNullableInt(payload: payload, key: "leaderboardWindowHours");
+        }
+
+        /// <summary>
+        /// Reads an optional scoreboard size (<c>topN</c> / <c>leaderboardSize</c> / <c>pageSize</c>) from payload.
+        /// </summary>
+        /// <param name="payload">Command payload dictionary.</param>
+        /// <returns>Clamped positive page size when specified; otherwise <see langword="null"/>.</returns>
+        public static int? ResolveLeaderboardSize(IReadOnlyDictionary<string, object?> payload)
+        {
+                const int MIN_LEADERBOARD_SIZE = 1;
+                const int MAX_LEADERBOARD_SIZE = 500;
+
+                int? rawSize = ReadNullableInt(payload: payload, key: "topN")
+                        ?? ReadNullableInt(payload: payload, key: "leaderboardSize")
+                        ?? ReadNullableInt(payload: payload, key: "pageSize");
+
+                return rawSize.HasValue
+                        ? Math.Clamp(value: rawSize.Value, min: MIN_LEADERBOARD_SIZE, max: MAX_LEADERBOARD_SIZE)
+                        : null;
         }
 
         /// <summary>
