@@ -46,6 +46,50 @@ public sealed class UserAccount
                 this.Username = username;
         }
 
+
+
+        // Idempotent state transitions preserve existing permissions.
+        public void Activate()
+        {
+                this.IsActive = true;
+        }
+
+
+        public void Deactivate()
+        {
+                this.IsActive = false;
+        }
+
+        public void ChangeRole(RoleProfile role)
+        {
+                if (!Enum.IsDefined(value: role))
+                {
+                        throw new ArgumentOutOfRangeException(
+                                paramName: nameof(role));
+                }
+
+                // Preserve overrides when the role remains unchanged.
+                if (this.Role == role)
+                {
+                        return;
+                }
+
+                this.Role = role;
+
+                // Least Privilege: Prevent old overrides from carrying over.
+                this._permissionOverrides.Clear();
+        }
+
+
+        public bool IsFullyAuthorized()
+        {
+                // Evaluate effective permissions instead of relying on role names.
+                return Enum.GetValues<Permission>()
+                        .All(permission => this.HasPermission(
+                                permission: permission));
+        }
+
+
         public bool HasPermission(Permission permission)
         {
                 if (!Enum.IsDefined(value: permission))
