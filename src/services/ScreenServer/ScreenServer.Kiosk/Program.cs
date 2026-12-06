@@ -15,17 +15,17 @@ WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args: args
 builder.RootComponents.Add<App>(selector: "#app");
 builder.RootComponents.Add<HeadOutlet>(selector: "head::after");
 
-// Configure touch-friendly ALKsPersonalUI defaults for physical exhibition screens.
+// Configure touch-friendly ALKsPersonalUI defaults for physical exhibition kiosks.
 builder.Services.AddPersonalUILibrary(configure: options =>
 {
         options.DefaultPressEffect = ButtonPressEffect.Auto;
         options.DefaultTouchInputMode = TouchInputMode.Auto;
 });
 
-// Point HttpClient strictly at the hosting ScreenServer.Api origin so upstream secrets never reach the browser.
+// Same-origin BFF boundary: Kiosk WASM runs inside the browser on the exhibition screen and calls ONLY ScreenServer.Api
+// (HostEnvironment.BaseAddress). ScreenServer.Api attaches server-side scr_ tokens and upstream keys so secrets never leak to the browser.
 builder.Services.AddScoped(implementationFactory: sp =>
         new HttpClient { BaseAddress = new Uri(uriString: builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<KioskBackendClient>();
 
 await builder.Build().RunAsync();
-
