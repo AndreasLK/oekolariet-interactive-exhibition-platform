@@ -64,6 +64,9 @@ namespace EditorService.Infrastructure.DependencyInjection
                         // Deleting a game also removes its highscores in HighscoreService.
                         services.AddScoped<IHighscoreCleaner, HighscoreServiceCleaner>();
 
+                        // The statistics page gets its play numbers from HighscoreService.
+                        services.AddScoped<IGameStatisticsSource, HighscoreServiceStatisticsSource>();
+
                         return services;
                 }
         }

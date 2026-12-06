@@ -10,6 +10,7 @@ using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
+using EditorService.Sdk.Statistics.Responses;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -299,6 +300,56 @@ namespace EditorService.Sdk.Clients
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
 
                         return await ReadRequiredAsync<PublishResultResponse>(response: response, cancellationToken: cancellationToken);
+                }
+
+
+                // ---------- Statistics ----------
+
+                /// <summary>
+                /// Gets the statistics of one game. GET api/v1/games/{gameId}/statistics
+                /// Every filter is optional; leaving one out means "no limit".
+                /// Throws EditorApiException with status 503 when HighscoreService cannot be reached right now.
+                /// </summary>
+                public async Task<GameStatisticsResponse> GetGameStatisticsAsync(
+                        Guid gameId,
+                        DateTimeOffset? fromUtc = null,
+                        DateTimeOffset? toUtc = null,
+                        int? minAge = null,
+                        int? maxAge = null,
+                        CancellationToken cancellationToken = default)
+                {
+                        // 1. Only the filters that are set go into the address.
+                        //    Times are sent in ISO format and escaped, because "+01:00" would otherwise be read as a space.
+                        List<string> filters = [];
+                        if (fromUtc is not null)
+                        {
+                                filters.Add(item: $"fromUtc={Uri.EscapeDataString(stringToEscape: fromUtc.Value.ToString(format: "O"))}");
+                        }
+                        if (toUtc is not null)
+                        {
+                                filters.Add(item: $"toUtc={Uri.EscapeDataString(stringToEscape: toUtc.Value.ToString(format: "O"))}");
+                        }
+                        if (minAge is not null)
+                        {
+                                filters.Add(item: $"minAge={minAge.Value}");
+                        }
+                        if (maxAge is not null)
+                        {
+                                filters.Add(item: $"maxAge={maxAge.Value}");
+                        }
+
+                        // 2. Build the address, e.g. api/v1/games/{id}/statistics?minAge=10&maxAge=12
+                        string requestUri = $"api/v1/games/{gameId}/statistics";
+                        if (filters.Count > 0)
+                        {
+                                requestUri = requestUri + "?" + string.Join(separator: "&", values: filters);
+                        }
+
+                        // 3. Call the Api.
+                        HttpResponseMessage response = await this._httpClient.GetAsync(requestUri: requestUri, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        return await ReadRequiredAsync<GameStatisticsResponse>(response: response, cancellationToken: cancellationToken);
                 }
         }
 }
