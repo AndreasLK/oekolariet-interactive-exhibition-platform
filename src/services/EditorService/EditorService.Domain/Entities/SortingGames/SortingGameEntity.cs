@@ -121,6 +121,39 @@ namespace EditorService.Domain.Entities.SortingGames
                 }
 
                 /// <summary>
+                /// Judges how hard the game is, from the visitors' average score compared to the max score.
+                /// </summary>
+                /// <param name="averageScore">The visitors' average score. May be below zero.</param>
+                /// <param name="playCount">How many times the game has been played.</param>
+                /// <returns>The difficulty, or <see cref="Difficulty.NotEnoughData"/> if it cannot be judged yet.</returns>
+                public Difficulty RateDifficulty(double averageScore, int playCount)
+                {
+                        // 1. Too few plays, or a game without items, cannot be judged.
+                        int maxScore = this.CalculateMaxScore();
+                        if (playCount < DomainConstants.MIN_PLAYS_FOR_DIFFICULTY || maxScore <= 0)
+                        {
+                                return Difficulty.NotEnoughData;
+                        }
+
+                        // 2. How close the average is to the max score, in percent.
+                        double averagePercent = averageScore / maxScore * 100;
+
+                        // 3. Compare with the limits.
+                        if (averagePercent < DomainConstants.TOO_HARD_BELOW_PERCENT)
+                        {
+                                return Difficulty.TooHard;
+                        }
+                        else if (averagePercent >= DomainConstants.TOO_EASY_FROM_PERCENT)
+                        {
+                                return Difficulty.TooEasy;
+                        }
+                        else
+                        {
+                                return Difficulty.Fitting;
+                        }
+                }
+
+                /// <summary>
                 /// Adds a new category receiver, e.g. a bin, to the game.
                 /// </summary>
                 /// <param name="name">The name of the category receiver.</param>

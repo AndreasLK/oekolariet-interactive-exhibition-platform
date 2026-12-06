@@ -111,5 +111,14 @@ namespace EditorService.Domain.Common
 
                 /// <summary>Points taken away for an item thrown in the wrong bin. The score may go below zero.</summary>
                 public const int POINTS_PER_WRONG_ITEM = 10;
+
+                /// <summary>The fewest plays needed before a game's difficulty is judged. Fewer plays say too little.</summary>
+                public const int MIN_PLAYS_FOR_DIFFICULTY = 10;
+
+                /// <summary>An average score below this percent of the max score means the game is too hard.</summary>
+                public const double TOO_HARD_BELOW_PERCENT = 40;
+
+                /// <summary>An average score from this percent of the max score and up means the game is too easy.</summary>
+                public const double TOO_EASY_FROM_PERCENT = 80;
         }
 }

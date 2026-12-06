@@ -473,5 +473,60 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                         // Assert
                         Assert.Equal(expected: 0, actual: maxScore);
                 }
+
+                // ---------- Difficulty ----------
+
+                /// <summary>
+                /// The average score decides the difficulty. Max score is 150, so 40 % is 60 and 80 % is 120.
+                /// The limits themselves are tested, because that is where mistakes usually hide.
+                /// </summary>
+                [Theory]
+                [InlineData(-20, Difficulty.TooHard)]
+                [InlineData(59, Difficulty.TooHard)]
+                [InlineData(60, Difficulty.Fitting)]
+                [InlineData(119, Difficulty.Fitting)]
+                [InlineData(120, Difficulty.TooEasy)]
+                [InlineData(150, Difficulty.TooEasy)]
+                public void RateDifficultyFollowsTheAverageScore(double averageScore, Difficulty expected)
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
+
+                        // Act
+                        Difficulty difficulty = game.RateDifficulty(averageScore: averageScore, playCount: 10);
+
+                        // Assert
+                        Assert.Equal(expected: expected, actual: difficulty);
+                }
+
+                /// <summary>With fewer than 10 plays the game is not judged, even if the average looks clear.</summary>
+                [Fact]
+                public void RateDifficultyNeedsEnoughPlays()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
+
+                        // Act
+                        Difficulty difficulty = game.RateDifficulty(averageScore: 150, playCount: 9);
+
+                        // Assert
+                        Assert.Equal(expected: Difficulty.NotEnoughData, actual: difficulty);
+                }
+
+                /// <summary>A game without items has max score 0, so it cannot be judged (and we never divide by zero).</summary>
+                [Fact]
+                public void RateDifficultyNeedsItems()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out _);
+
+                        // Act
+                        Difficulty difficulty = game.RateDifficulty(averageScore: 0, playCount: 50);
+
+                        // Assert
+                        Assert.Equal(expected: Difficulty.NotEnoughData, actual: difficulty);
+                }
         }
 }
