@@ -2,6 +2,7 @@ using System.Net;
 using HighscoreService.Sdk.Exceptions;
 using HighscoreService.Sdk.Models.Highscores.Requests;
 using HighscoreService.Sdk.Models.Highscores.Responses;
+using HighscoreService.Sdk.Models.Statistics.Requests;
 using HighscoreService.Sdk.Models.Statistics.Responses;
 
 namespace HighscoreService.Sdk.Client
@@ -105,6 +106,32 @@ namespace HighscoreService.Sdk.Client
                         // Pros: Prevents misleading partial-window analytics (screens prune after 7 days) and split-brain deletes.
                         // Cons: Admin statistics and delete operations are unavailable while the central Hub is offline.
                         return this._primaryClient.GetStatisticsAsync(query, cancellationToken);
+                }
+
+                /// <inheritdoc />
+                public Task<GameAnalyticsResponse> GetGameAnalyticsAsync(
+                        Guid gameId,
+                        GameAnalyticsQueryRequest query,
+                        CancellationToken cancellationToken = default)
+                {
+                        return this._primaryClient.GetGameAnalyticsAsync(
+                                gameId: gameId,
+                                query: query,
+                                cancellationToken: cancellationToken);
+                }
+
+                /// <inheritdoc />
+                public Task<TopRankSummaryResponse> GetTopRankSummaryAsync(
+                        Guid gameId,
+                        int topN,
+                        TopRankSummaryQueryRequest? query = null,
+                        CancellationToken cancellationToken = default)
+                {
+                        return this._primaryClient.GetTopRankSummaryAsync(
+                                gameId: gameId,
+                                topN: topN,
+                                query: query ?? new TopRankSummaryQueryRequest(),
+                                cancellationToken: cancellationToken);
                 }
 
                 /// <inheritdoc />
