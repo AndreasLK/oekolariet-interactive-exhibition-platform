@@ -118,7 +118,7 @@ namespace EditorService.Domain.Common
                 /// <summary>An average score below this percent of the max score means the game is too hard.</summary>
                 public const double TOO_HARD_BELOW_PERCENT = 40;
 
-                /// <summary>An average score from this percent of the max score and up means the game is too easy.</summary>
-                public const double TOO_EASY_FROM_PERCENT = 80;
+                /// <summary>If more than this percent of the plays reach the max score, the game is too easy.</summary>
+                public const double TOO_EASY_MAX_SCORE_ABOVE_PERCENT = 40;
         }
 }
