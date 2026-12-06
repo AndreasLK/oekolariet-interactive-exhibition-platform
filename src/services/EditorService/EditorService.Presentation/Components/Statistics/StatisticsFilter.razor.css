@@ -1,0 +1,40 @@
+/* The fields on one line, wrapping on a narrow screen. Every color comes from the UI library's theme. */
+.filter {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+}
+
+.fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+}
+
+/* A label above its field. */
+.field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}
+
+        /* The age fields only need room for a few digits. */
+        .field.age input {
+                width: 6rem;
+        }
+
+input {
+        padding: 0.4rem 0.6rem;
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius-sm);
+        background: var(--ui-bg-elevated);
+        color: var(--ui-text);
+        font: inherit;
+}
+
+.message.error {
+        color: var(--ui-danger);
+}

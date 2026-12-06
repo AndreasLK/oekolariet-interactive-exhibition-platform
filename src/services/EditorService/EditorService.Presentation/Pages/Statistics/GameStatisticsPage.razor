@@ -31,6 +31,11 @@ else
             <Text Value="@this.PeriodText" Variant="TypographyVariant.Body" Muted="true" />
         </Column>
 
+        @* Which period and which ages. The page loads the statistics again when they change. *@
+        <StatisticsFilter Values="@this._filter"
+                          PublishedAt="@this._game.PublishedAt"
+                          OnApply="@this.HandleFilterAppliedAsync" />
+
         <Divider />
 
         @if (this._isLoadingStatistics)

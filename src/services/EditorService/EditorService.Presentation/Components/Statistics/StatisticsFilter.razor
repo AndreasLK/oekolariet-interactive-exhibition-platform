@@ -1,0 +1,214 @@
+@using System.Globalization
+
+@* The filters on the statistics page: period and ages.
+   It only checks the input and sends the chosen values UP. The page loads the statistics. *@
+<div class="filter">
+    <div class="fields">
+        <label class="field">
+            Fra
+            <input type="datetime-local" value="@this._fromText" @onchange="@this.HandleFromChanged" />
+        </label>
+        <label class="field">
+            Til
+            <input type="datetime-local" value="@this._toText" @onchange="@this.HandleToChanged" />
+        </label>
+        <label class="field age">
+            Alder fra
+            <input type="number" min="0" max="120" value="@this._minAgeText" @onchange="@this.HandleMinAgeChanged" />
+        </label>
+        <label class="field age">
+            Alder til
+            <input type="number" min="0" max="120" value="@this._maxAgeText" @onchange="@this.HandleMaxAgeChanged" />
+        </label>
+    </div>
+
+    <Row Gap="0.5rem" Wrap="true">
+        <ActionButton Text="Vis"
+                      Variant="ActionButton.ButtonVariant.Solid"
+                      Size="ActionButton.ButtonSize.Small"
+                      OnClick="@this.ApplyAsync" />
+        @if (this.PublishedAt is not null)
+        {
+            <ActionButton Text="Siden sidste udgivelse"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          OnClick="@this.ShowSinceLastPublishAsync" />
+        }
+        <ActionButton Text="Hele perioden"
+                      Variant="ActionButton.ButtonVariant.Outline"
+                      Size="ActionButton.ButtonSize.Small"
+                      OnClick="@this.ShowWholePeriodAsync" />
+    </Row>
+
+    @if (this._error is not null)
+    {
+        <span class="message error">@this._error</span>
+    }
+</div>
+
+@code {
+    // The formats <input type="datetime-local"> uses. Some browsers add seconds.
+    private static readonly string[] DATE_TIME_FORMATS = ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"];
+
+    // What is in the fields right now, as text. Only sent UP when "Vis" is clicked.
+    private string _fromText = string.Empty;
+    private string _toText = string.Empty;
+    private string _minAgeText = string.Empty;
+    private string _maxAgeText = string.Empty;
+    private string? _error;
+
+    // The values last shown in the fields, so typing is not overwritten when the page draws again.
+    private StatisticsFilterValues? _shownValues;
+
+    /// <summary>The filters the page uses now. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public StatisticsFilterValues Values { get; set; } = default!;
+
+    /// <summary>When the game was last published, or null for a draft. Comes DOWN from the page.</summary>
+    [Parameter]
+    public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>New filters were chosen. Goes UP to the page.</summary>
+    [Parameter]
+    public EventCallback<StatisticsFilterValues> OnApply { get; set; }
+
+    /// <summary>
+    /// Fills the fields with the page's filters, but only when they have changed,
+    /// so what the employee is typing is kept.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (this.Values != this._shownValues)
+        {
+            this._fromText = ToInputText(time: this.Values.FromUtc);
+            this._toText = ToInputText(time: this.Values.ToUtc);
+            this._minAgeText = this.Values.MinAge?.ToString(provider: CultureInfo.InvariantCulture) ?? string.Empty;
+            this._maxAgeText = this.Values.MaxAge?.ToString(provider: CultureInfo.InvariantCulture) ?? string.Empty;
+            this._shownValues = this.Values;
+        }
+    }
+
+    private void HandleFromChanged(ChangeEventArgs args)
+    {
+        this._fromText = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void HandleToChanged(ChangeEventArgs args)
+    {
+        this._toText = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void HandleMinAgeChanged(ChangeEventArgs args)
+    {
+        this._minAgeText = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void HandleMaxAgeChanged(ChangeEventArgs args)
+    {
+        this._maxAgeText = args.Value?.ToString() ?? string.Empty;
+    }
+
+    /// <summary>
+    /// "Vis": reads the fields, checks them, and sends them UP. An empty field means "no limit".
+    /// </summary>
+    private async Task ApplyAsync()
+    {
+        // 1. Read the fields. Text that is not a time or a number gives a message instead.
+        if (!TryReadTime(text: this._fromText, time: out DateTimeOffset? fromUtc) || !TryReadTime(text: this._toText, time: out DateTimeOffset? toUtc))
+        {
+            this._error = "Skriv en gyldig dato og et klokkeslæt.";
+            return;
+        }
+        if (!TryReadAge(text: this._minAgeText, age: out int? minAge) || !TryReadAge(text: this._maxAgeText, age: out int? maxAge))
+        {
+            this._error = "Alderen skal være et helt tal.";
+            return;
+        }
+
+        // 2. The limits must be the right way round.
+        if (fromUtc is not null && toUtc is not null && fromUtc > toUtc)
+        {
+            this._error = "\"Fra\" skal være før \"Til\".";
+            return;
+        }
+        if (minAge is not null && maxAge is not null && minAge > maxAge)
+        {
+            this._error = "\"Alder fra\" skal være mindre end \"Alder til\".";
+            return;
+        }
+
+        // 3. All good: send the filters UP.
+        this._error = null;
+        await this.OnApply.InvokeAsync(arg: new StatisticsFilterValues(FromUtc: fromUtc, ToUtc: toUtc, MinAge: minAge, MaxAge: maxAge));
+    }
+
+    /// <summary>"Siden sidste udgivelse": the current version of the game, with the ages kept.</summary>
+    private async Task ShowSinceLastPublishAsync()
+    {
+        this._error = null;
+        await this.OnApply.InvokeAsync(arg: this.Values with { FromUtc = this.PublishedAt, ToUtc = null });
+    }
+
+    /// <summary>"Hele perioden": no time limits, with the ages kept.</summary>
+    private async Task ShowWholePeriodAsync()
+    {
+        this._error = null;
+        await this.OnApply.InvokeAsync(arg: this.Values with { FromUtc = null, ToUtc = null });
+    }
+
+    /// <summary>A time as the field shows it: local time, e.g. "2026-12-06T14:30". Empty if there is no time.</summary>
+    private static string ToInputText(DateTimeOffset? time)
+    {
+        if (time is null)
+        {
+            return string.Empty;
+        }
+        else
+        {
+            return time.Value.ToLocalTime().ToString(format: DATE_TIME_FORMATS[0], formatProvider: CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>Reads a time from a field. Empty is allowed and means "no limit".</summary>
+    private static bool TryReadTime(string text, out DateTimeOffset? time)
+    {
+        if (string.IsNullOrWhiteSpace(value: text))
+        {
+            time = null;
+            return true;
+        }
+
+        // The field gives local time; the API wants UTC.
+        if (DateTime.TryParseExact(s: text, formats: DATE_TIME_FORMATS, provider: CultureInfo.InvariantCulture, style: DateTimeStyles.AssumeLocal, result: out DateTime local))
+        {
+            time = new DateTimeOffset(dateTime: local).ToUniversalTime();
+            return true;
+        }
+        else
+        {
+            time = null;
+            return false;
+        }
+    }
+
+    /// <summary>Reads an age from a field. Empty is allowed and means "no limit".</summary>
+    private static bool TryReadAge(string text, out int? age)
+    {
+        if (string.IsNullOrWhiteSpace(value: text))
+        {
+            age = null;
+            return true;
+        }
+
+        if (int.TryParse(s: text, style: NumberStyles.Integer, provider: CultureInfo.InvariantCulture, result: out int number) && number >= 0)
+        {
+            age = number;
+            return true;
+        }
+        else
+        {
+            age = null;
+            return false;
+        }
+    }
+}
