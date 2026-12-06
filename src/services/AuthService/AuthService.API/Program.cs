@@ -65,6 +65,15 @@ builder.Services.AddScoped<IUserAccountCreator, IdentityUserAccountCreator>();
 builder.Services.AddScoped<CreateAccountUseCase>();
 
 
+builder.Services.AddScoped<LastFullyAuthorizedAccountGuard>();
+
+builder.Services.AddScoped<IUserAccountUpdater, IdentityUserAccountUpdater>();
+
+builder.Services.AddScoped<IAccountSessionRevoker, AccountSessionRevoker>();
+
+builder.Services.AddScoped<UpdateAccountUseCase>();
+
+
 // Each login request gets its own scoped use case.
 // Scoped use cases share the request's persistence dependencies.
 builder.Services.AddScoped<LoginUseCase>();
