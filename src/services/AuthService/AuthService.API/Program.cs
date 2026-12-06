@@ -40,8 +40,33 @@ builder.Services.AddIdentityCore<AuthIdentityUser>()
         .AddEntityFrameworkStores<AuthDbContext>();
 builder.Services.AddScoped<InitialAdminBootstrapper>();
 
-// Add services to the container.
 
+// DIP: Identity verifies credentials without leaking into Application.
+builder.Services.AddScoped<
+    IAccountCredentialsVerifier,
+    IdentityAccountCredentialsVerifier>();
+
+// Read current account state when refreshing access tokens.
+builder.Services.AddScoped<IUserAccountReader, IdentityUserAccountReader>();
+
+// Each login request gets its own scoped use case.
+// Scoped use cases share the request's persistence dependencies.
+builder.Services.AddScoped<LoginUseCase>();
+builder.Services.AddScoped<RefreshSessionUseCase>();
+builder.Services.AddScoped<LogoutSessionUseCase>();
+
+
+// Session lifetime rules shared across login requests.
+builder.Services.AddSingleton(
+    new LoginSessionSettings(
+        IdleTimeout: TimeSpan.FromMinutes(30),
+        AbsoluteTimeout: TimeSpan.FromHours(3)));
+
+
+
+
+
+// Add services to the container.
 const string JWT_SECTION = "Jwt";
 const string JWT_ISSUER = "Issuer";
 const string JWT_AUDIENCE = "Audience";
