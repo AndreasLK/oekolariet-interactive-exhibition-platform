@@ -181,18 +181,33 @@ public sealed class LoginUseCaseTests
 
 
         private static LoginUseCase CreateSut(
-            IAccountCredentialsVerifier verifier,
-            IAuthSessionRepository repository)
+        IAccountCredentialsVerifier verifier,
+        IAuthSessionRepository repository)
         {
                 return new LoginUseCase(
-                    credentialsVerifier: verifier,
-                    sessionRepository: repository,
-                    refreshTokenService: new StubRefreshTokenService(),
-                    accessTokenIssuer: new StubAccessTokenIssuer(),
-                    timeProvider: new FixedTimeProvider(),
-                    settings: new LoginSessionSettings(
-                        IdleTimeout: TimeSpan.FromMinutes(30),
-                        AbsoluteTimeout: TimeSpan.FromHours(3)));
+                        credentialsVerifier: verifier,
+                        sessionRepository: repository,
+                        refreshTokenService: new StubRefreshTokenService(),
+                        accessTokenIssuer: new StubAccessTokenIssuer(),
+                        timeProvider: new FixedTimeProvider(),
+                        settings: new LoginSessionSettings(
+                                IdleTimeout: TimeSpan.FromMinutes(30),
+                                AbsoluteTimeout: TimeSpan.FromHours(3)),
+                        transaction: new StubLoginTransaction());
+        }
+
+
+        // Unit tests isolate login behavior from database transactions.
+        private sealed class StubLoginTransaction : ILoginTransaction
+        {
+                public Task<LoginResult?> ExecuteLoginAsync(
+                        Func<CancellationToken, Task<LoginResult?>> operation,
+                        CancellationToken cancellationToken = default)
+                {
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        return operation(cancellationToken);
+                }
         }
 
         // Deterministic clock for repeatable tests.
