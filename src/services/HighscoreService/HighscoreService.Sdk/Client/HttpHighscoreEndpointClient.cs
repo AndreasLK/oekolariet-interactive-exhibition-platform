@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using HighscoreService.Sdk.Exceptions;
 using HighscoreService.Sdk.Models.Highscores.Requests;
 using HighscoreService.Sdk.Models.Highscores.Responses;
+using HighscoreService.Sdk.Models.Statistics.Requests;
 using HighscoreService.Sdk.Models.Statistics.Responses;
 
 namespace HighscoreService.Sdk.Client
@@ -72,6 +74,113 @@ namespace HighscoreService.Sdk.Client
                                 statusCode: response.StatusCode,
                                 problemDetails: null,
                                 message: "Statistics API returned an empty response body.");
+                }
+
+                public async Task<GameAnalyticsResponse> GetGameAnalyticsAsync(
+                        Guid gameId,
+                        GameAnalyticsQueryRequest query,
+                        CancellationToken cancellationToken)
+                {
+                        string requestUri = BuildGameAnalyticsUri(gameId: gameId, query: query);
+                        using HttpResponseMessage response = await this._httpClient.GetAsync(
+                                requestUri: requestUri,
+                                cancellationToken: cancellationToken);
+
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                        GameAnalyticsResponse? result = await response.Content.ReadFromJsonAsync<GameAnalyticsResponse>(
+                                cancellationToken: cancellationToken);
+
+                        return result ?? throw new HighscoreServiceApiException(
+                                statusCode: response.StatusCode,
+                                problemDetails: null,
+                                message: "Game analytics API returned an empty response body.");
+                }
+
+                public async Task<TopRankSummaryResponse> GetTopRankSummaryAsync(
+                        Guid gameId,
+                        int topN,
+                        TopRankSummaryQueryRequest query,
+                        CancellationToken cancellationToken)
+                {
+                        string requestUri = BuildTopRankSummaryUri(gameId: gameId, topN: topN, query: query);
+                        using HttpResponseMessage response = await this._httpClient.GetAsync(
+                                requestUri: requestUri,
+                                cancellationToken: cancellationToken);
+
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                        TopRankSummaryResponse? result = await response.Content.ReadFromJsonAsync<TopRankSummaryResponse>(
+                                cancellationToken: cancellationToken);
+
+                        return result ?? throw new HighscoreServiceApiException(
+                                statusCode: response.StatusCode,
+                                problemDetails: null,
+                                message: "Top-rank summary API returned an empty response body.");
+                }
+
+                private static string BuildGameAnalyticsUri(
+                        Guid gameId,
+                        GameAnalyticsQueryRequest query)
+                {
+                        List<string> queryParts =
+                        [
+                                $"maxScore={query.MaxScore.ToString(provider: CultureInfo.InvariantCulture)}"
+                        ];
+
+                        AppendFilterQueryParts(
+                                queryParts: queryParts,
+                                from: query.From,
+                                to: query.To,
+                                minAge: query.MinAge,
+                                maxAge: query.MaxAge);
+
+                        return $"{BASE_ROUTE}/games/{gameId}/statistics?{string.Join(separator: "&", values: queryParts)}";
+                }
+
+                private static string BuildTopRankSummaryUri(
+                        Guid gameId,
+                        int topN,
+                        TopRankSummaryQueryRequest query)
+                {
+                        List<string> queryParts = [];
+                        AppendFilterQueryParts(
+                                queryParts: queryParts,
+                                from: query.From,
+                                to: query.To,
+                                minAge: query.MinAge,
+                                maxAge: query.MaxAge);
+
+                        string route = $"{BASE_ROUTE}/games/{gameId}/statistics/top/{topN.ToString(provider: CultureInfo.InvariantCulture)}";
+                        return queryParts.Count == 0
+                                ? route
+                                : $"{route}?{string.Join(separator: "&", values: queryParts)}";
+                }
+
+                private static void AppendFilterQueryParts(
+                        List<string> queryParts,
+                        DateTimeOffset? from,
+                        DateTimeOffset? to,
+                        int? minAge,
+                        int? maxAge)
+                {
+                        if (from.HasValue)
+                        {
+                                queryParts.Add(item: $"from={Uri.EscapeDataString(stringToEscape: from.Value.ToString(format: "O", formatProvider: CultureInfo.InvariantCulture))}");
+                        }
+
+                        if (to.HasValue)
+                        {
+                                queryParts.Add(item: $"to={Uri.EscapeDataString(stringToEscape: to.Value.ToString(format: "O", formatProvider: CultureInfo.InvariantCulture))}");
+                        }
+
+                        if (minAge.HasValue)
+                        {
+                                queryParts.Add(item: $"minAge={minAge.Value.ToString(provider: CultureInfo.InvariantCulture)}");
+                        }
+
+                        if (maxAge.HasValue)
+                        {
+                                queryParts.Add(item: $"maxAge={maxAge.Value.ToString(provider: CultureInfo.InvariantCulture)}");
+                        }
                 }
 
                 public async Task DeleteByIdAsync(

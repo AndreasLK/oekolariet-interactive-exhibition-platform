@@ -47,6 +47,14 @@ namespace HighscoreService.Sdk
                         {
                                 client.BaseAddress = HighscoreServiceClient.NormalizeBaseAddress(options.PrimaryBaseAddress);
                         });
+                        if (!string.IsNullOrWhiteSpace(value: options.InternalApiKey))
+                        {
+                                // Attach the internal service key ONLY to the primary Hub client so it never leaks to Screen fallback nodes.
+                                string configuredApiKey = options.InternalApiKey;
+                                primaryBuilder.AddHttpMessageHandler(configureHandler: () =>
+                                        new InternalApiKeyDelegatingHandler(apiKey: configuredApiKey));
+                        }
+
                         configurePrimaryClient?.Invoke(primaryBuilder);
 
                         if (options.FallbackBaseAddress is not null)

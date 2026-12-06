@@ -24,6 +24,12 @@ namespace HighscoreService.Sdk.Client
                 /// Gets or sets the Hub request timeout in seconds before falling back to the local Screen service.
                 /// </summary>
                 public int HubTimeoutSeconds { get; set; } = DEFAULT_HUB_TIMEOUT_SECONDS;
+
+                /// <summary>
+                /// Gets or sets the optional internal service API key sent via <c>X-Internal-Api-Key</c>
+                /// on primary Hub requests (server-to-server only; never set in Blazor WASM).
+                /// </summary>
+                public string? InternalApiKey { get; set; }
         }
 }
 

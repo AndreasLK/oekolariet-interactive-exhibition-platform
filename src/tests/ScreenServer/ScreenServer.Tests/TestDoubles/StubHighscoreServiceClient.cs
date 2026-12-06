@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using HighscoreService.Sdk.Client;
 using HighscoreService.Sdk.Models.Highscores.Requests;
 using HighscoreService.Sdk.Models.Highscores.Responses;
+using HighscoreService.Sdk.Models.Statistics.Requests;
 using HighscoreService.Sdk.Models.Statistics.Responses;
 
 /// <summary>
@@ -91,6 +92,57 @@ public sealed class StubHighscoreServiceClient : IHighscoreServiceClient
                         HourlyTrend: [],
                         PerGame: [],
                         PerScreen: []));
+        }
+
+        /// <inheritdoc />
+        public Task<GameAnalyticsResponse> GetGameAnalyticsAsync(
+                Guid gameId,
+                GameAnalyticsQueryRequest query,
+                CancellationToken cancellationToken = default)
+        {
+                return Task.FromResult(result: new GameAnalyticsResponse(
+                        GameId: gameId,
+                        FromUtc: query.From,
+                        ToUtc: query.To,
+                        MinAge: query.MinAge,
+                        MaxAge: query.MaxAge,
+                        MaxScore: query.MaxScore,
+                        TotalPlays: 0,
+                        Top10Count: 0,
+                        Top10Percent: 0,
+                        FirstPlaceCount: 0,
+                        FirstPlacePercent: 0,
+                        MaxScoreCount: 0,
+                        MaxScorePercent: 0,
+                        AverageScore: 0,
+                        BelowZeroCount: 0,
+                        AboveMaxScoreCount: 0,
+                        ScoreDistribution: [],
+                        ItemStatistics: [],
+                        AgeGroups: []));
+        }
+
+        /// <inheritdoc />
+        public Task<TopRankSummaryResponse> GetTopRankSummaryAsync(
+                Guid gameId,
+                int topN,
+                TopRankSummaryQueryRequest? query = null,
+                CancellationToken cancellationToken = default)
+        {
+                return Task.FromResult(result: new TopRankSummaryResponse(
+                        GameId: gameId,
+                        TopN: topN,
+                        FromUtc: query?.From,
+                        ToUtc: query?.To,
+                        MinAge: query?.MinAge,
+                        MaxAge: query?.MaxAge,
+                        TotalPlays: 0,
+                        WithinTopNCount: 0,
+                        WithinTopNPercent: 0,
+                        OutsideTopNCount: 0,
+                        OutsideTopNPercent: 0,
+                        FirstPlaceCount: 0,
+                        FirstPlacePercent: 0));
         }
 
         /// <inheritdoc />
