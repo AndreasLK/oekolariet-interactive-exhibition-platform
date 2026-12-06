@@ -40,6 +40,7 @@ using (IServiceScope scope = app.Services.CreateScope())
                 try
                 {
                         await dbContext.Database.EnsureCreatedAsync();
+                        await dbContext.EnsureSchemaUpgradesAsync(CancellationToken.None);
                         break;
                 }
                 catch when (attempt < MAX_ATTEMPTS)
@@ -87,6 +88,8 @@ app.MapRecordHighscore();
 app.MapQueryHighscores();
 app.MapDeleteHighscores();
 app.MapHighscoreStatistics();
+app.MapGameAnalytics();
+app.MapTopRankSummary();
 app.MapHubSyncEndpoints();
 app.MapScreenEnrollmentEndpoints();
 
