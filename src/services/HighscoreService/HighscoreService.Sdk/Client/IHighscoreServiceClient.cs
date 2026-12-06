@@ -1,5 +1,6 @@
 using HighscoreService.Sdk.Models.Highscores.Requests;
 using HighscoreService.Sdk.Models.Highscores.Responses;
+using HighscoreService.Sdk.Models.Statistics.Requests;
 using HighscoreService.Sdk.Models.Statistics.Responses;
 
 namespace HighscoreService.Sdk.Client
@@ -37,6 +38,32 @@ namespace HighscoreService.Sdk.Client
                 /// <returns>The aggregated statistics report.</returns>
                 public Task<HighscoreStatisticsResponse> GetStatisticsAsync(
                         HighscoreQueryRequest query,
+                        CancellationToken cancellationToken = default);
+
+                /// <summary>
+                /// Retrieves strictly numeric per-game analytics for <paramref name="gameId"/>.
+                /// </summary>
+                /// <param name="gameId">Identifier of the game to analyze.</param>
+                /// <param name="query">Period, age, and theoretical max-score parameters.</param>
+                /// <param name="cancellationToken">Cancellation token.</param>
+                /// <returns>The aggregated single-game numeric analytics response.</returns>
+                public Task<GameAnalyticsResponse> GetGameAnalyticsAsync(
+                        Guid gameId,
+                        GameAnalyticsQueryRequest query,
+                        CancellationToken cancellationToken = default);
+
+                /// <summary>
+                /// Retrieves dynamic Top-N scoreboard inclusion and miss percentages for <paramref name="gameId"/>.
+                /// </summary>
+                /// <param name="gameId">Identifier of the game to evaluate.</param>
+                /// <param name="topN">Customizable scoreboard cutoff (e.g. 5, 10, 20).</param>
+                /// <param name="query">Optional period and age filters.</param>
+                /// <param name="cancellationToken">Cancellation token.</param>
+                /// <returns>The dynamic Top-N scoreboard summary response.</returns>
+                public Task<TopRankSummaryResponse> GetTopRankSummaryAsync(
+                        Guid gameId,
+                        int topN,
+                        TopRankSummaryQueryRequest? query = null,
                         CancellationToken cancellationToken = default);
 
                 /// <summary>
