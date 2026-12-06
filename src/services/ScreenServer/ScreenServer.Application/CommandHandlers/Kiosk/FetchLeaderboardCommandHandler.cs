@@ -10,6 +10,10 @@ using ScreenServer.Facade.Dtos;
 /// <summary>
 /// Handles the <c>FetchLeaderboard</c> kiosk host command by querying ranked scores and updating <c>DataSources</c>.
 /// </summary>
+/// <remarks>
+/// WHY: Forwards optional <c>rollingWindowHours</c>/<c>lastHours</c> and <c>topN</c> directly from the
+/// EditorService-published UI payload so ScreenServer never hardcodes scoreboard sizing or window rules.
+/// </remarks>
 public sealed class FetchLeaderboardCommandHandler : IKioskCommandHandler
 {
         private readonly ILeaderboardQueryService _leaderboardService;
@@ -46,8 +50,12 @@ public sealed class FetchLeaderboardCommandHandler : IKioskCommandHandler
         {
                 // Fall back to DefaultGameId when the JSON layout does not specify a per-screen gameId.
                 Guid gameId = CommandPayloadReader.ResolveGameId(payload: payload, defaultGameId: this._options.Value.DefaultGameId);
+                int? rollingWindowHours = CommandPayloadReader.ResolveRollingWindowHours(payload: payload);
+                int? leaderboardSize = CommandPayloadReader.ResolveLeaderboardSize(payload: payload);
                 IReadOnlyList<IReadOnlyDictionary<string, object>> leaderboard = await this._leaderboardService.LoadLeaderboardAsync(
                         gameId: gameId,
+                        lastHours: rollingWindowHours,
+                        pageSize: leaderboardSize,
                         cancellationToken: cancellationToken);
 
                 // Push both the live connectivity flag and the refreshed leaderboard collection back to JsonUiRenderer.
