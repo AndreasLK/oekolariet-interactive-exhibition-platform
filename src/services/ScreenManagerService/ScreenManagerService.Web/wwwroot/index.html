@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>ScreenManager</title>
+        <base href="/" />
+        <link rel="stylesheet" href="_content/ALKsPersonalUI/personal-ui.css" />
+        <link rel="stylesheet" href="ScreenManagerService.Web.styles.css" />
+        <style>
+                /* Reset default browser body margins and match the dark ALKsPersonalUI scaffold background during WASM boot. */
+                html, body {
+                        margin: 0;
+                        padding: 0;
+                        min-height: 100vh;
+                        background-color: #18181b;
+                        color: #ffffff;
+                        font-family: sans-serif;
+                }
+
+                .initial-loader-backdrop {
+                        min-height: 100vh;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        background-color: #18181b;
+                        color: #a1a1aa;
+                        font-size: 0.9rem;
+                        letter-spacing: 0.05em;
+                }
+        </style>
+</head>
+
+<body>
+        <div id="app">
+                <div class="initial-loader-backdrop" role="status" aria-live="polite">
+                        Loading ScreenManager...
+                </div>
+        </div>
+        <div id="blazor-error-ui" style="display: none; position: fixed; inset: auto 0 0 0; z-index: 1000; padding: 0.75rem 1.25rem; background: #b91c1c; color: #ffffff; font-family: sans-serif;">
+                An unexpected error occurred in ScreenManager.
+                <a href="." style="color: #ffffff; text-decoration: underline; margin-left: 0.75rem;">Reload</a>
+        </div>
+        <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>
+

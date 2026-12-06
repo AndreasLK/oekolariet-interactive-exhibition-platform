@@ -1,0 +1,128 @@
+@using ContentService.Sdk.Clients
+@using ContentService.Sdk.Exceptions
+
+@* "Skabelon" for the game: the stage's look, chosen in ContentService.
+   EditorService only saves the template's id, so the name is read from ContentService here.
+   Choosing goes UP to the page, which opens ContentService's picker and saves the choice. *@
+<CollapsibleSection Title="Skabelon">
+    <Summary>@this.SummaryText</Summary>
+    <ChildContent>
+        <Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+            <span class="message">@this.DescriptionText</span>
+            <ActionButton Text="Vælg skabelon…"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          OnClick="@this.OnChooseTemplate" />
+        </Column>
+    </ChildContent>
+</CollapsibleSection>
+
+@code {
+    // The name of the chosen template, read from ContentService. Null until it is loaded.
+    private string? _templateName;
+
+    // True if ContentService could not be reached or did not know the template.
+    private bool _loadFailed;
+
+    // The id we last loaded the name for, so ContentService is only asked when the choice changes.
+    private Guid? _loadedTemplateId;
+
+    /// <summary>Reads templates from ContentService. Only reading happens here.</summary>
+    [Inject]
+    private IContentServiceTemplateClient TemplateClient { get; set; } = default!;
+
+    /// <summary>The chosen template's id, or null. Comes DOWN from the panel.</summary>
+    [Parameter]
+    public Guid? TemplateId { get; set; }
+
+    /// <summary>"Vælg skabelon…" was clicked. Goes UP; the page opens the picker.</summary>
+    [Parameter]
+    public EventCallback OnChooseTemplate { get; set; }
+
+    // Shown in the closed section.
+    private string SummaryText
+    {
+        get
+        {
+            if (this.TemplateId is null)
+            {
+                return "Standard";
+            }
+
+            if (this._templateName is not null)
+            {
+                return this._templateName;
+            }
+
+            if (this._loadFailed)
+            {
+                return "Valgt";
+            }
+
+            return "Henter…";
+        }
+    }
+
+    // Shown in the open section, above the button.
+    private string DescriptionText
+    {
+        get
+        {
+            if (this.TemplateId is null)
+            {
+                return "Ingen skabelon valgt. Spillet vises med standardudseendet.";
+            }
+
+            if (this._templateName is not null)
+            {
+                return $"Stagen bruger skabelonen \"{this._templateName}\".";
+            }
+
+            if (this._loadFailed)
+            {
+                return "Skabelonen kunne ikke hentes fra ContentService.";
+            }
+
+            return "Henter skabelon…";
+        }
+    }
+
+    /// <summary>
+    /// Loads the template's name when a new template is chosen. Not on every render.
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        // 1. Same template as last time: the name is already loaded.
+        if (this.TemplateId == this._loadedTemplateId)
+        {
+            return;
+        }
+
+        // 2. A new choice (or none): forget the old name.
+        this._loadedTemplateId = this.TemplateId;
+        this._templateName = null;
+        this._loadFailed = false;
+
+        if (this.TemplateId is not Guid templateId)
+        {
+            return;
+        }
+
+        // 3. Ask ContentService for the name.
+        try
+        {
+            ContentTemplateResponse template = await this.TemplateClient.GetTemplateAsync(templateId: templateId);
+            this._templateName = template.Name;
+        }
+        catch (HttpRequestException)
+        {
+            // ContentService is not running, or the browser was not allowed to call it (CORS).
+            this._loadFailed = true;
+        }
+        catch (ContentServiceApiException)
+        {
+            // ContentService answered with an error, e.g. the template was deleted.
+            this._loadFailed = true;
+        }
+    }
+}

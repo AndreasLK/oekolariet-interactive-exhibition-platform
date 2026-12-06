@@ -27,11 +27,16 @@ namespace ScreenManagerService.Sdk.Models.Screens.Requests;
 /// Indicates whether the screen is currently idle and ready to accept disruptive changes (<see langword="true"/>)
 /// or busy mid-session (<see langword="false"/>). Defaults to <see langword="true"/> when omitted.
 /// </param>
+/// <param name="KioskPort">
+/// Optional HTTP port where the screen's Kiosk UI is exposed; when <paramref name="ReachableBaseUrl"/> is omitted,
+/// ScreenManager combines the observed remote IP with this port to populate <c>ReachableBaseUrl</c>.
+/// </param>
 public sealed record RecordScreenHeartbeatRequest(
         string? LocalIpAddress,
         string? ReachableBaseUrl,
         string? AppVersion,
         ScreenSpecsContract? Specs,
         IReadOnlyList<Guid>? AcknowledgedCommandIds,
-        bool CanAcceptChanges = true);
+        bool CanAcceptChanges = true,
+        int? KioskPort = null);
 

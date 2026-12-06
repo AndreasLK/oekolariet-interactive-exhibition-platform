@@ -1,5 +1,6 @@
 using EditorService.Application.Interfaces.Queries.SortingGames;
 using EditorService.Domain.Entities.SortingGames;
+using EditorService.Facade.DTOs.Games;
 using EditorService.Facade.DTOs.SortingGames;
 using EditorService.Facade.DTOs.SortingGames.CategoryItems;
 using EditorService.Facade.DTOs.SortingGames.CategoryRecievers;
@@ -45,8 +46,19 @@ namespace EditorService.Infrastructure.Queries.SortingGames
                                 Title = game.Title,
                                 Status = game.Status.ToString(),
                                 TemplateId = game.TemplateId,
-                                ThemeId = game.ThemeId,
+                                ScreenFormat = game.ScreenFormat.ToString(),
+                                PublishedAt = game.PublishedAt,
+                                ScreenPublications = game.ScreenPublications
+                                        .Select(selector: publication => new ScreenPublicationDto
+                                        {
+                                                ScreenId = publication.ScreenId,
+                                                Outcome = publication.Outcome.ToString(),
+                                                GameVersion = publication.GameVersion,
+                                                SentAt = publication.SentAt
+                                        })
+                                        .ToList(),
                                 DurationSeconds = game.DurationSeconds,
+                                MaxScore = game.CalculateMaxScore(),
                                 CategoryReceivers = game.CategoryReceivers
                                         .Select(selector: receiver => new CategoryReceiverDto
                                         {

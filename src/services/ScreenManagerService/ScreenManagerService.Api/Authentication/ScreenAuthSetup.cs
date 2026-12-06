@@ -18,7 +18,14 @@ namespace ScreenManagerService.Api.Authentication;
 /// authentication scheme that inspects the incoming <c>Authorization</c> header prefix to route <c>Bearer scr_*</c>
 /// tokens to <see cref="ScreenTokenAuthenticationHandler"/> and all other bearer tokens to standard
 /// <see cref="JwtBearerDefaults.AuthenticationScheme"/>.
-/// <para>What we gain (Pros): Admin UI/service callers use standard JWTs while kiosk screens use DB-backed revocable <c>scr_</c> tokens on the same API host without separate base URLs or custom headers. What we lose (Cons): Adds header-prefix routing indirection and couples screen endpoints to a custom scheme selector.</para>
+/// <para>
+/// Token lifecycle: Kiosks enroll anonymously (<c>POST /api/v1/screens/enroll</c>) and receive a one-time
+/// <c>scr_&lt;screenId&gt;.&lt;secret&gt;</c> token while <c>Pending</c>, which is rejected until an administrator
+/// approves the screen. Even when <see cref="ApiConstants.ALLOW_ANONYMOUS_ADMIN_ACCESS_KEY"/> opens
+/// <see cref="POLICY_ADMIN"/> for testing, <see cref="POLICY_SCREEN_ONLY"/> stays enforced so screen endpoints can
+/// still read <c>ClaimTypes.NameIdentifier</c> to verify screen ownership.
+/// </para>
+/// <para>What we gain (Pros): Admin UI/service callers use standard JWTs (or passwordless test access) while kiosk screens use DB-backed revocable <c>scr_</c> tokens on the same API host. What we lose (Cons): Adds header-prefix routing indirection and couples screen endpoints to a custom scheme selector.</para>
 /// </remarks>
 public static class ScreenAuthSetup
 {
@@ -62,6 +69,8 @@ public static class ScreenAuthSetup
         /// <returns>The updated <see cref="IServiceCollection"/> for chaining.</returns>
         public static IServiceCollection AddScreenManagerAuth(this IServiceCollection services, IConfiguration configuration)
         {
+                bool allowAnonymousAdmin = configuration.GetValue<bool>(key: ApiConstants.ALLOW_ANONYMOUS_ADMIN_ACCESS_KEY);
+
                 // Register a policy scheme as the default so ASP.NET Core selects the authentication handler dynamically per request.
                 services.AddAuthentication(defaultScheme: POLICY_SCHEME_NAME)
                         .AddPolicyScheme(authenticationScheme: POLICY_SCHEME_NAME, displayName: "JWT or ScreenToken", configureOptions: options =>
@@ -77,16 +86,28 @@ public static class ScreenAuthSetup
                                                 : JwtBearerDefaults.AuthenticationScheme;
                                 };
                         })
-                        .AddJwtBearer(configureOptions: options => ConfigureJwtBearer(options: options, configuration: configuration))
+                        .AddJwtBearer(configureOptions: options => ConfigureJwtBearer(
+                                options: options,
+                                configuration: configuration,
+                                allowMissingSigningKey: allowAnonymousAdmin))
                         .AddScheme<AuthenticationSchemeOptions, ScreenTokenAuthenticationHandler>(
                                 authenticationScheme: ScreenTokenAuthenticationHandler.SCHEME_NAME,
                                 configureOptions: _ => { });
 
-                // Define separated policies: admins authenticate via the default selector (JWT), whereas screen endpoints
-                // pin explicitly to ScreenToken so even a JWT carrying a forged or external Role="Screen" claim is rejected.
+                // Define separated policies: admins authenticate via the default selector (JWT) unless open test mode is enabled,
+                // whereas screen endpoints pin explicitly to ScreenToken so even a forged JWT Role="Screen" claim is rejected.
                 services.AddAuthorizationBuilder()
                         .AddPolicy(name: POLICY_ADMIN, configurePolicy: policy =>
-                                policy.RequireAuthenticatedUser().RequireAssertion(handler: context => IsAdmin(user: context.User)))
+                        {
+                                if (allowAnonymousAdmin)
+                                {
+                                        // Open test mode: permit all administrative requests without requiring an AuthService JWT.
+                                        policy.RequireAssertion(handler: _ => true);
+                                        return;
+                                }
+
+                                policy.RequireAuthenticatedUser().RequireAssertion(handler: context => IsAdmin(user: context.User));
+                        })
                         .AddPolicy(name: POLICY_SCREEN_ONLY, configurePolicy: policy =>
                                 policy.AddAuthenticationSchemes(ScreenTokenAuthenticationHandler.SCHEME_NAME)
                                         .RequireAuthenticatedUser()
@@ -117,15 +138,21 @@ public static class ScreenAuthSetup
         /// </summary>
         /// <param name="options">The <see cref="JwtBearerOptions"/> instance to populate.</param>
         /// <param name="configuration">Application configuration supplying Base64-encoded <c>Jwt:SigningKey</c>, <c>Jwt:Issuer</c>, and <c>Jwt:Audience</c>.</param>
-        private static void ConfigureJwtBearer(JwtBearerOptions options, IConfiguration configuration)
+        /// <param name="allowMissingSigningKey">Whether to skip signing-key enforcement when open anonymous test mode is active.</param>
+        private static void ConfigureJwtBearer(JwtBearerOptions options, IConfiguration configuration, bool allowMissingSigningKey)
         {
                 string? signingKey = configuration["Jwt:SigningKey"];
                 string? issuer = configuration["Jwt:Issuer"];
                 string? audience = configuration["Jwt:Audience"];
 
-                // Fail closed when Jwt:SigningKey is missing or shorter than 32 bytes so unsigned/forged JWTs are never accepted.
+                // In open test mode without a configured signing key, allow startup without crashing on Jwt:SigningKey.
                 if (string.IsNullOrWhiteSpace(value: signingKey))
                 {
+                        if (allowMissingSigningKey)
+                        {
+                                return;
+                        }
+
                         throw new InvalidOperationException(message: "Jwt:SigningKey must be configured.");
                 }
 

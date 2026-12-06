@@ -40,6 +40,7 @@ using (IServiceScope scope = app.Services.CreateScope())
                 try
                 {
                         await dbContext.Database.EnsureCreatedAsync();
+                        await dbContext.EnsureSchemaUpgradesAsync(CancellationToken.None);
                         break;
                 }
                 catch when (attempt < MAX_ATTEMPTS)
@@ -64,7 +65,11 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+bool enableSwagger = app.Environment.IsDevelopment()
+        || app.Environment.IsStaging()
+        || app.Configuration.GetValue<bool>("Swagger:Enabled");
+
+if (enableSwagger)
 {
         app.MapOpenApi();
         app.UseSwaggerUI(options =>
@@ -83,6 +88,8 @@ app.MapRecordHighscore();
 app.MapQueryHighscores();
 app.MapDeleteHighscores();
 app.MapHighscoreStatistics();
+app.MapGameAnalytics();
+app.MapTopRankSummary();
 app.MapHubSyncEndpoints();
 app.MapScreenEnrollmentEndpoints();
 

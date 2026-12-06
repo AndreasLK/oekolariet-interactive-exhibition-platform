@@ -14,13 +14,17 @@ namespace ScreenManagerService.Api.Endpoints.Screens;
 public static class ApproveScreenEndpoint
 {
         /// <summary>
-        /// Maps the administrator-only screen approval endpoint onto <paramref name="group"/>.
+        /// Maps the screen approval endpoint onto <paramref name="group"/> under <see cref="ScreenAuthSetup.POLICY_ADMIN"/>.
         /// </summary>
+        /// <remarks>
+        /// Enforces admin JWT authorization in production, or permits passwordless test UI calls when
+        /// <see cref="Common.ApiConstants.ALLOW_ANONYMOUS_ADMIN_ACCESS_KEY"/> is enabled.
+        /// </remarks>
         /// <param name="group">The versioned <c>/api/v1/screens</c> route group.</param>
-        /// <returns>A <see cref="RouteHandlerBuilder"/> requiring <see cref="ScreenAuthSetup.POLICY_ADMIN"/>.</returns>
+        /// <returns>A <see cref="RouteHandlerBuilder"/> configured with <see cref="ScreenAuthSetup.POLICY_ADMIN"/>.</returns>
         public static RouteHandlerBuilder Map(RouteGroupBuilder group)
         {
-                // Only administrators may promote a Pending or Revoked screen to Approved.
+                // Enforce the shared admin policy (which permits anonymous test access when Auth:AllowAnonymousAdminAccess is enabled).
                 return group.MapPost(pattern: "/{id:guid}/approve", handler: HandleAsync)
                         .RequireAuthorization(policyNames: ScreenAuthSetup.POLICY_ADMIN)
                         .Produces<ScreenResponse>(statusCode: StatusCodes.Status200OK);

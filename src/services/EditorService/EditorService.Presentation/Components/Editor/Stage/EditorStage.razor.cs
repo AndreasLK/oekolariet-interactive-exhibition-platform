@@ -1,3 +1,4 @@
+using EditorService.Sdk.Games;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses.Layout;
@@ -71,6 +72,34 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 /// <summary>The game duration in seconds, shown in the top bar. Comes DOWN from the page.</summary>
                 [Parameter]
                 public int DurationSeconds { get; set; }
+
+                /// <summary>The game's screen format, e.g. "Portrait9x16". Comes DOWN from the page.</summary>
+                [Parameter]
+                public string ScreenFormat { get; set; } = ScreenFormats.LANDSCAPE_16X9;
+
+                // The CSS class that gives the frame the shape of the screen (see the CSS).
+                private string FrameClass
+                {
+                        get
+                        {
+                                if (this.ScreenFormat == ScreenFormats.PORTRAIT_9X16)
+                                {
+                                        return "frame portrait";
+                                }
+
+                                if (this.ScreenFormat == ScreenFormats.STANDARD_4X3)
+                                {
+                                        return "frame standard";
+                                }
+
+                                if (this.ScreenFormat == ScreenFormats.SQUARE_1X1)
+                                {
+                                        return "frame square";
+                                }
+
+                                return "frame";
+                        }
+                }
 
                 /// <summary>Where to draw a category: the dragged position while it is dragged, else the saved one.</summary>
                 private PositionResponse PositionFor(CategoryReceiverResponse receiver)

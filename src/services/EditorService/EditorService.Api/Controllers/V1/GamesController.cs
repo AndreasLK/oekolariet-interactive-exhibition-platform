@@ -25,7 +25,7 @@ namespace EditorService.Api.Controllers.V1
                 private readonly ICreateSortingGameCommandHandler _createSortingGame;
                 private readonly IRenameGameCommandHandler _renameGame;
                 private readonly IUpdateGameTemplateCommandHandler _updateGameTemplate;
-                private readonly IUpdateGameThemeCommandHandler _updateGameTheme;
+                private readonly IChangeScreenFormatCommandHandler _changeScreenFormat;
                 private readonly IPublishGameCommandHandler _publishGame;
                 private readonly IDeleteGameCommandHandler _deleteGame;
                 private readonly IGameQueries _gameQueries;
@@ -37,19 +37,20 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="createSortingGame">Creates sorting games.</param>
                 /// <param name="renameGame">Renames games.</param>
                 /// <param name="updateGameTemplate">Updates game templates.</param>
-                /// <param name="updateGameTheme">Updates game themes.</param>
+                /// <param name="changeScreenFormat">Changes the screen format of games.</param>
                 /// <param name="publishGame">Publishes games.</param>
                 /// <param name="deleteGame">Deletes games.</param>
                 /// <param name="gameQueries">Provides queries for retrieving game information.</param>
                 public GamesController(ICreateSortingGameCommandHandler createSortingGame,
                                        IRenameGameCommandHandler renameGame, IUpdateGameTemplateCommandHandler updateGameTemplate,
-                                       IUpdateGameThemeCommandHandler updateGameTheme, IPublishGameCommandHandler publishGame,
+                                       IChangeScreenFormatCommandHandler changeScreenFormat,
+                                       IPublishGameCommandHandler publishGame,
                                        IDeleteGameCommandHandler deleteGame, IGameQueries gameQueries)
                 {
                         this._createSortingGame = createSortingGame;
                         this._renameGame = renameGame;
                         this._updateGameTemplate = updateGameTemplate;
-                        this._updateGameTheme = updateGameTheme;
+                        this._changeScreenFormat = changeScreenFormat;
                         this._publishGame = publishGame;
                         this._deleteGame = deleteGame;
                         this._gameQueries = gameQueries;
@@ -166,61 +167,73 @@ namespace EditorService.Api.Controllers.V1
                 }
 
                 /// <summary>
-                /// Changes the theme of a game.
-                /// When an employee picks colors and look for the game, this endpoint saves the choice.
-                /// The game must be in draft, and the employee must hold the edit lock,
-                /// so two people cannot change the same game at the same time.
-                /// Nothing is sent back, because the frontend already knows which theme it chose.
+                /// Changes the shape of the screen a game is made for.
+                /// When an employee makes a game for a standing or square screen, this endpoint saves the choice.
+                /// Positions stay the same, because they are in percent. The employee must hold the edit lock.
+                /// Nothing is sent back; the editor loads the game again.
                 /// </summary>
                 /// <remarks>
-                /// 204 when the theme is changed. 400 when the theme id is not valid.
+                /// 204 when the format is changed. 400 when the format is not one of "Landscape16x9", "Portrait9x16", "Standard4x3" or "Square1x1".
                 /// 404 when the game does not exist. 409 when the lock token is wrong or the game was saved by someone else in the meantime.
                 /// 423 when another employee holds the lock.
                 /// </remarks>
                 /// <param name="gameId">The unique identifier of the game.</param>
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
-                /// <param name="request">The new theme.</param>
+                /// <param name="request">The new screen format.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
-                /// <returns>No content when the theme is changed.</returns>
-                [HttpPut(template: "{gameId:guid}/theme")]
-                [EndpointSummary(summary: "Opdaterer et eksisterende spil med et nyt tema")]
+                /// <returns>No content when the format is changed.</returns>
+                [HttpPut(template: "{gameId:guid}/screen-format")]
+                [EndpointSummary(summary: "Ændrer skærmformatet for et spil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
+                [ProducesResponseType(statusCode: StatusCodes.Status400BadRequest)]
                 [ProducesResponseType(statusCode: StatusCodes.Status404NotFound)]
                 [ProducesResponseType(statusCode: StatusCodes.Status409Conflict)]
-                public async Task<ActionResult> UpdateGameThemeAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] UpdateGameThemeRequest request, CancellationToken cancellationToken)
+                [ProducesResponseType(statusCode: StatusCodes.Status423Locked)]
+                public async Task<ActionResult> ChangeScreenFormatAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] ChangeScreenFormatRequest request, CancellationToken cancellationToken)
                 {
-                        await this._updateGameTheme.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
+                        await this._changeScreenFormat.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
                         return this.NoContent();
                 }
 
                 /// <summary>
-                /// Publishes a game, so it can be shown in the exhibition.
-                /// When an employee clicks "Publish", the domain first checks that the game is ready:
+                /// Publishes a game and sends it to the chosen exhibition screens.
+                /// When an employee clicks "Udgiv", the domain first checks that the game is ready:
                 /// it must have a template, at least one category receiver and at least one category item.
                 /// The employee must hold the edit lock, because publishing changes the game.
-                /// The game is sent back, because its status changes from Draft to Published
-                /// and the frontend must show the new status right away.
+                /// The game is saved as published before it is sent, so it stays published even if a screen is down.
+                /// The game and the result for each chosen screen are sent back, so the editor can show
+                /// the new status and a message for each screen.
                 /// </summary>
                 /// <remarks>
-                /// 200 when the game is published. 400 when the game is not ready to be published.
-                /// 404 when the game does not exist. 409 when the lock token is wrong or the game was saved by someone else in the meantime.
+                /// 200 when the game is published, also if some screens did not get it.
+                /// Each screen gets one outcome: Delivered (shows it now), Queued (busy, shown after the round),
+                /// Offline, NotApproved, NotFound or Failed (e.g. ScreenManager did not answer).
+                /// 400 when the game is not ready to be published, or the list of screens is missing.
+                /// 404 when the game does not exist.
+                /// 409 when the lock token is wrong or the game was saved by someone else in the meantime.
                 /// 423 when another employee holds the lock.
                 /// </remarks>
                 /// <param name="gameId">The unique identifier of the game to publish.</param>
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
+                /// <param name="request">The screens to publish to.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
-                /// <returns>The published game.</returns>
+                /// <returns>The published game and the result for each screen.</returns>
                 [HttpPost(template: "{gameId:guid}/publish")]
-                [EndpointSummary(summary: "Publicerer et eksisterende spil")]
+                [EndpointSummary(summary: "Publicerer et spil og sender det til de valgte skærme")]
                 [ProducesResponseType(statusCode: StatusCodes.Status200OK)]
                 [ProducesResponseType(statusCode: StatusCodes.Status400BadRequest)]
                 [ProducesResponseType(statusCode: StatusCodes.Status404NotFound)]
                 [ProducesResponseType(statusCode: StatusCodes.Status409Conflict)]
                 [ProducesResponseType(statusCode: StatusCodes.Status423Locked)]
-                public async Task<ActionResult<GameResponse>> PublishGameAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, CancellationToken cancellationToken)
+                public async Task<ActionResult<PublishResultResponse>> PublishGameAsync(
+                        Guid gameId,
+                        [FromHeader(Name = "X-Lock-Token")] Guid lockToken,
+                        [FromBody] PublishGameRequest request,
+                        CancellationToken cancellationToken)
                 {
-                        GameDto game = await this._publishGame.HandleAsync(command: new PublishGameCommand(GameId: gameId, LockToken: lockToken, ActorId: this.ActorId), cancellationToken: cancellationToken);
-                        return this.Ok(value: GameMapper.ToResponse(dto: game));
+                        PublishGameCommand command = GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId);
+                        PublishResultDto result = await this._publishGame.HandleAsync(command: command, cancellationToken: cancellationToken);
+                        return this.Ok(value: GameMapper.ToResponse(dto: result));
                 }
 
                 /// <summary>

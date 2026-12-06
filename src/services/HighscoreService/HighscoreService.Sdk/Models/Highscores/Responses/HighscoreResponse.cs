@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HighscoreService.Sdk.Models.Highscores.Responses
 {
         /// <summary>
@@ -12,6 +14,8 @@ namespace HighscoreService.Sdk.Models.Highscores.Responses
                 Guid GameId,
                 DateTimeOffset PlayedAtUtc,
                 int? RankingAtTimeOfScoring,
-                bool IsTimedOut);
+                bool IsTimedOut,
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+                IReadOnlyList<ItemThrowResponse>? ItemThrows = null);
 }
 

@@ -163,5 +163,16 @@ public interface IScreenManagerEndpoints
                 Guid id,
                 Guid commandId,
                 CancellationToken cancellationToken = default);
+
+        /// <summary>Sends <c>GET /api/v1/screens/{id}/assets/{imageId}</c> to stream an allowlisted image asset.</summary>
+        /// <param name="id">Authenticated screen identifier.</param>
+        /// <param name="imageId">Allowlisted ContentService image identifier.</param>
+        /// <param name="cancellationToken">Token used to cancel the HTTP call.</param>
+        /// <returns>Raw <see cref="HttpResponseMessage"/> for streaming and bounded error mapping.</returns>
+        [Get(path: "/api/v1/screens/{id}/assets/{imageId}")]
+        public Task<HttpResponseMessage> GetScreenAssetAsync(
+                Guid id,
+                Guid imageId,
+                CancellationToken cancellationToken = default);
 }
 

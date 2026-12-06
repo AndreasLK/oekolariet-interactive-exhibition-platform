@@ -1,11 +1,12 @@
 /* The visitor's top bar. The stage is the visitor's screen, so it keeps its own colors.
-   Heights are percent of the screen's height; text sizes follow the screen's width (cqw). */
+   All sizes follow the screen's shorter side (cqmin), so the bar looks the same on a wide, tall or square screen.
+   On a 16:9 screen the sizes are the same as before. */
 .bar {
-        flex: 0 0 12%;
+        flex: 0 0 12cqmin;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 2cqw;
+        padding: 0 3.6cqmin;
         background: #1E4634;
         color: #FFFFFF;
 }
@@ -13,7 +14,7 @@
 .title-group {
         display: flex;
         align-items: center;
-        gap: 1.2cqw;
+        gap: 2.1cqmin;
 }
 
 /* The round arrow in a rounded square, like in the mockup. */
@@ -21,33 +22,33 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 3.4cqw;
-        height: 3.4cqw;
+        width: 6cqmin;
+        height: 6cqmin;
         border: 2px solid rgba(255, 255, 255, 0.6);
         border-radius: 8px;
-        font-size: 2cqw;
+        font-size: 3.6cqmin;
 }
 
 .title {
         font-weight: 700;
-        font-size: 2.4cqw;
+        font-size: 4.3cqmin;
 }
 
 .stats {
         display: flex;
         align-items: center;
-        gap: 2cqw;
+        gap: 3.6cqmin;
 }
 
 /* The thin line between TID and POINT. */
 .divider {
         width: 1px;
-        height: 2.4cqw;
+        height: 4.3cqmin;
         background: rgba(255, 255, 255, 0.3);
 }
 
 /* The yellow-black warning stripe under the bar. */
 .stripe {
-        flex: 0 0 1.5%;
+        flex: 0 0 1.5cqmin;
         background: repeating-linear-gradient(-45deg, #F2C94C 0 10px, #1F2A24 10px 20px);
 }

@@ -1,7 +1,9 @@
 using System.Data.Common;
+using HighscoreService.Application.Common;
 using HighscoreService.Domain.Common;
 using HighscoreService.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace HighscoreService.Screen.Infrastructure.Persistence
 {
@@ -61,6 +63,67 @@ namespace HighscoreService.Screen.Infrastructure.Persistence
                         }
                 }
 
+                /// <summary>
+                /// Applies idempotent schema upgrades for existing Screen SQLite databases initialized via <c>EnsureCreatedAsync</c>.
+                /// </summary>
+                /// <remarks>
+                /// WHY: <c>EnsureCreatedAsync</c> is a no-op when a Screen SQLite file already exists on disk,
+                /// so missing columns must be checked via <c>PRAGMA table_info</c> and added idempotently at startup.
+                /// </remarks>
+                /// <param name="cancellationToken">Cancellation token.</param>
+                public async Task EnsureSchemaUpgradesAsync(CancellationToken cancellationToken)
+                {
+                        if (!this.Database.IsSqlite())
+                        {
+                                return;
+                        }
+
+                        await this.Database.OpenConnectionAsync(cancellationToken: cancellationToken);
+                        try
+                        {
+                                DbConnection connection = this.Database.GetDbConnection();
+                                bool hasColumn = await HasColumnAsync(
+                                        connection: connection,
+                                        tableName: "Highscores",
+                                        columnName: "ItemThrowsJson",
+                                        cancellationToken: cancellationToken);
+
+                                if (hasColumn)
+                                {
+                                        return;
+                                }
+
+                                await using DbCommand alterCmd = connection.CreateCommand();
+                                alterCmd.CommandText = "ALTER TABLE Highscores ADD COLUMN ItemThrowsJson TEXT NULL;";
+                                await alterCmd.ExecuteNonQueryAsync(cancellationToken: cancellationToken);
+                        }
+                        finally
+                        {
+                                await this.Database.CloseConnectionAsync();
+                        }
+                }
+
+                private static async Task<bool> HasColumnAsync(
+                        DbConnection connection,
+                        string tableName,
+                        string columnName,
+                        CancellationToken cancellationToken)
+                {
+                        await using DbCommand pragmaCmd = connection.CreateCommand();
+                        pragmaCmd.CommandText = $"PRAGMA table_info('{tableName}');";
+                        await using DbDataReader reader = await pragmaCmd.ExecuteReaderAsync(cancellationToken: cancellationToken);
+                        int nameOrdinal = reader.GetOrdinal(name: "name");
+                        while (await reader.ReadAsync(cancellationToken: cancellationToken))
+                        {
+                                if (string.Equals(a: reader.GetString(ordinal: nameOrdinal), b: columnName, comparisonType: StringComparison.OrdinalIgnoreCase))
+                                {
+                                        return true;
+                                }
+                        }
+
+                        return false;
+                }
+
                 /// <inheritdoc />
                 protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
                 {
@@ -85,6 +148,16 @@ namespace HighscoreService.Screen.Infrastructure.Persistence
                                 entity.Property(e => e.Id).ValueGeneratedNever();
                                 entity.Property(e => e.Name).HasMaxLength(DomainConstants.MAX_PLAYER_NAME_LENGTH);
                                 entity.Property(e => e.SenderMacAddress).HasMaxLength(DomainConstants.MAC_ADDRESS_LENGTH).IsRequired();
+                                entity.Property(e => e.ItemThrows)
+                                        .HasColumnName("ItemThrowsJson")
+                                        .IsRequired(false)
+                                        .HasConversion(
+                                                convertToProviderExpression: v => HighscoreItemThrowCodec.Serialize(v),
+                                                convertFromProviderExpression: json => HighscoreItemThrowCodec.Deserialize(json))
+                                        .Metadata.SetValueComparer(new ValueComparer<IReadOnlyList<HighscoreItemThrow>>(
+                                                equalsExpression: (left, right) => HighscoreItemThrowCodec.AreEqual(left, right),
+                                                hashCodeExpression: v => HighscoreItemThrowCodec.ComputeHashCode(v),
+                                                snapshotExpression: v => HighscoreItemThrowCodec.Snapshot(v)));
                                 entity.HasIndex(e => new { e.GameId, e.IsDeleted, e.PlayedAtUtc, e.Score });
                                 entity.HasIndex(e => e.SyncSequence);
                         });

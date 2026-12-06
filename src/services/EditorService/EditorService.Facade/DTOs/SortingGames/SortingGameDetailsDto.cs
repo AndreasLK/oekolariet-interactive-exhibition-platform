@@ -1,3 +1,4 @@
+using EditorService.Facade.DTOs.Games;
 using EditorService.Facade.DTOs.SortingGames.CategoryItems;
 using EditorService.Facade.DTOs.SortingGames.CategoryRecievers;
 using System;
@@ -23,8 +24,14 @@ namespace EditorService.Facade.DTOs.SortingGames
                 /// <summary>The chosen template in Content Service, or null.</summary>
                 public Guid? TemplateId { get; init; }
 
-                /// <summary>The chosen theme in Content Service, or null.</summary>
-                public Guid? ThemeId { get; init; }
+                /// <summary>The shape of the screen the game is made for, e.g. "Landscape16x9".</summary>
+                public required string ScreenFormat { get; init; }
+
+                /// <summary>When the game was last published (the newest version), or null if never.</summary>
+                public DateTimeOffset? PublishedAt { get; init; }
+
+                /// <summary>The screens the game has been sent to, with the version each one got.</summary>
+                public required IReadOnlyList<ScreenPublicationDto> ScreenPublications { get; init; }
 
                 /// <summary>All categories in the game.</summary>
                 public required IReadOnlyList<CategoryReceiverDto> CategoryReceivers { get; init; }
@@ -34,5 +41,8 @@ namespace EditorService.Facade.DTOs.SortingGames
 
                 /// <summary>How long one round of the game lasts, in seconds.</summary>
                 public required int DurationSeconds { get; init; }
+
+                /// <summary>The highest score a player can get, from the domain's rule.</summary>
+                public required int MaxScore { get; init; }
         }
 }

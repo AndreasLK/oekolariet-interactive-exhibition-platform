@@ -22,16 +22,37 @@ public sealed class ScreenManagerApiWebApplicationFactory : WebApplicationFactor
         /// <summary>Internal API key configured for <c>/auth/validate</c> tests.</summary>
         public const string TEST_INTERNAL_API_KEY = "test-internal-api-key";
 
+        /// <summary>
+        /// SQL Server Testcontainers connection string injected into the test host.
+        /// </summary>
         private readonly string _connectionString;
+
+        /// <summary>
+        /// Optional sub-path prefix (e.g., <c>/screen-manager</c>) passed to <c>UsePathBase</c>.
+        /// </summary>
         private readonly string? _pathBase;
+
+        /// <summary>
+        /// Controls whether <c>Auth:AllowAnonymousAdminAccess</c> is enabled for the test host instance.
+        /// </summary>
+        private readonly bool _allowAnonymousAdminAccess;
 
         /// <summary>
         /// Initializes a new instance of <see cref="ScreenManagerApiWebApplicationFactory"/>.
         /// </summary>
-        public ScreenManagerApiWebApplicationFactory(string connectionString, string? pathBase = null)
+        /// <param name="connectionString">SQL Server connection string for the isolated test database.</param>
+        /// <param name="pathBase">Optional URL <c>PathBase</c> prefix for reverse-proxy routing tests.</param>
+        /// <param name="allowAnonymousAdminAccess">
+        /// Whether to enable passwordless admin test mode; defaults to <see langword="false"/> so strict JWT tests remain isolated.
+        /// </param>
+        public ScreenManagerApiWebApplicationFactory(
+                string connectionString,
+                string? pathBase = null,
+                bool allowAnonymousAdminAccess = false)
         {
                 this._connectionString = connectionString;
                 this._pathBase = pathBase;
+                this._allowAnonymousAdminAccess = allowAnonymousAdminAccess;
                 this.TimeProvider = new FixedTimeProvider();
         }
 
@@ -68,6 +89,9 @@ public sealed class ScreenManagerApiWebApplicationFactory : WebApplicationFactor
                                 ["Jwt:Issuer"] = "Oekolariet.Test",
                                 ["Jwt:Audience"] = "Oekolariet.Platform",
                                 ["ScreenManager:InternalApiKey"] = TEST_INTERNAL_API_KEY,
+                                // Override appsettings.Development.json open defaults so strict auth/CORS tests stay isolated unless opted in.
+                                ["Auth:AllowAnonymousAdminAccess"] = this._allowAnonymousAdminAccess ? "true" : "false",
+                                ["Cors:AllowAnyOrigin"] = "false",
                                 ["PathBase"] = this._pathBase
                         };
                         config.AddInMemoryCollection(initialData: values);

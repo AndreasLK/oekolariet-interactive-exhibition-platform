@@ -44,9 +44,11 @@ namespace HighscoreService.Application.QueryHandlers
                                 utcNow: this._timeProvider.GetUtcNow(),
                                 cancellationToken: cancellationToken);
 
+                        // Trade-off: Strip ItemThrows from public leaderboard projections (still stored and synced intact)
+                        // so kiosk display responses stay lightweight and free of per-item throw telemetry.
                         IReadOnlyList<HighscoreDto> items =
                         [
-                                .. paged.Items.Select(HighscoreDtoMapper.ToDto)
+                                .. paged.Items.Select(selector: entity => HighscoreDtoMapper.ToDto(entity: entity) with { ItemThrows = null })
                         ];
 
                         return new PagedDto<HighscoreDto>(

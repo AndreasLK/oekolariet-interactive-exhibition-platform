@@ -39,10 +39,28 @@ namespace EditorService.Api.Mapper
                         return new UpdateGameTemplateCommand(GameId: gameId, LockToken: lockToken, TemplateId: request.TemplateId, ActorId: actorId);
                 }
 
-                /// <summary>Turns a theme request into a command.</summary>
-                public static UpdateGameThemeCommand ToCommand(UpdateGameThemeRequest request, Guid gameId, Guid lockToken, string actorId)
+                /// <summary>Turns a screen format request into a command.</summary>
+                public static ChangeScreenFormatCommand ToCommand(ChangeScreenFormatRequest request, Guid gameId, Guid lockToken, string actorId)
                 {
-                        return new UpdateGameThemeCommand(GameId: gameId, LockToken: lockToken, ThemeId: request.ThemeId, ActorId: actorId);
+                        return new ChangeScreenFormatCommand(GameId: gameId, LockToken: lockToken, ScreenFormat: request.ScreenFormat, ActorId: actorId);
+                }
+
+                /// <summary>Turns a publish request into a command.</summary>
+                public static PublishGameCommand ToCommand(PublishGameRequest request, Guid gameId, Guid lockToken, string actorId)
+                {
+                        return new PublishGameCommand(GameId: gameId, LockToken: lockToken, ActorId: actorId, ScreenIds: request.ScreenIds);
+                }
+
+                /// <summary>Turns the publish result from the handler into a response for the editor.</summary>
+                public static PublishResultResponse ToResponse(PublishResultDto dto)
+                {
+                        List<ScreenPublishResultResponse> screens = [];
+                        foreach (ScreenPublishResultDto screen in dto.Screens)
+                        {
+                                screens.Add(item: new ScreenPublishResultResponse(ScreenId: screen.ScreenId, Outcome: screen.Outcome));
+                        }
+
+                        return new PublishResultResponse(Game: ToResponse(dto: dto.Game), Screens: screens);
                 }
         }
 }

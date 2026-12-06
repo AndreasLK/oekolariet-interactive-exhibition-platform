@@ -1,3 +1,5 @@
+using HighscoreService.Domain.Entities;
+
 namespace HighscoreService.Application.Models
 {
         /// <summary>
@@ -15,6 +17,7 @@ namespace HighscoreService.Application.Models
                 bool IsTimedOut,
                 bool IsDeleted,
                 DateTimeOffset? DeletedAtUtc,
-                long SyncSequence);
+                long SyncSequence,
+                IReadOnlyList<HighscoreItemThrow>? ItemThrows = null);
 }
 

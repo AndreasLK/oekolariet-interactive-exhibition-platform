@@ -46,6 +46,8 @@ namespace HighscoreService.Application.DependencyInjection
                         services.AddHighscoreCoreApplication();
                         services.AddScoped<IApplySyncBatchCommandHandler, ApplySyncBatchCommandHandler>();
                         services.AddScoped<IHighscoreStatisticsQueryHandler, HighscoreStatisticsQueryHandler>();
+                        services.AddScoped<IGameAnalyticsQueryHandler, GameAnalyticsQueryHandler>();
+                        services.AddScoped<ITopRankSummaryQueryHandler, TopRankSummaryQueryHandler>();
                         services.AddScoped<IHubSyncQueries, HubSyncQueries>();
 
                         return services;

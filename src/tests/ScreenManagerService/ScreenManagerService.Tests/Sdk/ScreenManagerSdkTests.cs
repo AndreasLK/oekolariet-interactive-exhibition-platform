@@ -77,6 +77,44 @@ public sealed class ScreenManagerSdkTests
                 Assert.NotNull(@object: ex.ProblemDetails);
         }
 
+        [Fact]
+        public async Task GetScreenAssetAsync_StreamsAssetBytes_AndScreenTokenHandlerAttachesBearerOnlyWhenMissing()
+        {
+                byte[] expectedBytes = [10, 20, 30, 40];
+                string? observedAuth = null;
+                RecordingHandler handler = new RecordingHandler(responder: request =>
+                {
+                        observedAuth = request.Headers.Authorization?.ToString();
+                        return new HttpResponseMessage(statusCode: HttpStatusCode.OK)
+                        {
+                                Content = new ByteArrayContent(content: expectedBytes)
+                                {
+                                        Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mediaType: "image/png") }
+                                }
+                        };
+                });
+
+                ServiceCollection services = new ServiceCollection();
+                services.AddScreenManagerClient(configureOptions: options => options.BaseAddress = "https://exhibition.local")
+                        .AddScreenTokenHandler(tokenResolver: _ => ValueTask.FromResult<string?>(result: "scr_screen1.secret1"))
+                        .ConfigurePrimaryHttpMessageHandler(configureHandler: () => handler);
+
+                await using ServiceProvider provider = services.BuildServiceProvider();
+                IScreenManagerClient client = provider.GetRequiredService<IScreenManagerClient>();
+
+                using ScreenManagerService.Sdk.Models.Assets.Responses.ScreenAssetResponse asset = await client.GetScreenAssetAsync(
+                        screenId: Guid.NewGuid(),
+                        imageId: Guid.NewGuid(),
+                        cancellationToken: TestContext.Current.CancellationToken);
+
+                using MemoryStream copy = new MemoryStream();
+                await asset.Content.CopyToAsync(destination: copy, cancellationToken: TestContext.Current.CancellationToken);
+
+                Assert.Equal(expected: "Bearer scr_screen1.secret1", actual: observedAuth);
+                Assert.Equal(expected: "image/png", actual: asset.ContentType);
+                Assert.Equal(expected: expectedBytes, actual: copy.ToArray());
+        }
+
         private sealed class RecordingHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
         {
                 public Uri? LastRequestUri { get; private set; }

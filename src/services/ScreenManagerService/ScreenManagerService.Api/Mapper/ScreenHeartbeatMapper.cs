@@ -24,15 +24,44 @@ public static class ScreenHeartbeatMapper
                 string? publicIpAddress,
                 RecordScreenHeartbeatRequest request)
         {
+                string? reachableBaseUrl = ResolveReachableBaseUrl(
+                        explicitBaseUrl: request.ReachableBaseUrl,
+                        publicIpAddress: publicIpAddress,
+                        kioskPort: request.KioskPort);
+
                 return new FacadeRequests.RecordScreenHeartbeatRequest(
                         ScreenId: screenId,
                         PublicIpAddress: publicIpAddress,
                         LocalIpAddress: request.LocalIpAddress,
-                        ReachableBaseUrl: request.ReachableBaseUrl,
+                        ReachableBaseUrl: reachableBaseUrl,
                         AppVersion: request.AppVersion,
                         Specs: ScreenRegistrationMapper.ToFacadeSpecs(contract: request.Specs),
                         AcknowledgedCommandIds: request.AcknowledgedCommandIds,
                         CanAcceptChanges: request.CanAcceptChanges);
+        }
+
+        private static string? ResolveReachableBaseUrl(
+                string? explicitBaseUrl,
+                string? publicIpAddress,
+                int? kioskPort)
+        {
+                if (!string.IsNullOrWhiteSpace(value: explicitBaseUrl))
+                {
+                        return explicitBaseUrl.Trim().TrimEnd(trimChar: '/');
+                }
+
+                if (string.IsNullOrWhiteSpace(value: publicIpAddress) || kioskPort is not (>= 1 and <= 65535))
+                {
+                        return null;
+                }
+
+                string trimmedIp = publicIpAddress.Trim();
+                string host = trimmedIp.Contains(value: ':', comparisonType: StringComparison.Ordinal)
+                        && !trimmedIp.StartsWith(value: '[')
+                        ? $"[{trimmedIp}]"
+                        : trimmedIp;
+
+                return $"http://{host}:{kioskPort.Value}";
         }
 
         /// <summary>

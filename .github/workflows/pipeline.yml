@@ -127,7 +127,8 @@ jobs:
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.service == 'ScreenManagerService' && '.' || format('src/services/{0}', matrix.service) }}
+          # Build every service from the repository root so cross-service SDK references work uniformly.
+          context: .
           file: src/services/${{ matrix.service }}/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}  

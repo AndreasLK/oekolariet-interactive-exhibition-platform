@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\EditorService.Application\EditorService.Application.csproj" />
     <ProjectReference Include="..\EditorService.Domain\EditorService.Domain.csproj" />
+    <ProjectReference Include="..\..\ScreenManagerService\ScreenManagerService.Sdk\ScreenManagerService.Sdk.csproj" />
+          <ProjectReference Include="..\..\HighscoreService\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />          
   </ItemGroup>
 
   <ItemGroup>

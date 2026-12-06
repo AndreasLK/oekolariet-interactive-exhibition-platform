@@ -26,9 +26,17 @@ namespace EditorService.Domain.Entities
                 public string Title { get; private set; } = string.Empty;
                 public GameStatus Status { get; private set; }
                 public Guid? TemplateId { get; private set; }
-                public Guid? ThemeId { get; private set; }
+
+                /// <summary>Gets the shape of the screen the game is made for. New games are 16:9.</summary>
+                public ScreenFormat ScreenFormat { get; private set; } = ScreenFormat.Landscape16x9;
                 public DateTimeOffset? PublishedAt { get; private set; }
                 public EditLockEntity? EditLock { get; private set; }
+
+                // The screens the game has been sent to. Changed only through RecordScreenPublication.
+                private readonly List<ScreenPublicationEntity> _screenPublications = [];
+
+                /// <summary>Gets the screens the game has been sent to, and what happened on each.</summary>
+                public IReadOnlyList<ScreenPublicationEntity> ScreenPublications => this._screenPublications;
 
                 /// <summary>
                 /// Determines whether the game is currently locked for editing by another user.
@@ -127,16 +135,25 @@ namespace EditorService.Domain.Entities
                 }
 
                 /// <summary>
-                /// Chooses the theme (frame) of the game (F12).
+                /// Chooses the shape of the screen the game is made for, e.g. a standing 9:16 screen.
+                /// Positions stay the same, because they are in percent; the employee may move things afterwards.
                 /// </summary>
-                /// <param name="themeId">The identifier of the theme in Content Service.</param>
+                /// <param name="screenFormat">The new shape.</param>
                 /// <param name="lockToken">The token of the lock held by the caller.</param>
                 /// <param name="actorId">The identifier of the actor making the change.</param>
                 /// <param name="now">The current UTC time.</param>
-                public void ChangeTheme(Guid themeId, Guid lockToken, string actorId, DateTimeOffset now)
+                /// <exception cref="DomainValidationException">Thrown when the value is not a known format.</exception>
+                public void ChangeScreenFormat(ScreenFormat screenFormat, Guid lockToken, string actorId, DateTimeOffset now)
                 {
                         this.EnsureLockHeld(lockToken: lockToken, now: now);
-                        this.ThemeId = ValidateReference(id: themeId, fieldName: "Theme ID");
+
+                        // An enum can hold any number, e.g. (ScreenFormat)99 from a bad request. Only the four shapes are allowed.
+                        if (!Enum.IsDefined(value: screenFormat))
+                        {
+                                throw new DomainValidationException(message: "The screen format is not known.");
+                        }
+
+                        this.ScreenFormat = screenFormat;
                         this.MarkEdited(actorId: actorId, now: now);
                 }
 
@@ -151,16 +168,44 @@ namespace EditorService.Domain.Entities
                 {
                         this.EnsureLockHeld(lockToken: lockToken, now: now);
 
-                        if (this.TemplateId is null)
-                        {
-                                throw new DomainValidationException(message: "A template must be chosen before the game can be published.");
-                        }
-
+                        // The template is optional: the game's own content decides what the screen shows.
                         this.EnsureReadyToPublish();
 
                         this.Status = GameStatus.Published;
                         this.PublishedAt = now;
                         this.MarkModified(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Records what happened when the published game was sent to one screen.
+                /// Sending is not an edit, so the game stays published.
+                /// </summary>
+                /// <param name="screenId">The screen the game was sent to.</param>
+                /// <param name="outcome">What happened on the screen.</param>
+                /// <param name="now">The current UTC time.</param>
+                /// <exception cref="DomainValidationException">Thrown when the game is not published.</exception>
+                public void RecordScreenPublication(Guid screenId, ScreenPublishOutcome outcome, DateTimeOffset now)
+                {
+                        // Only a published game can be on a screen. PublishedAt is the version that was sent.
+                        if (this.Status != GameStatus.Published || this.PublishedAt is not DateTimeOffset gameVersion)
+                        {
+                                throw new DomainValidationException(message: "Only a published game can be sent to a screen.");
+                        }
+
+                        ScreenPublicationEntity? existing = this._screenPublications.FirstOrDefault(predicate: publication => publication.ScreenId == screenId);
+
+                        if (existing is null)
+                        {
+                                ScreenPublicationEntity publication = ScreenPublicationEntity.Create(screenId: screenId, outcome: outcome, gameVersion: gameVersion, now: now);
+                                this._screenPublications.Add(item: publication);
+                        }
+                        else
+                        {
+                                existing.Update(outcome: outcome, gameVersion: gameVersion, now: now);
+                        }
+
+                        // Not MarkEdited: that would turn the game back into a draft. Only a new stamp, so parallel saves are caught.
+                        this.RenewConcurrencyStamp();
                 }
 
                 /// <summary>
@@ -226,6 +271,12 @@ namespace EditorService.Domain.Entities
                 /// for example that a quiz has questions. Throws <see cref="DomainValidationException"/> if not.
                 /// </summary>
                 protected abstract void EnsureReadyToPublish();
+
+                /// <summary>
+                /// Gets the ContentService images the game uses. A screen may only fetch these images when it shows the game.
+                /// </summary>
+                /// <returns>Each image identifier once.</returns>
+                public abstract IReadOnlyList<Guid> GetImageIds();
 
                 private static string ValidateTitle(string title)
                 {

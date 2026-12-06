@@ -30,8 +30,22 @@ namespace HighscoreService.Application.Options
 
                 /// <summary>
                 /// Gets or sets the HTTP base URL advertised by this screen to LAN peers for delta pulls.
+                /// Leave empty to let peers derive this node's dynamic DHCP IP from the UDP packet source address.
                 /// </summary>
                 public string? AdvertisedBaseUrl { get; set; }
+
+                /// <summary>
+                /// Gets or sets the HTTP port this screen's API listens on, used when <see cref="AdvertisedBaseUrl"/>
+                /// is omitted so peers can build <c>http://&lt;remote-ip&gt;:&lt;ApiPort&gt;</c> dynamically.
+                /// </summary>
+                [Range(1, 65535)]
+                public int ApiPort { get; set; } = 5281;
+
+                /// <summary>
+                /// Gets or sets optional static fallback peer base URLs used when the Hub is unreachable
+                /// and UDP broadcast discovery cannot cross subnet or container boundaries.
+                /// </summary>
+                public List<string> StaticPeerBaseUrls { get; set; } = [];
 
                 /// <summary>
                 /// Gets or sets the game identifiers active on this screen's UI server (empty syncs all games).
