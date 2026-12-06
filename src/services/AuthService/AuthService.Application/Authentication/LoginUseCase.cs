@@ -1,4 +1,3 @@
-
 using AuthService.Application.Sessions;
 using AuthService.Domain.Entities;
 using AuthService.Domain.ValueObjects;
@@ -13,14 +12,16 @@ public sealed class LoginUseCase
         private readonly IAccessTokenIssuer _accessTokenIssuer;
         private readonly TimeProvider _timeProvider;
         private readonly LoginSessionSettings _settings;
+        private readonly ILoginTransaction _transaction;
 
         public LoginUseCase(
-            IAccountCredentialsVerifier credentialsVerifier,
-            IAuthSessionRepository sessionRepository,
-            IRefreshTokenService refreshTokenService,
-            IAccessTokenIssuer accessTokenIssuer,
-            TimeProvider timeProvider,
-            LoginSessionSettings settings)
+                IAccountCredentialsVerifier credentialsVerifier,
+                IAuthSessionRepository sessionRepository,
+                IRefreshTokenService refreshTokenService,
+                IAccessTokenIssuer accessTokenIssuer,
+                TimeProvider timeProvider,
+                LoginSessionSettings settings,
+                ILoginTransaction transaction)
         {
                 ArgumentNullException.ThrowIfNull(credentialsVerifier);
                 ArgumentNullException.ThrowIfNull(sessionRepository);
@@ -28,27 +29,42 @@ public sealed class LoginUseCase
                 ArgumentNullException.ThrowIfNull(accessTokenIssuer);
                 ArgumentNullException.ThrowIfNull(timeProvider);
                 ArgumentNullException.ThrowIfNull(settings);
+                ArgumentNullException.ThrowIfNull(transaction);
 
-                // DIP: Dependencies are injected, not created here.
                 this._credentialsVerifier = credentialsVerifier;
                 this._sessionRepository = sessionRepository;
                 this._refreshTokenService = refreshTokenService;
                 this._accessTokenIssuer = accessTokenIssuer;
                 this._timeProvider = timeProvider;
                 this._settings = settings;
+                this._transaction = transaction;
         }
 
 
-        public async Task<LoginResult?> ExecuteAsync(
-            LoginRequest request,
-            CancellationToken cancellationToken = default)
+        public Task<LoginResult?> ExecuteAsync(
+                LoginRequest request,
+                CancellationToken cancellationToken = default)
         {
-                ArgumentNullException.ThrowIfNull(request);
+                ArgumentNullException.ThrowIfNull(argument: request);
 
-                UserAccount? account = await this._credentialsVerifier.VerifyAsync(
-                    username: request.Username,
-                    password: request.Password,
-                    cancellationToken: cancellationToken);
+                // Prevent account changes between verification and session creation.
+                return this._transaction.ExecuteLoginAsync(
+                        operation: token => this.LoginAsync(
+                                request: request,
+                                cancellationToken: token),
+                        cancellationToken: cancellationToken);
+        }
+
+
+        private async Task<LoginResult?> LoginAsync(
+                LoginRequest request,
+                CancellationToken cancellationToken)
+        {
+                UserAccount? account =
+                        await this._credentialsVerifier.VerifyAsync(
+                                username: request.Username,
+                                password: request.Password,
+                                cancellationToken: cancellationToken);
 
                 // Reject invalid credentials and inactive accounts.
                 if (account is null || !account.IsActive)
@@ -56,37 +72,35 @@ public sealed class LoginUseCase
                         return null;
                 }
 
-                DateTimeOffset nowUtc = this._timeProvider.GetUtcNow();
+                DateTimeOffset nowUtc =
+                        this._timeProvider.GetUtcNow();
 
-                // Domain controls session lifetime and expiration rules.
                 AuthSession session = AuthSession.Create(
-                    id: AuthSessionId.CreateNew(),
-                    userId: account.Id,
-                    nowUtc: nowUtc,
-                    idleTimeout: this._settings.IdleTimeout,
-                    absoluteTimeout: this._settings.AbsoluteTimeout);
+                        id: AuthSessionId.CreateNew(),
+                        userId: account.Id,
+                        nowUtc: nowUtc,
+                        idleTimeout: this._settings.IdleTimeout,
+                        absoluteTimeout: this._settings.AbsoluteTimeout);
 
-                // Generate a secure refresh token and persist only its hash.
                 IssuedRefreshToken refreshToken =
-                    this._refreshTokenService.Generate();
+                        this._refreshTokenService.Generate();
 
                 session.RegisterInitialRefreshToken(
-                    tokenHash: refreshToken.Hash,
-                    nowUtc: nowUtc);
+                        tokenHash: refreshToken.Hash,
+                        nowUtc: nowUtc);
 
-                // Issue the short-lived access token.
-                IssuedAccessToken accessToken =
-                    this._accessTokenIssuer.Issue(account);
-
-                // The session must be persisted before credentials are returned.
+                // Persist the session before issuing the access token.
                 await this._sessionRepository.AddAsync(
-                    session: session,
-                    cancellationToken: cancellationToken);
+                        session: session,
+                        cancellationToken: cancellationToken);
 
+                IssuedAccessToken accessToken =
+                        this._accessTokenIssuer.Issue(account);
+
+                // Credentials are returned only after transaction commit.
                 return new LoginResult(
-                    AccessToken: accessToken,
-                    RefreshToken: refreshToken.Value,
-                    SessionExpiresAtUtc: session.AbsoluteExpiresAtUtc);
+                        AccessToken: accessToken,
+                        RefreshToken: refreshToken.Value,
+                        SessionExpiresAtUtc: session.AbsoluteExpiresAtUtc);
         }
-
 }

@@ -60,6 +60,7 @@ builder.Services.AddScoped<GetAccountUseCase>();
 
 // Share the request's DbContext across administrative operations.
 builder.Services.AddScoped<IAccountAdministrationTransaction, AccountAdministrationTransaction>();
+builder.Services.AddScoped<ILoginTransaction, AccountAdministrationTransaction>();
 
 builder.Services.AddScoped<IUserAccountCreator, IdentityUserAccountCreator>();
 builder.Services.AddScoped<CreateAccountUseCase>();
@@ -74,6 +75,16 @@ builder.Services.AddScoped<IAccountSessionRevoker, AccountSessionRevoker>();
 builder.Services.AddScoped<UpdateAccountUseCase>();
 
 builder.Services.AddScoped<ChangeAccountPermissionUseCase>();
+
+builder.Services.AddScoped<IUserAccountDeleter, IdentityUserAccountDeleter>();
+builder.Services.AddScoped<DeleteAccountUseCase>();
+
+
+
+builder.Services.AddScoped<IUserAccountPasswordResetter, IdentityUserAccountPasswordResetter>();
+builder.Services.AddScoped<ResetAccountPasswordUseCase>();
+
+
 
 
 // Each login request gets its own scoped use case.

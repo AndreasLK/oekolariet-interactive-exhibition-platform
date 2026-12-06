@@ -1,4 +1,5 @@
 using AuthService.Application.Accounts;
+using AuthService.Application.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Data;
@@ -6,7 +7,7 @@ using System.Data;
 namespace AuthService.Infrastructure.Persistence.Transactions;
 
 public sealed class AccountAdministrationTransaction
-        : IAccountAdministrationTransaction
+        : IAccountAdministrationTransaction, ILoginTransaction
 {
         private readonly AuthDbContext _dbContext;
 
@@ -16,14 +17,38 @@ public sealed class AccountAdministrationTransaction
                 this._dbContext = dbContext;
         }
 
-        public async Task<AccountWriteResult> ExecuteAsync(
+
+        public Task<AccountWriteResult> ExecuteAsync(
                 Func<CancellationToken, Task<AccountWriteResult>> operation,
                 CancellationToken cancellationToken = default)
         {
+                return this.ExecuteCoreAsync(
+                        operation: operation,
+                        shouldCommit: result =>
+                                result.Status == AccountWriteStatus.Succeeded,
+                        cancellationToken: cancellationToken);
+        }
+
+
+        public Task<LoginResult?> ExecuteLoginAsync(
+                Func<CancellationToken, Task<LoginResult?>> operation,
+                CancellationToken cancellationToken = default)
+        {
+                return this.ExecuteCoreAsync(
+                        operation: operation,
+                        shouldCommit: result => result is not null,
+                        cancellationToken: cancellationToken);
+        }
+
+
+        private async Task<T> ExecuteCoreAsync<T>(
+                Func<CancellationToken, Task<T>> operation,
+                Func<T, bool> shouldCommit,
+                CancellationToken cancellationToken)
+        {
                 ArgumentNullException.ThrowIfNull(argument: operation);
 
-                // SQLite acquires the write reservation before authorization
-                // and cross-aggregate invariant checks.
+                // Reserve SQLite write access before reading account state.
                 await using IDbContextTransaction transaction =
                         await this._dbContext.Database.BeginTransactionAsync(
                                 isolationLevel: IsolationLevel.Serializable,
@@ -31,10 +56,9 @@ public sealed class AccountAdministrationTransaction
 
                 try
                 {
-                        AccountWriteResult result =
-                                await operation(cancellationToken);
+                        T result = await operation(cancellationToken);
 
-                        if (result.Status != AccountWriteStatus.Succeeded)
+                        if (!shouldCommit(result))
                         {
                                 await transaction.RollbackAsync(
                                         cancellationToken: CancellationToken.None);
@@ -53,7 +77,6 @@ public sealed class AccountAdministrationTransaction
                 finally
                 {
                         // Disposal rolls back uncommitted transactions.
-                        // Clear tracked state to prevent accidental reuse.
                         this._dbContext.ChangeTracker.Clear();
                 }
         }
