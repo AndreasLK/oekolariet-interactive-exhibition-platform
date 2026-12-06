@@ -6,6 +6,11 @@ using ScreenServer.Kiosk.Models;
 /// <summary>
 /// Communicates with the local Screen Server host API over localhost HTTP without exposing upstream secrets.
 /// </summary>
+/// <remarks>
+/// Trade-off: Acts as a strict same-origin BFF client for Blazor WebAssembly.
+/// Gain: <c>ScreenManagerService</c> bearer credentials and internal Hub proxy URLs never reach the browser.
+/// Loss: Kiosk actions make one local loopback hop through <c>ScreenServer.Api</c>.
+/// </remarks>
 public sealed class KioskBackendClient
 {
         private readonly HttpClient _httpClient;

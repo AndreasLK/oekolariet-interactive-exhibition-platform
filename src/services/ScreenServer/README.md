@@ -15,6 +15,7 @@ An exhibition screen must keep working even if the museum's Wi-Fi, central serve
 - **Offline-first local cache:** Incoming UI bundles are SHA-256 verified, staged on disk with all referenced images downloaded locally, and swapped atomically—so the kiosk UI never fetches images directly from `ContentService` at runtime.
 - **Guest-session protection:** While a visitor is actively playing, non-forced UI updates are staged as *pending* and only activate once the guest finishes (unless an operator triggers a **Force Push**).
 - **Automatic Highscore failover:** Score submissions and leaderboard queries target the central `HighscoreService.Hub` first, then automatically fail over (with cooldown circuit-breaking) to the co-located `HighscoreService.Screen` container.
+- **Dumb edge proxy (no business logic or fake defaults):** `ScreenServer` never computes game statistics, clamps negative scores to `0`, fabricates omitted player ages (`null` stays `null`), or overrides `EditorService`-supplied `rollingWindowHours` / `topN` values. It forwards Kiosk payloads straight through to `HighscoreService` and only sanitizes profanity/control characters on display names.
 - **Pure C# / Blazor WASM Kiosk:** `ScreenServer.Kiosk` is compiled as static WebAssembly files hosted by `ScreenServer.Api` and uses `ALKsPersonalUI`'s `JsonUiRenderer` with zero custom JavaScript interop.
 
 ### Layer Structure
@@ -133,6 +134,11 @@ Key configuration keys in [ScreenServer.Api/appsettings.json](ScreenServer.Api/a
 2. `PackageStagingWorkspace` downloads any external assets from `ContentService` (`ScreenAssetClient`), validates each binary's byte size and SHA-256 hash, and rewrites `picture.{node}.{guid}` references into `/api/screen/assets/{imageId}` URLs (`PackageDocumentRewriter`).
 3. If `IsGuestActive` is `true` and `force` is `false`, the staged package is held as pending and automatically activated as soon as the guest session ends (`SetGuestActiveAsync(false)`).
 4. Once activated, `active-package.txt` is swapped atomically via a temp file (`File.Move(..., overwrite: true)`), and `KioskPage.razor` detects the increased `PackageVersion` on its 3-second status poll.
+
+### Key Design Decisions & Trade-Offs
+- **Same-Origin BFF for Blazor WASM (`ScreenServer.Kiosk` → `ScreenServer.Api`):** Keeping `KioskBackendClient` strictly same-origin prevents `scr_<id>.<secret>` enrollment tokens and internal Hub proxy URLs from ever shipping to the browser, at the cost of routing kiosk actions through local host endpoints (`/api/screen/commands/dispatch`).
+- **Cooldown Failover (`HubConnectivityHandler`):** When the Hub times out or returns `5xx`, `HubConnectivityState` opens a short cooldown (`HubFailureCooldownSeconds`) so subsequent visitor plays route straight to local SQLite without waiting 3 seconds per play.
+- **Dumb Command Forwarding (`SubmitScoreCommandHandler` / `FetchLeaderboardCommandHandler`):** Negative scores, `{ itemId, correct, wrong }` throw lists (`ItemThrowPayloadParser`), optional `rollingWindowHours`, and optional `topN` are forwarded from the active UI JSON payload to `HighscoreService`. Omitted `playerAge` remains `null` (avoiding false `"7-12"` bracket skew), and blank names on `isTimedOut: true` plays remain `null` so abandonment analytics stay accurate.
 
 ---
 

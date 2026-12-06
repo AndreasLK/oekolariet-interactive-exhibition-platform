@@ -8,6 +8,9 @@ using ScreenServer.Application.Options;
 using ScreenServer.Domain.Common;
 using ScreenServer.Infrastructure.DependencyInjection;
 
+// NON-STANDARD DECISION: ScreenServer.Api hosts ScreenServer.Kiosk (Blazor WASM) AND acts as its same-origin API BFF.
+// Gain: Single container/port deployment on exhibition screens with zero CORS or secret leakage to the browser.
+// Loss: Kiosk UI updates require restarting or redeploying the ScreenServer.Api host container.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args: args);
 
 // Bind and validate ScreenServerOptions at startup so missing/malformed proxy URLs fail fast before serving traffic.

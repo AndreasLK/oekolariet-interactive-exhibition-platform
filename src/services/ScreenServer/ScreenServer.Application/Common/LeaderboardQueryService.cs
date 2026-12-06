@@ -26,14 +26,17 @@ public sealed class LeaderboardQueryService : ILeaderboardQueryService
         /// <inheritdoc />
         public async Task<IReadOnlyList<IReadOnlyDictionary<string, object>>> LoadLeaderboardAsync(
                 Guid gameId,
+                int? lastHours,
+                int? pageSize,
                 CancellationToken cancellationToken)
         {
                 // Query the top N entries; HighscoreServiceClient automatically fails over to the local SQLite node if the Hub is down.
                 PagedHighscoreResponse page = await this._highscoreClient.QueryAsync(
                         query: new HighscoreQueryRequest(
                                 GameId: gameId,
+                                LastHours: lastHours,
                                 Page: 1,
-                                PageSize: ScreenServerConstants.DEFAULT_LEADERBOARD_SIZE),
+                                PageSize: pageSize ?? ScreenServerConstants.DEFAULT_LEADERBOARD_SIZE),
                         cancellationToken: cancellationToken);
 
                 // Flatten entries into camelCase dictionaries expected by JsonUiRenderer.DataSources["leaderboard"].

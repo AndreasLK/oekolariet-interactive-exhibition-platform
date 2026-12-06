@@ -5,7 +5,12 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using ScreenServer.Kiosk;
 using ScreenServer.Kiosk.Services;
 
-// Top-level Blazor WebAssembly kiosk bootstrap (uses // comments because C# disallows /// XML docs on top-level statements).
+// NON-STANDARD DECISION: Pure C#/Razor Blazor WebAssembly kiosk hosted on the same origin as ScreenServer.Api,
+// using ALKsPersonalUI's JsonUiRenderer with zero custom JavaScript interop (per AGENTS.md NoJS rule).
+// Gain: Offline-capable browser UI with zero CORS configuration and zero exposed upstream secrets.
+// Loss: All backend actions proxy locally through KioskBackendClient -> ScreenServer.Api.
+
+// Bootstrap the pure C#/Razor Blazor WebAssembly kiosk shell hosted by ScreenServer.Api.
 WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args: args);
 builder.RootComponents.Add<App>(selector: "#app");
 builder.RootComponents.Add<HeadOutlet>(selector: "head::after");

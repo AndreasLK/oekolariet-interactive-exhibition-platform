@@ -12,6 +12,10 @@ using ScreenServer.Domain.Entities;
 /// <summary>
 /// Handles anonymous Screen Manager enrollment and persists the one-time bearer secret atomically.
 /// </summary>
+/// <remarks>
+/// WHY: Screen Manager returns the plaintext <c>scr_&lt;id&gt;.&lt;secret&gt;</c> secret only once on initial enrollment,
+/// so the identity file must be persisted durably before subsequent heartbeat/command cycles run.
+/// </remarks>
 public sealed class ScreenEnrollmentService
 {
         private readonly IScreenIdentityStore _identityStore;

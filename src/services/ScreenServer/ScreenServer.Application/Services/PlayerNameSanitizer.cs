@@ -8,6 +8,11 @@ using ScreenServer.Domain.Common;
 /// <summary>
 /// Sanitizes guest-entered display names on the Screen Server host boundary before submitting to Highscore Service.
 /// </summary>
+/// <remarks>
+/// Trade-off: Masks configured profanity with <c>*</c> and falls back to <c>Guest</c> for blank completed plays,
+/// while <see cref="ScreenServer.Application.CommandHandlers.Kiosk.SubmitScoreCommandHandler"/> skips sanitization
+/// for blank timed-out plays so abandonment statistics can distinguish anonymous timeouts from active guests.
+/// </remarks>
 public sealed class PlayerNameSanitizer
 {
         private const char MASK_CHARACTER = '*';
