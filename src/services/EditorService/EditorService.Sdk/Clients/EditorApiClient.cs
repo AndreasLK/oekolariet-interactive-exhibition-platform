@@ -85,6 +85,17 @@ namespace EditorService.Sdk.Clients
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
 
+                /// <summary>
+                /// Deletes the game with all its content, and its highscores in HighscoreService. DELETE api/v1/games/{gameId}
+                /// Needs the edit lock. Throws EditorApiException with status 503 when HighscoreService cannot be reached;
+                /// then nothing is deleted.
+                /// </summary>
+                public async Task DeleteGameAsync(Guid gameId, Guid lockToken, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Delete, requestUri: $"api/v1/games/{gameId}", lockToken: lockToken, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
                 // ---------- Edit lock ----------
 
                 /// <summary>Takes the edit lock, so only this employee can change the game. POST api/v1/games/{gameId}/lock</summary>
