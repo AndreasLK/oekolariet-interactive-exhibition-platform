@@ -7,6 +7,12 @@ using ScreenServer.Application.Interfaces.Highscore;
 /// Intercepts primary Hub HTTP calls inside <c>HighscoreServiceClient</c> to maintain live
 /// <see cref="IHubConnectivityState"/> and fast-fail during active outage cooldowns.
 /// </summary>
+/// <remarks>
+/// NON-STANDARD DECISION: Uses a timed cooldown circuit-breaker instead of letting every visitor wait for
+/// <c>HubTimeoutSeconds</c> on every request during an exhibition Wi-Fi outage.
+/// Gain: Immediate local SQLite failover and live offline UI state.
+/// Loss: Hub recovery is noticed only after <c>HubFailureCooldownSeconds</c> expires.
+/// </remarks>
 public sealed class HubConnectivityHandler : DelegatingHandler
 {
         private readonly IHubConnectivityState _connectivityState;

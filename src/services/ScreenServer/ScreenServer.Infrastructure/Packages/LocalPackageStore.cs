@@ -10,6 +10,10 @@ using ScreenServer.Facade.Dtos;
 /// <summary>
 /// Persists UI packages to local disk, verifies checksums, and swaps active pointers atomically.
 /// </summary>
+/// <remarks>
+/// NON-STANDARD DECISION: Stages assets locally before activation and defers non-forced UI swaps while
+/// <c>_isGuestActive</c> is <see langword="true"/> so an active visitor is never interrupted mid-game.
+/// </remarks>
 public sealed class LocalPackageStore : ILocalPackageStore, IDisposable
 {
         /// <summary>
