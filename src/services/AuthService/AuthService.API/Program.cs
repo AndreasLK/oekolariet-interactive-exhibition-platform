@@ -8,6 +8,7 @@ using AuthService.Application.Authentication;
 using AuthService.Infrastructure.Authentication;
 using AuthService.Application.Sessions;
 using AuthService.Infrastructure.Persistence.Repositories;
+using AuthService.Application.Accounts;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,6 +49,12 @@ builder.Services.AddScoped<
 
 // Read current account state when refreshing access tokens.
 builder.Services.AddScoped<IUserAccountReader, IdentityUserAccountReader>();
+
+// Administrative queries use a separate read contract.
+builder.Services.AddScoped<IUserAccountListReader, IdentityUserAccountReader>();
+builder.Services.AddScoped<AccountAdministrationAuthorizer>();
+builder.Services.AddScoped<ListAccountsUseCase>();
+builder.Services.AddScoped<GetAccountUseCase>();
 
 // Each login request gets its own scoped use case.
 // Scoped use cases share the request's persistence dependencies.
