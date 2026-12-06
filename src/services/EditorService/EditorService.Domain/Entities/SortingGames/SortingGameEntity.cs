@@ -121,12 +121,13 @@ namespace EditorService.Domain.Entities.SortingGames
                 }
 
                 /// <summary>
-                /// Judges how hard the game is, from the visitors' average score compared to the max score.
+                /// Judges how hard the game is, from how the visitors did compared to the max score.
                 /// </summary>
                 /// <param name="averageScore">The visitors' average score. May be below zero.</param>
+                /// <param name="maxScorePercent">How many percent of the plays reached the max score.</param>
                 /// <param name="playCount">How many times the game has been played.</param>
                 /// <returns>The difficulty, or <see cref="Difficulty.NotEnoughData"/> if it cannot be judged yet.</returns>
-                public Difficulty RateDifficulty(double averageScore, int playCount)
+                public Difficulty RateDifficulty(double averageScore, double maxScorePercent, int playCount)
                 {
                         // 1. Too few plays, or a game without items, cannot be judged.
                         int maxScore = this.CalculateMaxScore();
@@ -135,17 +136,17 @@ namespace EditorService.Domain.Entities.SortingGames
                                 return Difficulty.NotEnoughData;
                         }
 
-                        // 2. How close the average is to the max score, in percent.
-                        double averagePercent = averageScore / maxScore * 100;
+                        // 2. Many players reach the max score: too easy, whatever the average says.
+                        if (maxScorePercent > DomainConstants.TOO_EASY_MAX_SCORE_ABOVE_PERCENT)
+                        {
+                                return Difficulty.TooEasy;
+                        }
 
-                        // 3. Compare with the limits.
+                        // 3. The average is far below the max score: too hard. Otherwise: fitting.
+                        double averagePercent = averageScore / maxScore * 100;
                         if (averagePercent < DomainConstants.TOO_HARD_BELOW_PERCENT)
                         {
                                 return Difficulty.TooHard;
-                        }
-                        else if (averagePercent >= DomainConstants.TOO_EASY_FROM_PERCENT)
-                        {
-                                return Difficulty.TooEasy;
                         }
                         else
                         {
