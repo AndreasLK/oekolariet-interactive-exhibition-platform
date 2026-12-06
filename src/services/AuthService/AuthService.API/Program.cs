@@ -9,6 +9,7 @@ using AuthService.Infrastructure.Authentication;
 using AuthService.Application.Sessions;
 using AuthService.Infrastructure.Persistence.Repositories;
 using AuthService.Application.Accounts;
+using AuthService.Infrastructure.Persistence.Transactions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,6 +56,14 @@ builder.Services.AddScoped<IUserAccountListReader, IdentityUserAccountReader>();
 builder.Services.AddScoped<AccountAdministrationAuthorizer>();
 builder.Services.AddScoped<ListAccountsUseCase>();
 builder.Services.AddScoped<GetAccountUseCase>();
+
+
+// Share the request's DbContext across administrative operations.
+builder.Services.AddScoped<IAccountAdministrationTransaction, AccountAdministrationTransaction>();
+
+builder.Services.AddScoped<IUserAccountCreator, IdentityUserAccountCreator>();
+builder.Services.AddScoped<CreateAccountUseCase>();
+
 
 // Each login request gets its own scoped use case.
 // Scoped use cases share the request's persistence dependencies.
