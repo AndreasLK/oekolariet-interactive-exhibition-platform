@@ -21,5 +21,14 @@ namespace EditorService.Facade.DTOs.Statistics
 
                 /// <summary>Gets the group's average score.</summary>
                 public required double AverageScore { get; init; }
+
+                /// <summary>Gets how many percent of the group's plays made it into the top 10.</summary>
+                public required double Top10Percent { get; init; }
+
+                /// <summary>Gets how many percent of the group's plays took first place.</summary>
+                public required double FirstPlacePercent { get; init; }
+
+                /// <summary>Gets how many percent of the group's plays reached the max score.</summary>
+                public required double MaxScorePercent { get; init; }
         }
 }

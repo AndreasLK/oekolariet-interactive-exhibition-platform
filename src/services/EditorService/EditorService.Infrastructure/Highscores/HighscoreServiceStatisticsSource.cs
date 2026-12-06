@@ -4,13 +4,13 @@ using EditorService.Facade.DTOs.Statistics;
 using EditorService.Facade.Queries.Games;
 using HighscoreService.Sdk.Client;
 using HighscoreService.Sdk.Exceptions;
-using HighscoreService.Sdk.Models.Highscores.Requests;
+using HighscoreService.Sdk.Models.Statistics.Requests;
 using HighscoreService.Sdk.Models.Statistics.Responses;
 
 namespace EditorService.Infrastructure.Highscores
 {
         /// <summary>
-        /// Gets how the visitors played a game, from HighscoreService through its SDK.
+        /// Gets how the visitors played a game, from HighscoreService' single-game analytics through its SDK.
         /// </summary>
         public sealed class HighscoreServiceStatisticsSource : IGameStatisticsSource
         {
@@ -26,29 +26,27 @@ namespace EditorService.Infrastructure.Highscores
                 }
 
                 /// <inheritdoc/>
-                public async Task<PlayStatisticsDto> GetForGameAsync(GetGameStatisticsQuery query, CancellationToken cancellationToken)
+                public async Task<PlayStatisticsDto> GetForGameAsync(GetGameStatisticsQuery query, int maxScore, CancellationToken cancellationToken)
                 {
-                        // 1. Ask for one game with the page's filters.
-                        //    Plays without a name count, because they are real plays.
-                        //    Abandoned plays do not count, because their low scores would make the game look harder than it is.
-                        HighscoreQueryRequest request = new(
-                                GameId: query.GameId,
-                                FromUtc: query.FromUtc,
-                                ToUtc: query.ToUtc,
+                        // 1. Ask for one game with the page's filters, and the max score from the editor's own rules.
+                        //    HighscoreService uses the max score to count who reached it and to split the scores into 10 intervals.
+                        GameAnalyticsQueryRequest request = new(
+                                From: query.FromUtc,
+                                To: query.ToUtc,
                                 MinAge: query.MinAge,
                                 MaxAge: query.MaxAge,
-                                IncludeUnnamed: true,
-                                IncludeTimedOut: false);
+                                MaxScore: maxScore);
 
                         // 2. Call HighscoreService. Every kind of failure becomes the same 503 for the user.
-                        HighscoreStatisticsResponse response;
+                        GameAnalyticsResponse response;
                         try
                         {
-                                response = await this._highscoreService.GetStatisticsAsync(query: request, cancellationToken: cancellationToken);
+                                response = await this._highscoreService.GetGameAnalyticsAsync(
+                                        gameId: query.GameId, query: request, cancellationToken: cancellationToken);
                         }
                         catch (HighscoreServiceApiException exception)
                         {
-                                // HighscoreService answered, but with an error (e.g. 401 until login exists, or 500).
+                                // HighscoreService answered, but with an error (e.g. 401 or 500).
                                 throw new HighscoresUnavailableException(innerException: exception);
                         }
                         catch (HttpRequestException exception)
@@ -62,29 +60,61 @@ namespace EditorService.Infrastructure.Highscores
                                 throw new HighscoresUnavailableException(innerException: exception);
                         }
 
-                        // 3. Turn each age bracket into the editor's own format.
-                        List<AgeGroupStatisticsDto> ageGroups = [];
-                        foreach (AgeBracketStatisticsResponse bracket in response.AgeBrackets)
+                        // 3. The score distribution: one bar per interval.
+                        List<ScoreIntervalDto> scoreDistribution = [];
+                        foreach (ScoreIntervalBucketResponse bucket in response.ScoreDistribution)
                         {
-                                ageGroups.Add(item: new AgeGroupStatisticsDto
+                                scoreDistribution.Add(item: new ScoreIntervalDto
                                 {
-                                        Label = bracket.BracketLabel,
-                                        MinAge = bracket.MinAge,
-                                        MaxAge = bracket.MaxAge,
-                                        TotalPlays = bracket.TotalPlays,
-                                        AverageScore = bracket.AverageScore
+                                        LowerBound = bucket.LowerBound,
+                                        UpperBound = bucket.UpperBound,
+                                        PlayCount = bucket.PlayCount
                                 });
                         }
 
-                        // 4. The answer is already limited to this one game, so the top-level numbers are the game's numbers.
+                        // 4. How each item was sorted. The names are put on by the handler, which knows the game.
+                        List<ItemStatisticsDto> items = [];
+                        foreach (ItemThrowStatisticsResponse item in response.ItemStatistics)
+                        {
+                                items.Add(item: new ItemStatisticsDto
+                                {
+                                        ItemId = item.ItemId,
+                                        CorrectTotal = item.CorrectTotal,
+                                        WrongTotal = item.WrongTotal,
+                                        WrongPercent = item.WrongPercent
+                                });
+                        }
+
+                        // 5. The numbers for each age group.
+                        List<AgeGroupStatisticsDto> ageGroups = [];
+                        foreach (AgeGroupAnalyticsResponse group in response.AgeGroups)
+                        {
+                                ageGroups.Add(item: new AgeGroupStatisticsDto
+                                {
+                                        Label = group.BracketLabel,
+                                        MinAge = group.MinAge,
+                                        MaxAge = group.MaxAge,
+                                        TotalPlays = group.PlayCount,
+                                        AverageScore = group.AverageScore,
+                                        Top10Percent = group.Top10Percent,
+                                        FirstPlacePercent = group.FirstPlacePercent,
+                                        MaxScorePercent = group.MaxScorePercent
+                                });
+                        }
+
+                        // 6. Put it together in the editor's own format.
                         return new PlayStatisticsDto
                         {
                                 TotalPlays = response.TotalPlays,
                                 AverageScore = response.AverageScore,
-                                MedianScore = response.MedianScore,
-                                BestScore = response.MaxScore,
-                                Top1RatePercent = response.RankDistribution.Top1RatePercent,
-                                Top10RatePercent = response.RankDistribution.Top10RatePercent,
+                                MaxScoreCount = response.MaxScoreCount,
+                                MaxScorePercent = response.MaxScorePercent,
+                                Top10Count = response.Top10Count,
+                                Top10Percent = response.Top10Percent,
+                                FirstPlaceCount = response.FirstPlaceCount,
+                                FirstPlacePercent = response.FirstPlacePercent,
+                                ScoreDistribution = scoreDistribution,
+                                Items = items,
                                 AgeGroups = ageGroups
                         };
                 }

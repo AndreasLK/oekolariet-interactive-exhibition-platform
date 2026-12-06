@@ -37,20 +37,25 @@ namespace EditorService.Application.Tests.QueryHandlers.Games
 
                 // ---------- Helpers ----------
 
-                /// <summary>Makes play numbers with the given average and number of plays. The rest does not matter here.</summary>
+                /// <summary>Makes play numbers with the given average and items. The rest does not matter here.</summary>
                 /// <param name="averageScore">The visitors' average score.</param>
                 /// <param name="totalPlays">How many times the game was played.</param>
-                /// <returns>Play numbers as HighscoreService would give them.</returns>
-                private static PlayStatisticsDto CreatePlays(double averageScore, int totalPlays)
+                /// <param name="items">How each item was sorted. Empty if not given.</param>
+                /// <returns>Play numbers as HighscoreService would give them, without item names.</returns>
+                private static PlayStatisticsDto CreatePlays(double averageScore, int totalPlays, IReadOnlyList<ItemStatisticsDto>? items = null)
                 {
                         return new PlayStatisticsDto
                         {
                                 TotalPlays = totalPlays,
                                 AverageScore = averageScore,
-                                MedianScore = averageScore,
-                                BestScore = 50,
-                                Top1RatePercent = 5,
-                                Top10RatePercent = 40,
+                                MaxScoreCount = 0,
+                                MaxScorePercent = 0,
+                                Top10Count = 8,
+                                Top10Percent = 40,
+                                FirstPlaceCount = 1,
+                                FirstPlacePercent = 5,
+                                ScoreDistribution = [],
+                                Items = items ?? [],
                                 AgeGroups = []
                         };
                 }
@@ -100,7 +105,7 @@ namespace EditorService.Application.Tests.QueryHandlers.Games
                         GetGameStatisticsQuery query = new(GameId: game.Id, FromUtc: GameFactory.NOW.AddDays(-7), ToUtc: GameFactory.NOW, MinAge: 10, MaxAge: 12);
                         PlayStatisticsDto plays = CreatePlays(averageScore: 30, totalPlays: 20);
                         this._statisticsSource
-                                .Setup(expression: source => source.GetForGameAsync(query, It.IsAny<CancellationToken>()))
+                                .Setup(expression: source => source.GetForGameAsync(query, 50, It.IsAny<CancellationToken>()))
                                 .ReturnsAsync(value: plays);
 
                         // Act
@@ -112,7 +117,7 @@ namespace EditorService.Application.Tests.QueryHandlers.Games
                         Assert.Equal(expected: "Draft", actual: result.Status);
                         Assert.Equal(expected: 50, actual: result.MaxScore);
                         Assert.Equal(expected: "Fitting", actual: result.Difficulty);
-                        Assert.Same(expected: plays, actual: result.Plays);
+                        Assert.Equal(expected: 20, actual: result.Plays.TotalPlays);
                 }
 
                 /// <summary>A game that does not exist gives 404, and HighscoreService is never called.</summary>
@@ -145,7 +150,7 @@ namespace EditorService.Application.Tests.QueryHandlers.Games
 
                         HighscoresUnavailableException highscoreServiceIsDown = new(innerException: new HttpRequestException());
                         this._statisticsSource
-                                .Setup(expression: source => source.GetForGameAsync(query, It.IsAny<CancellationToken>()))
+                                .Setup(expression: source => source.GetForGameAsync(query, 50, It.IsAny<CancellationToken>()))
                                 .ThrowsAsync(exception: highscoreServiceIsDown);
 
                         // Act
@@ -153,6 +158,40 @@ namespace EditorService.Application.Tests.QueryHandlers.Games
 
                         // Assert
                         await Assert.ThrowsAsync<HighscoresUnavailableException>(testCode: act);
+                }
+                /// <summary>
+                /// The items get their names from the game and come hardest first.
+                /// An item that is no longer in the game keeps no name.
+                /// </summary>
+                [Fact]
+                public async Task HandleAsyncNamesTheItemsHardestFirst()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateReadyToPublish().Game;
+                        this.GivenTheGameExists(game: game);
+                        GetGameStatisticsQuery query = CreateQueryWithoutFilters(gameId: game.Id);
+
+                        Guid bananaPeelId = game.CategoryItems[0].Id;
+                        Guid removedItemId = Guid.NewGuid();
+                        List<ItemStatisticsDto> items =
+                        [
+                                new ItemStatisticsDto { ItemId = bananaPeelId, CorrectTotal = 9, WrongTotal = 1, WrongPercent = 10 },
+                                new ItemStatisticsDto { ItemId = removedItemId, CorrectTotal = 5, WrongTotal = 5, WrongPercent = 50 }
+                        ];
+                        this._statisticsSource
+                                .Setup(expression: source => source.GetForGameAsync(query, 50, It.IsAny<CancellationToken>()))
+                                .ReturnsAsync(value: CreatePlays(averageScore: 30, totalPlays: 20, items: items));
+
+                        // Act
+                        GameStatisticsDto result = await this._handler.HandleAsync(query: query, cancellationToken: TestContext.Current.CancellationToken);
+
+                        // Assert: the removed item is wrong half the time, so it comes first, without a name ...
+                        Assert.Equal(expected: removedItemId, actual: result.Plays.Items[0].ItemId);
+                        Assert.Null(result.Plays.Items[0].Name);
+
+                        // ... and the banana peel comes second, with its name from the game.
+                        Assert.Equal(expected: bananaPeelId, actual: result.Plays.Items[1].ItemId);
+                        Assert.Equal(expected: "Bananskræl", actual: result.Plays.Items[1].Name);
                 }
         }
 }

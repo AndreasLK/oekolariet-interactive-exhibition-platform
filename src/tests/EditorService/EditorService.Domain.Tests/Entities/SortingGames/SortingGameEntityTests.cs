@@ -477,30 +477,31 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                 // ---------- Difficulty ----------
 
                 /// <summary>
-                /// The average score decides the difficulty. Max score is 150, so 40 % is 60 and 80 % is 120.
+                /// Max score is 150, so 40 % of it is 60.
+                /// "Too easy" is decided by how many reach the max score, "too hard" by the average.
                 /// The limits themselves are tested, because that is where mistakes usually hide.
                 /// </summary>
                 [Theory]
-                [InlineData(-20, Difficulty.TooHard)]
-                [InlineData(59, Difficulty.TooHard)]
-                [InlineData(60, Difficulty.Fitting)]
-                [InlineData(119, Difficulty.Fitting)]
-                [InlineData(120, Difficulty.TooEasy)]
-                [InlineData(150, Difficulty.TooEasy)]
-                public void RateDifficultyFollowsTheAverageScore(double averageScore, Difficulty expected)
+                [InlineData(-20, 0, Difficulty.TooHard)]
+                [InlineData(59, 0, Difficulty.TooHard)]
+                [InlineData(60, 0, Difficulty.Fitting)]
+                [InlineData(140, 40, Difficulty.Fitting)]
+                [InlineData(140, 41, Difficulty.TooEasy)]
+                [InlineData(30, 50, Difficulty.TooEasy)]
+                public void RateDifficultyFollowsTheScores(double averageScore, double maxScorePercent, Difficulty expected)
                 {
                         // Arrange
                         SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
                         AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
 
                         // Act
-                        Difficulty difficulty = game.RateDifficulty(averageScore: averageScore, playCount: 10);
+                        Difficulty difficulty = game.RateDifficulty(averageScore: averageScore, maxScorePercent: maxScorePercent, playCount: 10);
 
                         // Assert
                         Assert.Equal(expected: expected, actual: difficulty);
                 }
 
-                /// <summary>With fewer than 10 plays the game is not judged, even if the average looks clear.</summary>
+                /// <summary>With fewer than 10 plays the game is not judged, even if the numbers look clear.</summary>
                 [Fact]
                 public void RateDifficultyNeedsEnoughPlays()
                 {
@@ -509,7 +510,7 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                         AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
 
                         // Act
-                        Difficulty difficulty = game.RateDifficulty(averageScore: 150, playCount: 9);
+                        Difficulty difficulty = game.RateDifficulty(averageScore: 150, maxScorePercent: 100, playCount: 9);
 
                         // Assert
                         Assert.Equal(expected: Difficulty.NotEnoughData, actual: difficulty);
@@ -523,7 +524,7 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                         SortingGameEntity game = CreateLockedGame(lockToken: out _);
 
                         // Act
-                        Difficulty difficulty = game.RateDifficulty(averageScore: 0, playCount: 50);
+                        Difficulty difficulty = game.RateDifficulty(averageScore: 0, maxScorePercent: 0, playCount: 50);
 
                         // Assert
                         Assert.Equal(expected: Difficulty.NotEnoughData, actual: difficulty);
