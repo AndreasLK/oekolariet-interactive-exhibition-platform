@@ -73,6 +73,8 @@ builder.Services.AddScoped<IAccountSessionRevoker, AccountSessionRevoker>();
 
 builder.Services.AddScoped<UpdateAccountUseCase>();
 
+builder.Services.AddScoped<ChangeAccountPermissionUseCase>();
+
 
 // Each login request gets its own scoped use case.
 // Scoped use cases share the request's persistence dependencies.
