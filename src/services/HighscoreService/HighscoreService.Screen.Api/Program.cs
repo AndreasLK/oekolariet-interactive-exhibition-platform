@@ -24,6 +24,7 @@ using (IServiceScope scope = app.Services.CreateScope())
         ScreenHighscoreDbContext dbContext = scope.ServiceProvider.GetRequiredService<ScreenHighscoreDbContext>();
         await dbContext.EnsureIncrementalAutoVacuumAsync(CancellationToken.None);
         await dbContext.Database.EnsureCreatedAsync();
+        await dbContext.EnsureSchemaUpgradesAsync(CancellationToken.None);
 }
 
 // NON-STANDARD DECISION: UseHttpsRedirection() is intentionally omitted.
