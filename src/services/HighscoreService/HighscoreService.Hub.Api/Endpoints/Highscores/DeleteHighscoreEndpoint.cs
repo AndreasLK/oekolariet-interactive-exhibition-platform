@@ -23,7 +23,7 @@ namespace HighscoreService.Hub.Api.Endpoints.Highscores
                                 .WithName("HubDeleteHighscore");
 
                         app.MapDelete("/api/v1/highscores/games/{gameId:guid}", HandleDeleteByGameAsync)
-                                .RequireAuthorization(HubAuthSetup.POLICY_HUB_ADMIN)
+                                .RequireAuthorization(HubAuthSetup.POLICY_DELETE_GAME_HIGHSCORES)
                                 .WithName("HubDeleteGameHighscores");
 
                         return app;
