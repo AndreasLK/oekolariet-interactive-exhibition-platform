@@ -16,10 +16,13 @@ else
                           Variant="ActionButton.ButtonVariant.Outline"
                           Size="ActionButton.ButtonSize.Small"
                           OnClick="@this.GoBack" />
-            <ActionButton Text="Rediger spil"
-                          Variant="ActionButton.ButtonVariant.Solid"
-                          Size="ActionButton.ButtonSize.Small"
-                          OnClick="@this.OpenEditor" />
+            <Row Gap="0.5rem" VerticalAlignment="VerticalAlignment.Center">
+                <ActionButton Text="Rediger spil"
+                              Variant="ActionButton.ButtonVariant.Solid"
+                              Size="ActionButton.ButtonSize.Small"
+                              IsDisabled="@this._isDeleting"
+                              OnClick="@this.OpenEditor" />
+            </Row>
         </Row>
 
         @* The title with the game's status, and which period the numbers are for. *@
@@ -97,5 +100,29 @@ else
                 </section>
             </Column>
         }
+
+        <Divider />
+
+        @* Deleting is at the very bottom, away from "Rediger spil", so it is not clicked by mistake. *@
+        <section class="section">
+            <h2>Slet spillet</h2>
+            <span class="message muted">Spillet med kategorier, affald og alle highscores slettes. Billederne bliver i mediebiblioteket.</span>
+            <Row>
+                <ActionButton Text="Slet spil"
+                              Variant="ActionButton.ButtonVariant.Outline"
+                              Size="ActionButton.ButtonSize.Small"
+                              IsLoading="@this._isDeleting"
+                              IsDisabled="@this._isDeleting"
+                              OnClick="@this.OpenDelete" />
+            </Row>
+        </section>
+
+        @* "Are you sure?" before deleting. Also says what is NOT deleted (the images). *@
+        <ConfirmDialog IsOpen="@this._isDeleteOpen"
+                       Title="@($"Slet \"{this._game.Title}\"?")"
+                       Message="Spillet med kategorier, affald og alle highscores slettes. Billederne bliver i mediebiblioteket. Det kan ikke fortrydes."
+                       ConfirmText="Slet spil"
+                       OnConfirm="@this.DeleteGameAsync"
+                       OnCancel="@this.CloseDelete" />
     </Column>
 }
