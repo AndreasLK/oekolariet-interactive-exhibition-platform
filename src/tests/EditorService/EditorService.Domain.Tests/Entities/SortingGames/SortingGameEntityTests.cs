@@ -1,9 +1,11 @@
 using EditorService.Domain.Entities.SortingGames;
 using EditorService.Domain.Enums;
 using EditorService.Domain.Exceptions;
+using EditorService.Domain.ValueObjects;
 using System;
 using System.Collections.Generic;
 using System.Text;
+
 
 namespace EditorService.Domain.Tests.Entities.SortingGames
 {
@@ -393,6 +395,138 @@ namespace EditorService.Domain.Tests.Entities.SortingGames
                         // Assert
                         Assert.Single(collection: imageIds);
                         Assert.Equal(expected: sharedImageId, actual: imageIds[0]);
+                }
+
+                // ---------- Maximum score ----------
+
+                /// <summary>Adds a category and one item that appears count times every intervalSeconds.</summary>
+                private static void AddItemThatAppears(SortingGameEntity game, Guid lockToken, int count, int intervalSeconds)
+                {
+                        CategoryReceiverEntity receiver = game.AddCategoryReceiver(name: "Madaffald", color: COLOR, imageId: null, lockToken: lockToken, actorId: ACTOR, now: NOW);
+                        CategoryItemEntity item = game.AddCategoryItem(name: "Bananskræl", explanation: null, imageId: null, categoryReceiverId: receiver.Id, lockToken: lockToken, actorId: ACTOR, now: NOW);
+                        game.ChangeCategoryItemSpawnRate(categoryItemId: item.Id, spawnRate: new SpawnRate(count: count, intervalSeconds: intervalSeconds), lockToken: lockToken, actorId: ACTOR, now: NOW);
+                }
+
+                /// <summary>A game without items has nothing to sort.</summary>
+                [Fact]
+                public void CalculateMaxScoreIsZeroWithoutItems()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out _);
+
+                        // Act
+                        int maxScore = game.CalculateMaxScore();
+
+                        // Assert
+                        Assert.Equal(expected: 0, actual: maxScore);
+                }
+
+                /// <summary>
+                /// 60 seconds, 3 items every 10 seconds: the window is 57 seconds,
+                /// so they appear 5 times, 15 items in all, 150 points.
+                /// </summary>
+                [Fact]
+                public void CalculateMaxScoreCountsEveryItemInTheWindow()
+                {
+                        // Arrange: a new game lasts 60 seconds
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
+
+                        // Act
+                        int maxScore = game.CalculateMaxScore();
+
+                        // Assert
+                        Assert.Equal(expected: 150, actual: maxScore);
+                }
+
+                /// <summary>Two items are added up: 15 + 2 items = 170 points.</summary>
+                [Fact]
+                public void CalculateMaxScoreAddsAllItems()
+                {
+                        // Arrange: 3 every 10 s gives 15; 1 every 20 s gives 57 / 20 = 2
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 1, intervalSeconds: 20);
+
+                        // Act
+                        int maxScore = game.CalculateMaxScore();
+
+                        // Assert
+                        Assert.Equal(expected: 170, actual: maxScore);
+                }
+
+                /// <summary>
+                /// The last 3 seconds do not count: in a 30-second game the window is 27 seconds,
+                /// so an item every 30 seconds never appears.
+                /// </summary>
+                [Fact]
+                public void CalculateMaxScoreLeavesOutTheLastSeconds()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
+                        game.ChangeDuration(durationSeconds: 30, lockToken: lockToken, actorId: ACTOR, now: NOW);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 1, intervalSeconds: 30);
+
+                        // Act
+                        int maxScore = game.CalculateMaxScore();
+
+                        // Assert
+                        Assert.Equal(expected: 0, actual: maxScore);
+                }
+
+                // ---------- Difficulty ----------
+
+                /// <summary>
+                /// The average score decides the difficulty. Max score is 150, so 40 % is 60 and 80 % is 120.
+                /// The limits themselves are tested, because that is where mistakes usually hide.
+                /// </summary>
+                [Theory]
+                [InlineData(-20, Difficulty.TooHard)]
+                [InlineData(59, Difficulty.TooHard)]
+                [InlineData(60, Difficulty.Fitting)]
+                [InlineData(119, Difficulty.Fitting)]
+                [InlineData(120, Difficulty.TooEasy)]
+                [InlineData(150, Difficulty.TooEasy)]
+                public void RateDifficultyFollowsTheAverageScore(double averageScore, Difficulty expected)
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
+
+                        // Act
+                        Difficulty difficulty = game.RateDifficulty(averageScore: averageScore, playCount: 10);
+
+                        // Assert
+                        Assert.Equal(expected: expected, actual: difficulty);
+                }
+
+                /// <summary>With fewer than 10 plays the game is not judged, even if the average looks clear.</summary>
+                [Fact]
+                public void RateDifficultyNeedsEnoughPlays()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out Guid lockToken);
+                        AddItemThatAppears(game: game, lockToken: lockToken, count: 3, intervalSeconds: 10);
+
+                        // Act
+                        Difficulty difficulty = game.RateDifficulty(averageScore: 150, playCount: 9);
+
+                        // Assert
+                        Assert.Equal(expected: Difficulty.NotEnoughData, actual: difficulty);
+                }
+
+                /// <summary>A game without items has max score 0, so it cannot be judged (and we never divide by zero).</summary>
+                [Fact]
+                public void RateDifficultyNeedsItems()
+                {
+                        // Arrange
+                        SortingGameEntity game = CreateLockedGame(lockToken: out _);
+
+                        // Act
+                        Difficulty difficulty = game.RateDifficulty(averageScore: 0, playCount: 50);
+
+                        // Assert
+                        Assert.Equal(expected: Difficulty.NotEnoughData, actual: difficulty);
                 }
         }
 }

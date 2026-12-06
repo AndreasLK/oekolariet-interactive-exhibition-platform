@@ -1,8 +1,10 @@
+using EditorService.Application.Interfaces.Highscores;
 using EditorService.Application.Interfaces.Publishing;
 using EditorService.Application.Interfaces.Queries.Games;
 using EditorService.Application.Interfaces.Queries.Screens;
 using EditorService.Application.Interfaces.Queries.SortingGames;
 using EditorService.Application.Interfaces.Repositories.Games;
+using EditorService.Infrastructure.Highscores;
 using EditorService.Infrastructure.Persistence;
 using EditorService.Infrastructure.Publishing;
 using EditorService.Infrastructure.Queries.Games;
@@ -12,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ScreenManagerService.Sdk;
+using HighscoreService.Sdk;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -51,6 +54,15 @@ namespace EditorService.Infrastructure.DependencyInjection
                         services.AddScoped<IGameSnapshotBuilder, SortingGameSnapshotBuilder>();
                         services.AddScoped<IScreenPublisher, HttpScreenPublisher>();
                         services.AddScoped<IScreenQueries, ScreenManagerScreenQueries>();
+
+                        // HighscoreService's client. The address comes from "HighscoreServiceClient:BaseAddress" in the settings.
+                        string highscoreAddress = configuration["HighscoreServiceClient:BaseAddress"]
+                                ?? throw new InvalidOperationException(message: "HighscoreServiceClient:BaseAddress is missing in the settings.");
+                        services.AddHighscoreServiceClient(baseAddress: new Uri(uriString: highscoreAddress))
+                                .ConfigureHttpClient(configureClient: client => client.Timeout = TimeSpan.FromSeconds(10));
+
+                        // Deleting a game also removes its highscores in HighscoreService.
+                        services.AddScoped<IHighscoreCleaner, HighscoreServiceCleaner>();
 
                         return services;
                 }

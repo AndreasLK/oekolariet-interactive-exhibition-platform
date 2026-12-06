@@ -41,5 +41,8 @@ namespace EditorService.Facade.DTOs.SortingGames
 
                 /// <summary>How long one round of the game lasts, in seconds.</summary>
                 public required int DurationSeconds { get; init; }
+
+                /// <summary>The highest score a player can get, from the domain's rule.</summary>
+                public required int MaxScore { get; init; }
         }
 }
