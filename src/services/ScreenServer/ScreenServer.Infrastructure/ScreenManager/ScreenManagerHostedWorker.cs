@@ -17,6 +17,11 @@ using ScreenServer.Domain.Entities;
 /// Thin background scheduling loop that initializes local packages on startup, sends heartbeats
 /// through the Reverse Proxy, and delegates leased commands to <see cref="IScreenCommandProcessor"/>.
 /// </summary>
+/// <remarks>
+/// NON-STANDARD DECISION: Always reports the Screen Server's own enrollment/package state even if
+/// <c>ScreenManagerService</c> is unreachable, retrying on <c>HeartbeatIntervalSeconds</c> without crashing the host.
+/// WHY: Exhibition kiosks must keep running their cached offline UI package regardless of central server availability.
+/// </remarks>
 public sealed class ScreenManagerHostedWorker : BackgroundService
 {
         private readonly ILocalPackageStore _packageStore;
