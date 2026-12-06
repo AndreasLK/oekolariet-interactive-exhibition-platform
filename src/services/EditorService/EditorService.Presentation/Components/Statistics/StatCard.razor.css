@@ -1,0 +1,26 @@
+/* One box with a number. Layout is ours; every color comes from the UI library's theme. */
+.stat-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 1rem;
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius-md);
+        background: var(--ui-bg-surface);
+}
+
+.label {
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}
+
+.value {
+        font-size: 1.75rem;
+        font-weight: 600;
+        color: var(--ui-text);
+}
+
+.hint {
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}

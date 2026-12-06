@@ -1,5 +1,23 @@
-﻿<h3>StatCard</h3>
+@* One number on the statistics page, e.g. "Antal spil: 34", with an optional small line under it. *@
+<div class="stat-card">
+    <span class="label">@this.Label</span>
+    <span class="value">@this.Value</span>
+    @if (!string.IsNullOrEmpty(this.Hint))
+    {
+        <span class="hint">@this.Hint</span>
+    }
+</div>
 
 @code {
+    /// <summary>What the number is, e.g. "Antal spil". Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
 
+    /// <summary>The number, already formatted, e.g. "34" or "40 %". Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    /// <summary>Optional small line under the number, e.g. "8 spillere". Comes DOWN from the page.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
 }
