@@ -10,11 +10,12 @@ using EditorService.Infrastructure.Publishing;
 using EditorService.Infrastructure.Queries.Games;
 using EditorService.Infrastructure.Queries.SortingGames;
 using EditorService.Infrastructure.Repositories.Games;
+using HighscoreService.Sdk;
+using HighscoreService.Sdk.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ScreenManagerService.Sdk;
-using HighscoreService.Sdk;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -56,13 +57,25 @@ namespace EditorService.Infrastructure.DependencyInjection
                         services.AddScoped<IScreenQueries, ScreenManagerScreenQueries>();
 
                         // HighscoreService's client. The address comes from "HighscoreServiceClient:BaseAddress" in the settings.
+                        // The options version is used, because it picks the client's constructor itself
+                        // (the short version cannot choose between the client's two constructors).
                         string highscoreAddress = configuration["HighscoreServiceClient:BaseAddress"]
                                 ?? throw new InvalidOperationException(message: "HighscoreServiceClient:BaseAddress is missing in the settings.");
-                        services.AddHighscoreServiceClient(baseAddress: new Uri(uriString: highscoreAddress))
-                                .ConfigureHttpClient(configureClient: client => client.Timeout = TimeSpan.FromSeconds(10));
+                        services.AddHighscoreServiceClient(
+                                options: new HighscoreServiceClientOptions
+                                {
+                                        PrimaryBaseAddress = new Uri(uriString: highscoreAddress),
+                                        HubTimeoutSeconds = 10,
+                                        // EditorService' own key for HighscoreService. Empty until the open access is closed.
+                                        // Kept in User Secrets or .env, never in appsettings.
+                                        InternalApiKey = configuration["HighscoreServiceClient:InternalApiKey"]
+                                });
 
                         // Deleting a game also removes its highscores in HighscoreService.
                         services.AddScoped<IHighscoreCleaner, HighscoreServiceCleaner>();
+
+                        // The statistics page gets its play numbers from HighscoreService.
+                        services.AddScoped<IGameStatisticsSource, HighscoreServiceStatisticsSource>();
 
                         return services;
                 }

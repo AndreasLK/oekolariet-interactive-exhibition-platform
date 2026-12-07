@@ -1,0 +1,30 @@
+/* The number boxes side by side, wrapping to more rows on a narrow screen. */
+.stat-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+        gap: 1rem;
+}
+
+/* Plain messages instead of <Text>: a <Text> right under @if is read as Razor's own <text> tag. */
+.message {
+        color: var(--ui-text);
+}
+
+        .message.muted {
+                color: var(--ui-text-muted);
+        }
+
+
+/* One part of the statistics, with a small heading. */
+.section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+}
+
+        .section h2 {
+                margin: 0;
+                font-size: 1.1rem;
+                font-weight: 600;
+                color: var(--ui-text);
+        }

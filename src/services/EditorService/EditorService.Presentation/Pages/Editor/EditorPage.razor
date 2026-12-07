@@ -1,4 +1,4 @@
-@page "/games/{GameId:guid}"
+@page "/games/{GameId:guid}/edit"
 
 <PageTitle>Editor · Økolariet Editor</PageTitle>
 
@@ -12,7 +12,7 @@ else if (this._game is not null)
         <div @onpointerdown="@this.HandleActivity" @onkeydown="@this.HandleActivity">
                 <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
                         <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
-                                <ActionButton Text="← Tilbage til spil"
+                <ActionButton Text="← Tilbage til statistik"
                                               Variant="ActionButton.ButtonVariant.Outline"
                                               Size="ActionButton.ButtonSize.Small"
                                               OnClick="@this.GoBack" />

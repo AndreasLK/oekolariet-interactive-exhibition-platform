@@ -160,10 +160,10 @@ namespace EditorService.Presentation.Pages.Editor
                         this.Navigation.NavigateTo(uri: GAMES_URL);
                 }
 
-                /// <summary>Goes back to the list. The lock is released when the page closes.</summary>
+                /// <summary>Goes back to the game's statistics page. The lock is released when the page closes.</summary>
                 private void GoBack()
                 {
-                        this.Navigation.NavigateTo(uri: GAMES_URL);
+                        this.Navigation.NavigateTo(uri: $"/games/{this.GameId}");
                 }
 
                 /// <summary>Raised by EditorStage when a receiver or an item is clicked.</summary>

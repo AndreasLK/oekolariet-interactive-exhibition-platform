@@ -1,0 +1,37 @@
+@using System.Globalization
+
+@* The items the visitors find hardest, hardest first (the API sorts them).
+   An item removed from the game since has no name, and is shown as "Slettet affald". *@
+@if (this.Items.Count == 0)
+{
+    <span class="message">Der er ingen kast at vise endnu.</span>
+}
+else
+{
+    <ul class="items">
+        @foreach (ItemStatisticsResponse item in this.Items)
+        {
+            <li class="item">
+                <span class="name">@(item.Name ?? "Slettet affald")</span>
+                <div class="track">
+                    <div class="bar" style="width: @WidthFor(item: item)"></div>
+                </div>
+                <span class="numbers">
+                    @StatisticsFormat.Percent(percent: item.WrongPercent) forkert · @item.WrongTotal af @(item.CorrectTotal + item.WrongTotal) kast
+                </span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>How each item was sorted, hardest first. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ItemStatisticsResponse> Items { get; set; } = [];
+
+    /// <summary>The red bar's width: the percent of wrong throws. Written with a dot for CSS.</summary>
+    private static string WidthFor(ItemStatisticsResponse item)
+    {
+        return item.WrongPercent.ToString(format: "0.#", provider: CultureInfo.InvariantCulture) + "%";
+    }
+}
