@@ -133,6 +133,9 @@ if (app.Environment.IsDevelopment())
         app.UseHttpsRedirection();
 }
 
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
+
 app.UseAuthorization();
 
 app.MapControllers();
@@ -162,6 +165,9 @@ if (enableSwagger)
                 }
         });
 }
+
+// Serve the Blazor WebAssembly UI for client-side routes (e.g. /, /games/{id}/edit).
+app.MapFallbackToFile(filePath: "index.html");
 
 app.Run();
 
