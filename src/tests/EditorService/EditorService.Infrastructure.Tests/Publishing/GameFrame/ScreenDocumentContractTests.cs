@@ -14,20 +14,21 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
         /// </summary>
         public class ScreenDocumentContractTests
         {
-                private readonly GameFrameBuilder _builder = new(gameViewBuilders: [new SortingGameViewBuilder()]);
+                // Images get "picture.test.{id}" instead of a real reference from ContentService.
+                private readonly GameFrameBuilder _builder = new(gameViewBuilders: [new SortingGameViewBuilder()], imageReferences: new FakeImageReferenceLookup());
 
                 /// <summary>
                 /// The screen can read the whole document. The library rejects unknown action types and
                 /// operators, so a misspelled "hostCommand" or "isNotEmpty" fails this test.
                 /// </summary>
                 [Fact]
-                public void Build_SortingGame_ScreenCanReadDocument()
+                public async Task Build_SortingGame_ScreenCanReadDocument()
                 {
                         // Arrange
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act
-                        string json = this._builder.Build(game: game);
+                        string json = await this._builder.BuildAsync(game: game, cancellationToken: TestContext.Current.CancellationToken);
                         JsonUiDocument? document = JsonUiDocument.FromJson(json: json);
 
                         // Assert
@@ -39,17 +40,17 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// The game's data has the names ALKsPersonalUI's SortingGame expects,
-                /// so the library's own records can read the bins and items, and each item points to its bin.
+                /// The game's data has the names ALKsPersonalUI's SortingGame expects, so the library's own records
+                /// can read the bins and items, each item points to its bin, and the item's image is the picture reference.
                 /// </summary>
                 [Fact]
-                public void Build_SortingGame_GameDataMatchesLibraryRecords()
+                public async Task Build_SortingGame_GameDataMatchesLibraryRecords()
                 {
                         // Arrange
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act
-                        string json = this._builder.Build(game: game);
+                        string json = await this._builder.BuildAsync(game: game, cancellationToken: TestContext.Current.CancellationToken);
                         JsonUiNode gameNode = JsonUiDocument.FromJson(json: json)!.Views![GameFrameViews.GAME];
 
                         JsonElement data = gameNode.Data!.Value;
@@ -65,6 +66,9 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         Assert.Equal(expected: "Madaffald", actual: target.Name);
                         Assert.Equal(expected: "Bananskræl", actual: item.Name);
                         Assert.Equal(expected: target.Id, actual: item.TargetId);
+
+                        // The item's image is sent as the reference ScreenServer rewrites to a local file.
+                        Assert.Equal(expected: $"picture.test.{GameFactory.ITEM_IMAGE_ID}", actual: item.Image);
                 }
         }
 }

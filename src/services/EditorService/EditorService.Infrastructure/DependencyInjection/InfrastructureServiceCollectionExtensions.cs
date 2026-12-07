@@ -61,6 +61,8 @@ namespace EditorService.Infrastructure.DependencyInjection
                         services.AddContentServiceSdk(configuration: configuration);
                         services.AddScoped<IPublishBundleResolver, ContentServicePublishBundleResolver>();
 
+                        services.AddScoped<IImageReferenceLookup, ContentServiceImageReferenceLookup>();
+
                         services.AddScoped<IScreenPublisher, HttpScreenPublisher>();
                         services.AddScoped<IScreenQueries, ScreenManagerScreenQueries>();
 

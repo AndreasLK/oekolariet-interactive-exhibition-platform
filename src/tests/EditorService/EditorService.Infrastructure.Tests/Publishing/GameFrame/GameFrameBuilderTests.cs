@@ -13,8 +13,11 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
         /// </summary>
         public class GameFrameBuilderTests
         {
-                // The builder as it is set up in production: one view builder for sorting games.
-                private readonly GameFrameBuilder _builder = new(gameViewBuilders: [new SortingGameViewBuilder()]);
+                // The builder as it is set up in production, but with images looked up without ContentService.
+                private readonly GameFrameBuilder _builder = new(gameViewBuilders: [new SortingGameViewBuilder()], imageReferences: new FakeImageReferenceLookup());
+
+                // These tests are about the frame, not the images, so no image references are needed.
+                private readonly Dictionary<Guid, string> _noPictures = [];
 
                 /// <summary>
                 /// A missing view would leave the screen stuck when a button navigates to it.
@@ -26,7 +29,7 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act
-                        ScreenDocument document = this._builder.BuildDocument(game: game);
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
 
                         // Assert
                         // Both lists are sorted, so the test checks which views exist, not their order.
@@ -45,7 +48,7 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act
-                        ScreenDocument document = this._builder.BuildDocument(game: game);
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
 
                         // Assert
                         Assert.Equal(expected: GameFrameViews.HIGHSCORE, actual: document.InitialView);
@@ -62,7 +65,7 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act
-                        ScreenDocument document = this._builder.BuildDocument(game: game);
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
 
                         // Assert
                         Assert.Equal(expected: game.Id.ToString(), actual: document.InitialState[GameFrameStateKeys.GAME_ID]);
@@ -81,7 +84,7 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act
-                        ScreenDocument document = this._builder.BuildDocument(game: game);
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
 
                         // Assert
                         UiNode shell = Assert.IsType<UiNode>(@object: document.Shell);
@@ -99,11 +102,11 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                 public void BuildDocument_NoViewBuilderForGameType_Throws()
                 {
                         // Arrange
-                        GameFrameBuilder builderWithoutGames = new(gameViewBuilders: []);
+                        GameFrameBuilder builderWithoutGames = new(gameViewBuilders: [], imageReferences: new FakeImageReferenceLookup());
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act and Assert
-                        Assert.Throws<NotSupportedException>(testCode: () => builderWithoutGames.BuildDocument(game: game));
+                        Assert.Throws<NotSupportedException>(testCode: () => builderWithoutGames.BuildDocument(game: game, pictureReferences: this._noPictures));
                 }
         }
 }

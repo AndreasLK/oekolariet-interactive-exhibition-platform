@@ -19,7 +19,8 @@ namespace EditorService.Infrastructure.Publishing.GameFrame.Interfaces
                 /// <param name="game">The game to show.</param>
                 /// <param name="onCompleted">What the frame does when the game ends, e.g. save the score and show the result.
                 /// The game runs these actions; it does not decide them.</param>
+                /// <param name="pictureReferences">Each image id with the reference the screen uses, "picture.{node}.{guid}".</param>
                 /// <returns>The view with the game.</returns>
-                public UiNode Build(GameEntity game, IReadOnlyList<UiAction> onCompleted);
+                public UiNode Build(GameEntity game, IReadOnlyList<UiAction> onCompleted, IReadOnlyDictionary<Guid, string> pictureReferences);
         }
 }

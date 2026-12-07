@@ -61,7 +61,7 @@ namespace EditorService.Application.CommandHandlers.Games
                         // 4. Build what the screens get: the frame and the game as JSON, packed by ContentService
                         //    with the template, the images and a checksum. Done before saving, so a failure here
                         //    leaves the game unpublished instead of published but never sent.
-                        string documentJson = this._snapshotBuilder.Build(game: game);
+                        string documentJson = await this._snapshotBuilder.BuildAsync(game: game, cancellationToken: cancellationToken);
                         string payloadJson = await this._bundleResolver.ResolveAsync(
                                 templateId: game.TemplateId,
                                 implementationJson: documentJson,

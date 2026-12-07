@@ -9,6 +9,9 @@ namespace EditorService.Infrastructure.Tests.TestData
 
                 public const string ACTOR = "test-user";
 
+                // The item's image, so the tests can check that its picture reference reaches the screen.
+                public static readonly Guid ITEM_IMAGE_ID = new(g: "11111111-2222-3333-4444-555555555555");
+
                 public static SortingGameEntity CreateWithOneItem()
                 {
                         SortingGameEntity game = SortingGameEntity.Create(title: "Affaldsspil", actorId: ACTOR, now: NOW);
@@ -18,7 +21,7 @@ namespace EditorService.Infrastructure.Tests.TestData
                                 name: "Madaffald", color: "#2a7", imageId: null, lockToken: lockToken, actorId: ACTOR, now: NOW);
 
                         game.AddCategoryItem(
-                                name: "Bananskræl", explanation: "Det kan komposteres.", imageId: null, categoryReceiverId: receiver.Id,
+                                name: "Bananskræl", explanation: "Det kan komposteres.", imageId: ITEM_IMAGE_ID, categoryReceiverId: receiver.Id,
                                 lockToken: lockToken, actorId: ACTOR, now: NOW);
 
                         return game;

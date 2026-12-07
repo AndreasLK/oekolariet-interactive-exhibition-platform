@@ -25,6 +25,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 private const string SUBMIT_SCORE = "SubmitScore";
                 private const string FETCH_STATS = "FetchStats";
                 private const string SET_GUEST_SESSION = "SetGuestSession";
+                private readonly IImageReferenceLookup _imageReferences;
 
                 // ALKsPersonalUI reads camelCase and ignores missing fields, so null fields are left out.
                 private static readonly JsonSerializerOptions JSON_OPTIONS = new()
@@ -40,16 +41,23 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 /// Creates the builder with one game view builder per game type.
                 /// </summary>
                 /// <param name="gameViewBuilders">All registered game view builders, e.g. SortingGameViewBuilder.</param>
-                public GameFrameBuilder(IEnumerable<IGameViewBuilder> gameViewBuilders)
+                /// <param name="imageReferences">Finds the reference the screen uses for each image.</param>
+                public GameFrameBuilder(IEnumerable<IGameViewBuilder> gameViewBuilders, IImageReferenceLookup imageReferences)
                 {
                         this._gameViewBuilders = gameViewBuilders.ToList();
+                        this._imageReferences = imageReferences;
                 }
 
 
                 /// <inheritdoc />
-                public string Build(GameEntity game)
+                public async Task<string> BuildAsync(GameEntity game, CancellationToken cancellationToken)
                 {
-                        ScreenDocument document = this.BuildDocument(game: game);
+                        // The screen needs "picture.{node}.{guid}" for each image, and only ContentService knows the node.
+                        IReadOnlyDictionary<Guid, string> pictureReferences = await this._imageReferences.GetPictureReferencesAsync(
+                                imageIds: game.GetImageIds(),
+                                cancellationToken: cancellationToken);
+
+                        ScreenDocument document = this.BuildDocument(game: game, pictureReferences: pictureReferences);
 
                         return JsonSerializer.Serialize(value: document, options: JSON_OPTIONS);
                 }
@@ -59,7 +67,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 /// Builds the document as records. Public so the tests can check it without reading JSON.
                 /// </summary>
                 /// <exception cref="NotSupportedException">No game view builder exists for the game's type.</exception>
-                public ScreenDocument BuildDocument(GameEntity game)
+                public ScreenDocument BuildDocument(GameEntity game, IReadOnlyDictionary<Guid, string> pictureReferences)
                 {
                         // Only game types with a view builder can be sent, so a screen never gets a half-built game.
                         IGameViewBuilder? gameViewBuilder = this._gameViewBuilders.FirstOrDefault(predicate: builder => builder.GameType == game.Type);
@@ -76,7 +84,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 [GameFrameViews.PLAYER] = this.BuildPlayerView(),
                                 [GameFrameViews.RESULT] = this.BuildResultView(),
                                 [GameFrameViews.SAME_PLAYER] = this.BuildSamePlayerView(),
-                                [GameFrameViews.GAME] = gameViewBuilder.Build(game: game, onCompleted: this.BuildOnGameCompleted())
+                                [GameFrameViews.GAME] = gameViewBuilder.Build(game: game, onCompleted: this.BuildOnGameCompleted(), pictureReferences: pictureReferences)
                         };
 
                         return new ScreenDocument

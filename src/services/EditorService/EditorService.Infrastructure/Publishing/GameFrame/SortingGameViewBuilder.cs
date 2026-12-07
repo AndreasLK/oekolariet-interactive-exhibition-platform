@@ -22,7 +22,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 public GameType GameType => GameType.SortingGame;
 
                 /// <inheritdoc />
-                public UiNode Build(GameEntity game, IReadOnlyList<UiAction> onCompleted)
+                public UiNode Build(GameEntity game, IReadOnlyList<UiAction> onCompleted, IReadOnlyDictionary<Guid, string> pictureReferences)
                 {
                         if (game is not SortingGameEntity sortingGame)
                         {
@@ -36,7 +36,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                         Id = receiver.Id.ToString(),
                                         Name = receiver.Name,
                                         Color = receiver.Color,
-                                        Image = receiver.ImageId?.ToString(),
+                                        Image = receiver.ImageId is Guid receiverImageId ? pictureReferences.GetValueOrDefault(key: receiverImageId) : null,
                                         XPercent = receiver.Position.X,
                                         YPercent = receiver.Position.Y,
                                         ScalePercent = receiver.Scale.Percent
@@ -50,7 +50,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                         Id = item.Id.ToString(),
                                         Name = item.Name,
                                         Explanation = item.Explanation,
-                                        Image = item.ImageId?.ToString(),
+                                        Image = item.ImageId is Guid itemImageId ? pictureReferences.GetValueOrDefault(key: itemImageId) : null,
                                         TargetId = item.CategoryReceiverId.ToString(),
                                         ScalePercent = item.Scale.Percent,
                                         SpawnXPercent = item.SpawnArea.X,

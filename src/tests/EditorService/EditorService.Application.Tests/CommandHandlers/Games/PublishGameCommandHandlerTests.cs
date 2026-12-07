@@ -44,8 +44,8 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
 
                         // The snapshot format is Infrastructure's job, so every game becomes the same JSON here.
                         this._snapshotBuilder
-                                .Setup(expression: builder => builder.Build(It.IsAny<GameEntity>()))
-                                .Returns(value: SNAPSHOT_JSON);
+                                .Setup(expression: builder => builder.BuildAsync(It.IsAny<GameEntity>(), It.IsAny<CancellationToken>()))
+                                .ReturnsAsync(value: SNAPSHOT_JSON);
 
                         // Every screen gets the game unless a test chooses something else for one screen.
                         this._screenPublisher
