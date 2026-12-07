@@ -2,7 +2,7 @@ namespace ScreenServer.Application.CommandHandlers.Kiosk;
 
 using HighscoreService.Sdk.Client;
 using HighscoreService.Sdk.Exceptions;
-using HighscoreService.Sdk.Models.Highscores.Requests;
+using HighscoreService.Sdk.Models.Statistics.Requests;
 using HighscoreService.Sdk.Models.Statistics.Responses;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,10 +13,19 @@ using ScreenServer.Application.Options;
 using ScreenServer.Facade.Dtos;
 
 /// <summary>
-/// Handles the <c>FetchStats</c> kiosk host command, degrading gracefully when Hub statistics are offline or unauthorized.
+/// Handles the <c>FetchStats</c> kiosk host command by querying single-game analytics on the central Hub
+/// and degrading gracefully when the Hub is offline or unauthorized.
 /// </summary>
 public sealed class FetchStatsCommandHandler : IKioskCommandHandler
 {
+        private const string COMMAND_NAME = "FetchStats";
+        private const string STATE_IS_OFFLINE = "isOffline";
+        private const string STATE_STATS_AVAILABLE = "statsAvailable";
+        private const string STATE_BEST_AGE_GROUP = "bestAgeGroup";
+        private const string STATE_AVERAGE_SCORE = "averageScore";
+        private const string STATE_TOTAL_PLAYS = "totalPlays";
+        private const int SCORE_ROUNDING_DIGITS = 1;
+
         private readonly IHighscoreServiceClient _highscoreClient;
         private readonly IHubConnectivityState _connectivityState;
         private readonly IOptions<ScreenServerOptions> _options;
@@ -47,48 +56,53 @@ public sealed class FetchStatsCommandHandler : IKioskCommandHandler
         }
 
         /// <inheritdoc />
-        public string CommandName => "FetchStats";
+        public string CommandName => COMMAND_NAME;
 
         /// <inheritdoc />
         public async Task<HostCommandResponse> HandleAsync(
                 IReadOnlyDictionary<string, object?> payload,
                 CancellationToken cancellationToken)
         {
-                // Query central statistics; if the Hub is unreachable or rejects anonymous access, fall back below without failing the UI command.
+                // Query all-time single-game analytics (no rolling window) so bestAgeGroup reflects all plays ever.
                 Guid gameId = CommandPayloadReader.ResolveGameId(payload: payload, defaultGameId: this._options.Value.DefaultGameId);
-                Dictionary<string, object?> stateUpdates = new(comparer: StringComparer.Ordinal)
-                {
-                        ["isOffline"] = this._connectivityState.IsOffline
-                };
+                Dictionary<string, object?> stateUpdates = new(comparer: StringComparer.Ordinal);
 
                 try
                 {
-                        HighscoreStatisticsResponse stats = await this._highscoreClient.GetStatisticsAsync(
-                                query: new HighscoreQueryRequest(GameId: gameId),
+                        GameAnalyticsResponse analytics = await this._highscoreClient.GetGameAnalyticsAsync(
+                                gameId: gameId,
+                                query: new GameAnalyticsQueryRequest(),
                                 cancellationToken: cancellationToken);
 
-                        // Round percentages and averages for clean exhibition display inside JsonUiRenderer text bindings.
-                        stateUpdates["statsAvailable"] = true;
-                        stateUpdates["completionRatePercent"] = Math.Round(value: stats.CompletionRatePercent, digits: 1);
-                        stateUpdates["averageScore"] = Math.Round(value: stats.AverageScore, digits: 1);
-                        stateUpdates["totalPlays"] = stats.TotalPlays;
-                        stateUpdates["statsSummary"] =
-                                $"{Math.Round(value: stats.CompletionRatePercent, digits: 1)}% of guests completed (avg {Math.Round(value: stats.AverageScore, digits: 0)} pts)";
+                        string bestAgeGroup = BestAgeGroupSelector.SelectBestBracketLabel(ageGroups: analytics.AgeGroups);
+                        stateUpdates[STATE_STATS_AVAILABLE] = true;
+                        stateUpdates[STATE_BEST_AGE_GROUP] = bestAgeGroup;
+                        stateUpdates[STATE_AVERAGE_SCORE] = Math.Round(value: analytics.AverageScore, digits: SCORE_ROUNDING_DIGITS);
+                        stateUpdates[STATE_TOTAL_PLAYS] = analytics.TotalPlays;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                        // Propagate caller-initiated cancellations rather than masking them as offline Hub fallbacks.
+                        throw;
                 }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or HighscoreServiceApiException)
                 {
-                        // Hub statistics are Hub-only and require user JWT; degrade gracefully when offline or unauthorized.
+                        // Game analytics are Hub-only; degrade gracefully so the kiosk hides the bestAgeGroup line offline.
                         this._logger.LogDebug(
                                 exception: ex,
-                                message: "Historical statistics unavailable from Hub; returning graceful offline fallback.");
-                        stateUpdates["statsAvailable"] = false;
-                        stateUpdates["statsSummary"] = "Comparison stats unavailable offline";
+                                message: "Game analytics unavailable from Hub; returning graceful offline fallback.");
+                        stateUpdates[STATE_STATS_AVAILABLE] = false;
+                        stateUpdates[STATE_BEST_AGE_GROUP] = string.Empty;
                 }
 
-                // Always return Succeeded=true so the Kiosk UI renders the fallback summary rather than treating offline stats as a crash.
+                // Sample connectivity after the Hub call so mid-request outages are reflected accurately in UI state.
+                bool isOffline = this._connectivityState.IsOffline;
+                stateUpdates[STATE_IS_OFFLINE] = isOffline;
+
+                // Always return Succeeded=true so the Kiosk UI renders cleanly instead of treating offline stats as a crash.
                 return new HostCommandResponse(
                         Succeeded: true,
-                        IsOffline: this._connectivityState.IsOffline,
+                        IsOffline: isOffline,
                         StateUpdates: stateUpdates,
                         DataSources: new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>());
         }
