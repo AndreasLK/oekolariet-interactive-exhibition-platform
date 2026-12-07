@@ -12,15 +12,16 @@ namespace ScreenManagerService.Api.Endpoints.Screens;
 public static class ListScreensEndpoint
 {
         /// <summary>
-        /// Maps the administrator-only paginated screen listing endpoint onto <paramref name="group"/>.
+        /// Maps the paginated screen listing endpoint onto <paramref name="group"/> under
+        /// <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.
         /// </summary>
         /// <param name="group">The versioned <c>/api/v1/screens</c> route group.</param>
-        /// <returns>A <see cref="RouteHandlerBuilder"/> requiring <see cref="ScreenAuthSetup.POLICY_ADMIN"/>.</returns>
+        /// <returns>A <see cref="RouteHandlerBuilder"/> requiring <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.</returns>
         public static RouteHandlerBuilder Map(RouteGroupBuilder group)
         {
-                // Expose paginated admin inventory queries at the group root (/api/v1/screens).
+                // Expose paginated screen inventory queries at the group root (/api/v1/screens) for publishers and admins.
                 return group.MapGet(pattern: "/", handler: HandleAsync)
-                        .RequireAuthorization(policyNames: ScreenAuthSetup.POLICY_ADMIN)
+                        .RequireAuthorization(policyNames: ScreenAuthPolicies.POLICY_PUBLISH)
                         .Produces<PagedScreensResponse>(statusCode: StatusCodes.Status200OK);
         }
 

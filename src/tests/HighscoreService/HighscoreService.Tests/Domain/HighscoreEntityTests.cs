@@ -29,20 +29,41 @@ namespace HighscoreService.Tests.Domain
                 }
 
                 /// <summary>
-                /// Verifies unnamed/blank-name entries with zero score are rejected by domain invariants.
+                /// Verifies unnamed/blank-name entries with no age, zero score, and no throws are rejected by domain invariants.
                 /// </summary>
                 [Fact]
                 public void Create_RejectsNullNameWithZeroScore()
                 {
-                        // Blank name with score 0 violates the meaningful-play domain rule.
+                        // Blank name with no age, score 0, and no throws violates the meaningful-play domain rule.
                         Assert.Throws<DomainValidationException>(() => HighscoreEntity.Create(
+                                id: Guid.NewGuid(),
+                                name: "   ",
+                                age: null,
+                                score: 0,
+                                senderMacAddress: "AA:BB:CC:DD:EE:FF",
+                                gameId: Guid.NewGuid(),
+                                playedAtUtc: DateTimeOffset.UtcNow));
+                }
+
+                /// <summary>
+                /// Verifies unnamed entries with zero score are permitted when player age is provided ("Spil uden navn").
+                /// </summary>
+                [Fact]
+                public void Create_AllowsNullNameWithZeroScoreWhenAgeIsProvided()
+                {
+                        // "Spil uden navn" records the player's age for age-group statistics even when score is 0.
+                        HighscoreEntity entity = HighscoreEntity.Create(
                                 id: Guid.NewGuid(),
                                 name: "   ",
                                 age: 10,
                                 score: 0,
                                 senderMacAddress: "AA:BB:CC:DD:EE:FF",
                                 gameId: Guid.NewGuid(),
-                                playedAtUtc: DateTimeOffset.UtcNow));
+                                playedAtUtc: DateTimeOffset.UtcNow);
+
+                        Assert.Null(@object: entity.Name);
+                        Assert.Equal(expected: 10, actual: entity.Age);
+                        Assert.Equal(expected: 0, actual: entity.Score);
                 }
 
                 /// <summary>

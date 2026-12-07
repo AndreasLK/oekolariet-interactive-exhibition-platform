@@ -27,17 +27,34 @@ public static class ForwardScreenRequestEndpoint
         private const string DELIVERED_DIRECT = "Direct";
 
         /// <summary>
-        /// Maps the administrator-only direct/queued request forwarding endpoint onto <paramref name="group"/>.
+        /// Command type permitted for non-admin callers authorized under <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.
+        /// </summary>
+        private const string PUBLISH_COMMAND_TYPE = "UpdateUi";
+
+        /// <summary>
+        /// Target path permitted for non-admin callers authorized under <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.
+        /// </summary>
+        private const string PUBLISH_TARGET_PATH = "/api/ui";
+
+        /// <summary>
+        /// HTTP method permitted for non-admin callers authorized under <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.
+        /// </summary>
+        private const string PUBLISH_HTTP_METHOD = "POST";
+
+        /// <summary>
+        /// Maps the direct/queued request forwarding endpoint onto <paramref name="group"/> under
+        /// <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/> (with non-admin callers restricted to UI updates).
         /// </summary>
         /// <param name="group">The versioned <c>/api/v1/screens</c> route group.</param>
         /// <returns>A <see cref="RouteHandlerBuilder"/> configured with authorization and OpenAPI response schemas.</returns>
         public static RouteHandlerBuilder Map(RouteGroupBuilder group)
         {
-                // Require Admin JWT auth; document 200 (direct), 202 (queued), and 409 (screen busy) outcomes.
+                // Require Publish or Admin JWT auth; document 200 (direct), 202 (queued), and 409 (screen busy) outcomes.
                 return group.MapPost(pattern: "/{id:guid}/forward", handler: HandleAsync)
-                        .RequireAuthorization(policyNames: ScreenAuthSetup.POLICY_ADMIN)
+                        .RequireAuthorization(policyNames: ScreenAuthPolicies.POLICY_PUBLISH)
                         .Produces<ForwardScreenResponse>(statusCode: StatusCodes.Status200OK)
                         .Produces<ForwardScreenResponse>(statusCode: StatusCodes.Status202Accepted)
+                        .ProducesProblem(statusCode: StatusCodes.Status403Forbidden)
                         .ProducesProblem(statusCode: StatusCodes.Status409Conflict);
         }
 
@@ -65,6 +82,12 @@ public static class ForwardScreenRequestEndpoint
                 HttpContext httpContext,
                 CancellationToken cancellationToken)
         {
+                // Non-admin callers with PublishGame may only push standard UpdateUi packages, never arbitrary commands or headers.
+                if (IsRestrictedPublisherViolation(httpContext: httpContext, request: request))
+                {
+                        return Results.Forbid();
+                }
+
                 DispatchScreenRequest command = ScreenForwardingMapper.ToCommand(screenId: id, request: request);
                 ForwardResultDto result = await handler.HandleAsync(command: command, cancellationToken: cancellationToken);
                 ForwardScreenResponse response = ScreenForwardingMapper.ToForwardResponse(dto: result);
@@ -74,6 +97,33 @@ public static class ForwardScreenRequestEndpoint
                 return result.DeliveredVia == DELIVERED_DIRECT
                         ? Results.Ok(value: response)
                         : Results.Accepted(uri: $"{httpContext.Request.PathBase}/api/v1/screens/{id}/commands/{result.CommandId}", value: response);
+        }
+
+        /// <summary>
+        /// Determines whether an authenticated non-admin publisher is attempting a forward operation outside the
+        /// safe <c>UpdateUi</c> publish scope.
+        /// </summary>
+        /// <param name="httpContext">Current HTTP context containing the authenticated principal.</param>
+        /// <param name="request">Incoming screen forward request.</param>
+        /// <returns><see langword="true"/> if the request must be forbidden; otherwise, <see langword="false"/>.</returns>
+        private static bool IsRestrictedPublisherViolation(HttpContext httpContext, ForwardScreenRequest request)
+        {
+                // Anonymous test mode (AllowAnonymousAdminAccess) and full admins are permitted unrestricted forwarding.
+                if (httpContext.User.Identity?.IsAuthenticated != true
+                        || ScreenAuthPolicies.IsAdmin(user: httpContext.User))
+                {
+                        return false;
+                }
+
+                // Publishers may only POST non-forced UpdateUi payloads to /api/ui without injecting custom HTTP headers.
+                bool isValidPublishTarget =
+                        string.Equals(a: request.CommandType, b: PUBLISH_COMMAND_TYPE, comparisonType: StringComparison.Ordinal)
+                        && string.Equals(a: request.TargetPath, b: PUBLISH_TARGET_PATH, comparisonType: StringComparison.Ordinal)
+                        && string.Equals(a: request.Method, b: PUBLISH_HTTP_METHOD, comparisonType: StringComparison.OrdinalIgnoreCase)
+                        && !request.Force
+                        && (request.Headers is null || request.Headers.Count == 0);
+
+                return !isValidPublishTarget;
         }
 }
 
