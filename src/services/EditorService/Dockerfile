@@ -38,6 +38,7 @@ USER app
 COPY --from=build /app/publish .
 
 # .NET listens on port 8080 inside the container by default.
+ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
 # Docker calls /health every 30 seconds. After 3 failures the container is marked "unhealthy".
