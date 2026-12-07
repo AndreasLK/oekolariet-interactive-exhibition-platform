@@ -6,12 +6,10 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>EditorService.Presentation</title>
         <base href="/" />
-        <link rel="preload" id="webassembly" />
         <link rel="stylesheet" href="_content/ALKsPersonalUI/personal-ui.css" />   <!-- Input of style sheet. -->
         <link rel="stylesheet" href="css/app.css" />
         <!-- Scoped CSS: every Component.razor.css file, bundled by Blazor. -->
         <link href="EditorService.Presentation.styles.css" rel="stylesheet" />
-        <script type="importmap"></script>
         <style>
                 /* Remove default browser body margin/padding so the kiosk display fills the viewport without an outer border. */
                 html, body {
@@ -40,7 +38,7 @@
         <a href="." class="reload">Reload</a>
         <span class="dismiss">🗙</span>
     </div>
-    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script src="_framework/blazor.webassembly.js"></script>
 </body>
 
 </html>
