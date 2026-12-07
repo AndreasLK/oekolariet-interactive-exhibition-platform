@@ -18,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ScreenManagerService.Sdk;
 using EditorService.Infrastructure.Publishing.GameFrame;
 using EditorService.Infrastructure.Publishing.GameFrame.Interfaces;
+using ContentService.Sdk;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -56,6 +57,10 @@ namespace EditorService.Infrastructure.DependencyInjection
                         // The frame around every game. Each game type adds its own view builder; GameFrameBuilder picks it by GameType.
                         services.AddScoped<IGameViewBuilder, SortingGameViewBuilder>();
                         services.AddScoped<IGameSnapshotBuilder, GameFrameBuilder>();
+                        // ContentService packs the screen document with the template and images. It reads "ContentService:BaseAddress".
+                        services.AddContentServiceSdk(configuration: configuration);
+                        services.AddScoped<IPublishBundleResolver, ContentServicePublishBundleResolver>();
+
                         services.AddScoped<IScreenPublisher, HttpScreenPublisher>();
                         services.AddScoped<IScreenQueries, ScreenManagerScreenQueries>();
 

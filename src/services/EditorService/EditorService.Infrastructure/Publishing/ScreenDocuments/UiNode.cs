@@ -23,6 +23,9 @@ namespace EditorService.Infrastructure.Publishing.ScreenDocuments
                 /// <summary>Gets the state key an input writes to, e.g. "playerName". Null for nodes that are not inputs.</summary>
                 public string? BindKey { get; init; }
 
+                /// <summary>Gets the node's layout and look, e.g. "Padding" = "4cqmin" or "FontSize" = "6cqmin". Null when it has none.</summary>
+                public IReadOnlyDictionary<string, string>? Style { get; init; }
+
                 /// <summary>Gets the check that decides if the node is shown, e.g. isOffline is false. Null means always shown.</summary>
                 public UiCondition? VisibleWhen { get; init; }
 

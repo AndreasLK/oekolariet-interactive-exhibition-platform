@@ -17,6 +17,9 @@ namespace EditorService.Infrastructure.Publishing.ScreenDocuments
                 /// <summary>Gets the look from ALKsPersonalUI, e.g. "Default".</summary>
                 public required string ThemePreset { get; init; }
 
+                /// <summary>Gets the colors and corners that replace the theme preset's, e.g. "ActionColor" = "#2E8B3E". Null keeps the preset.</summary>
+                public IReadOnlyDictionary<string, string>? ThemeOverrides { get; init; }
+
                 /// <summary>Gets the values the screen starts with, e.g. playerName = "" and score = 0.</summary>
                 public required IReadOnlyDictionary<string, object?> InitialState { get; init; }
 

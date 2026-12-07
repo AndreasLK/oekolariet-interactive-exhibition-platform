@@ -84,6 +84,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 Id = $"game-{game.Id}",
                                 Title = game.Title,
                                 ThemePreset = "Default",
+                                ThemeOverrides = GameFrameTheme.OVERRIDES,
                                 InitialState = this.BuildInitialState(game: game),
                                 Shell = this.BuildShell(game: game),
                                 InitialView = GameFrameViews.HIGHSCORE,
