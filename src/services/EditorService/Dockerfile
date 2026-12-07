@@ -12,13 +12,18 @@ COPY ["src/services/EditorService/EditorService.Application/EditorService.Applic
 COPY ["src/services/EditorService/EditorService.Domain/EditorService.Domain.csproj", "src/services/EditorService/EditorService.Domain/"]
 COPY ["src/services/EditorService/EditorService.Facade/EditorService.Facade.csproj", "src/services/EditorService/EditorService.Facade/"]
 COPY ["src/services/EditorService/EditorService.Infrastructure/EditorService.Infrastructure.csproj", "src/services/EditorService/EditorService.Infrastructure/"]
+COPY ["src/services/EditorService/EditorService.Presentation/EditorService.Presentation.csproj", "src/services/EditorService/EditorService.Presentation/"]
 COPY ["src/services/EditorService/EditorService.Sdk/EditorService.Sdk.csproj", "src/services/EditorService/EditorService.Sdk/"]
+COPY ["src/services/ContentService/ContentService.Components/ContentService.Components.csproj", "src/services/ContentService/ContentService.Components/"]
+COPY ["src/services/ContentService/ContentService.Sdk/ContentService.Sdk.csproj", "src/services/ContentService/ContentService.Sdk/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj", "src/services/ScreenManagerService/ScreenManagerService.Sdk/"]
 COPY ["src/services/HighscoreService/HighscoreService.Sdk/HighscoreService.Sdk.csproj", "src/services/HighscoreService/HighscoreService.Sdk/"]
 RUN dotnet restore "src/services/EditorService/EditorService.Api/EditorService.Api.csproj"
 
 # Copy the source code the Api needs, and publish a Release build.
 COPY ["src/services/EditorService/", "src/services/EditorService/"]
+COPY ["src/services/ContentService/ContentService.Components/", "src/services/ContentService/ContentService.Components/"]
+COPY ["src/services/ContentService/ContentService.Sdk/", "src/services/ContentService/ContentService.Sdk/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Sdk/", "src/services/ScreenManagerService/ScreenManagerService.Sdk/"]
 COPY ["src/services/HighscoreService/HighscoreService.Sdk/", "src/services/HighscoreService/HighscoreService.Sdk/"]
 RUN dotnet publish "src/services/EditorService/EditorService.Api/EditorService.Api.csproj" --configuration Release --no-restore --output /app/publish

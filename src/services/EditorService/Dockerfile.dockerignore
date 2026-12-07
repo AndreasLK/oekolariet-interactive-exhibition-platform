@@ -9,8 +9,5 @@
 **/.vs/
 **/*.user
 
-# Not needed by the Api
-src/services/EditorService/EditorService.Presentation/
-
 # Secrets must never go into an image
 **/.env
