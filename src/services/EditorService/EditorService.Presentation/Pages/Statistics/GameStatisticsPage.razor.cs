@@ -1,4 +1,5 @@
 using ALKsPersonalUI.Overlays;
+using EditorService.Presentation.Components.Statistics;
 using EditorService.Sdk.Clients;
 using EditorService.Sdk.Errors;
 using EditorService.Sdk.SortingGames.Responses;
@@ -26,11 +27,8 @@ namespace EditorService.Presentation.Pages.Statistics
                 private bool _isLoadingStatistics;
                 private string? _statisticsError;
 
-                // The filters. Null means "no limit".
-                private DateTimeOffset? _fromUtc;
-                private DateTimeOffset? _toUtc;
-                private int? _minAge;
-                private int? _maxAge;
+                // The filters. Null in a field means "no limit".
+                private StatisticsFilterValues _filter = new(FromUtc: null, ToUtc: null, MinAge: null, MaxAge: null);
 
                 /// <summary>The game, from the address /games/{GameId}.</summary>
                 [Parameter]
@@ -48,19 +46,46 @@ namespace EditorService.Presentation.Pages.Statistics
                 [Inject]
                 private NavigationManager Navigation { get; set; } = default!;
 
-                /// <summary>Which period the numbers are for, shown under the title.</summary>
+                /// <summary>Which period and which ages the numbers are for, shown under the title.</summary>
                 private string PeriodText
                 {
                         get
                         {
-                                if (this._fromUtc is null)
+                                // 1. The period.
+                                string period;
+                                if (this._filter.FromUtc is null && this._filter.ToUtc is null)
                                 {
-                                        return "Viser hele perioden";
+                                        period = "Hele perioden";
+                                }
+                                else if (this._filter.ToUtc is null)
+                                {
+                                        period = $"Fra {FormatTime(time: this._filter.FromUtc!.Value)} til nu";
+                                }
+                                else if (this._filter.FromUtc is null)
+                                {
+                                        period = $"Indtil {FormatTime(time: this._filter.ToUtc.Value)}";
                                 }
                                 else
                                 {
-                                        string from = this._fromUtc.Value.ToLocalTime().ToString(format: "d'/'M yyyy 'kl.' HH:mm", formatProvider: DANISH);
-                                        return $"Viser spil fra {from}";
+                                        period = $"Fra {FormatTime(time: this._filter.FromUtc.Value)} til {FormatTime(time: this._filter.ToUtc.Value)}";
+                                }
+
+                                // 2. The ages, if any are chosen.
+                                if (this._filter.MinAge is null && this._filter.MaxAge is null)
+                                {
+                                        return period;
+                                }
+                                else if (this._filter.MaxAge is null)
+                                {
+                                        return $"{period} · {this._filter.MinAge} år og op";
+                                }
+                                else if (this._filter.MinAge is null)
+                                {
+                                        return $"{period} · op til {this._filter.MaxAge} år";
+                                }
+                                else
+                                {
+                                        return $"{period} · {this._filter.MinAge}–{this._filter.MaxAge} år";
                                 }
                         }
                 }
@@ -79,7 +104,7 @@ namespace EditorService.Presentation.Pages.Statistics
 
                         // 2. Start with the current version: plays since the game was last published.
                         //    A draft has never been published, so it shows the whole period.
-                        this._fromUtc = this._game.PublishedAt;
+                        this._filter = this._filter with { FromUtc = this._game.PublishedAt };
 
                         // 3. The numbers from HighscoreService, through EditorService.
                         await this.LoadStatisticsAsync();
@@ -124,10 +149,10 @@ namespace EditorService.Presentation.Pages.Statistics
                         {
                                 this._statistics = await this.Api.GetGameStatisticsAsync(
                                         gameId: this.GameId,
-                                        fromUtc: this._fromUtc,
-                                        toUtc: this._toUtc,
-                                        minAge: this._minAge,
-                                        maxAge: this._maxAge);
+                                        fromUtc: this._filter.FromUtc,
+                                        toUtc: this._filter.ToUtc,
+                                        minAge: this._filter.MinAge,
+                                        maxAge: this._filter.MaxAge);
                         }
                         catch (EditorApiException exception) when (exception.StatusCode == STATUS_SERVICE_UNAVAILABLE)
                         {
@@ -149,6 +174,19 @@ namespace EditorService.Presentation.Pages.Statistics
                                 // Always stop the loader, also when something failed.
                                 this._isLoadingStatistics = false;
                         }
+                }
+
+                /// <summary>Raised by StatisticsFilter. Uses the new filters and loads the statistics again.</summary>
+                private async Task HandleFilterAppliedAsync(StatisticsFilterValues filter)
+                {
+                        this._filter = filter;
+                        await this.LoadStatisticsAsync();
+                }
+
+                /// <summary>A time the Danish way, in local time, e.g. "6/12 2026 kl. 14:30".</summary>
+                private static string FormatTime(DateTimeOffset time)
+                {
+                        return time.ToLocalTime().ToString(format: "d'/'M yyyy 'kl.' HH:mm", formatProvider: DANISH);
                 }
 
                 /// <summary>A whole number the Danish way, e.g. "1.234".</summary>
