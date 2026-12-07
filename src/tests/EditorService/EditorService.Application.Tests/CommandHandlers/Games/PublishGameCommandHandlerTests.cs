@@ -88,7 +88,7 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
 
                 /// <summary>Each chosen screen gets the snapshot JSON once.</summary>
                 [Fact]
-                public async Task HandleAsyncSendsSnapshotToEachScreen()
+                public async Task HandleAsyncSendsPackageToEachScreen()
                 {
                         // Arrange
                         GameWithLock ready = GameFactory.CreateReadyToPublish();
@@ -105,10 +105,10 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
 
                         // Assert
                         this._screenPublisher.Verify(
-                                expression: publisher => publisher.PublishAsync(screenA, SNAPSHOT_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
+                                expression: publisher => publisher.PublishAsync(screenA, PACKAGE_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
                                 times: Times.Once());
                         this._screenPublisher.Verify(
-                                expression: publisher => publisher.PublishAsync(screenB, SNAPSHOT_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
+                                expression: publisher => publisher.PublishAsync(screenB, PACKAGE_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
                                 times: Times.Once());
                 }
 
