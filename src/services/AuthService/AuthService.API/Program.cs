@@ -10,6 +10,7 @@ using AuthService.Application.Sessions;
 using AuthService.Infrastructure.Persistence.Repositories;
 using AuthService.Application.Accounts;
 using AuthService.Infrastructure.Persistence.Transactions;
+using AuthService.API.ErrorHandling;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,9 +45,7 @@ builder.Services.AddScoped<InitialAdminBootstrapper>();
 
 
 // DIP: Identity verifies credentials without leaking into Application.
-builder.Services.AddScoped<
-    IAccountCredentialsVerifier,
-    IdentityAccountCredentialsVerifier>();
+builder.Services.AddScoped<IAccountCredentialsVerifier, IdentityAccountCredentialsVerifier>();
 
 // Read current account state when refreshing access tokens.
 builder.Services.AddScoped<IUserAccountReader, IdentityUserAccountReader>();
@@ -207,7 +206,9 @@ builder.Services.AddSingleton<IRefreshTokenService, RefreshTokenService>();
 
 
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// Centralized HTTP error handling.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DatabaseContentionExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -267,6 +268,7 @@ if (app.Environment.IsDevelopment())
         app.MapOpenApi();
 }
 
+app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
 // Authentication identifies the caller before authorization checks permissions.
