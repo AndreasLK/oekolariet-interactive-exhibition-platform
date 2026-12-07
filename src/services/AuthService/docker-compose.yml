@@ -1,0 +1,53 @@
+# Runs AuthService using a prebuilt image from GitHub Container Registry.
+# The shared Docker network is managed by the deployment environment.
+
+name: authservice
+
+services:
+
+  auth-api:
+    image: "${AUTH_IMAGE:?AUTH_IMAGE must be configured}"
+    container_name: auth-api
+    restart: unless-stopped
+
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
+      ASPNETCORE_URLS: "http://+:8080"
+
+      # Public HTTPS is terminated by Nginx Proxy Manager.
+      Deployment__BehindTlsProxy: "true"
+
+      # SQLite requires no separate database container.
+      ConnectionStrings__AuthDatabase: "Data Source=/app/data/auth.db"
+      Database__AutoMigrate: "true"
+
+      # All JWT consumers must use the same configuration per environment.
+      Jwt__Issuer: "${JWT_ISSUER:-Oekolariet.AuthService}"
+      Jwt__Audience: "${JWT_AUDIENCE:-Oekolariet.Platform}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be configured}"
+      Jwt__AccessTokenMinutes: "15"
+
+    expose:
+      # Accessible through the Docker network, not published on the host.
+      - "8080"
+
+    volumes:
+      # Preserve accounts, permissions and sessions across deployments.
+      - auth-db-data:/app/data
+
+    networks:
+      - microservices-net
+
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  auth-db-data:
+
+networks:
+  microservices-net:
+    external: true
