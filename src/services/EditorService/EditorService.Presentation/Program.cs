@@ -11,9 +11,10 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-// The address of EditorService.Api comes from wwwroot/appsettings.json.
-string editorApiBaseUrl = builder.Configuration["EditorApi:BaseUrl"]
-        ?? throw new InvalidOperationException(message: "EditorApi:BaseUrl is missing in wwwroot/appsettings.json.");
+// The address of EditorService.Api.
+// On the server the UI is served by the Api itself, so the page's own address IS the Api's address.
+// Only when the UI runs on its own (Visual Studio) is "EditorApi:BaseUrl" set, in wwwroot/appsettings.Development.json.
+string editorApiBaseUrl = builder.Configuration["EditorApi:BaseUrl"] ?? builder.HostEnvironment.BaseAddress;
 
 builder.Services.AddScoped(implementationFactory: _ => new HttpClient { BaseAddress = new Uri(uriString: editorApiBaseUrl) });
 // One EditorApiClient for the whole app. It gets the HttpClient above in its constructor.
