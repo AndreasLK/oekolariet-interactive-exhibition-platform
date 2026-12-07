@@ -16,6 +16,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ScreenManagerService.Sdk;
+using EditorService.Infrastructure.Publishing.GameFrame;
+using EditorService.Infrastructure.Publishing.GameFrame.Interfaces;
+using ContentService.Sdk;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -51,8 +54,15 @@ namespace EditorService.Infrastructure.DependencyInjection
                         // ScreenManager's client reads "ScreenManagerClient" (address and secret key) from the settings.
                         services.AddScreenManagerClient(configuration: configuration);
 
-                        // Publishing: the snapshot format, sending to screens and reading the screen list.
-                        services.AddScoped<IGameSnapshotBuilder, SortingGameSnapshotBuilder>();
+                        // The frame around every game. Each game type adds its own view builder; GameFrameBuilder picks it by GameType.
+                        services.AddScoped<IGameViewBuilder, SortingGameViewBuilder>();
+                        services.AddScoped<IGameSnapshotBuilder, GameFrameBuilder>();
+                        // ContentService packs the screen document with the template and images. It reads "ContentService:BaseAddress".
+                        services.AddContentServiceSdk(configuration: configuration);
+                        services.AddScoped<IPublishBundleResolver, ContentServicePublishBundleResolver>();
+
+                        services.AddScoped<IImageReferenceLookup, ContentServiceImageReferenceLookup>();
+
                         services.AddScoped<IScreenPublisher, HttpScreenPublisher>();
                         services.AddScoped<IScreenQueries, ScreenManagerScreenQueries>();
 

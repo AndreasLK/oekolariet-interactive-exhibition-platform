@@ -120,5 +120,17 @@ namespace EditorService.Domain.Common
 
                 /// <summary>If more than this percent of the plays reach the max score, the game is too easy.</summary>
                 public const double TOO_EASY_MAX_SCORE_ABOVE_PERCENT = 40;
+
+                /// <summary>How many plays the highscore list shows.</summary>
+                public const int LEADERBOARD_SIZE = 10;
+
+                /// <summary>
+                /// The highscore list only shows plays from the last hours, so new players get a chance.
+                /// No highscores are deleted; it is only a filter.
+                /// </summary>
+                public const int LEADERBOARD_WINDOW_HOURS = 3;
+
+                /// <summary>Seconds without a touch before the screen resets and goes back to the start.</summary>
+                public const int IDLE_TIMEOUT_SECONDS = 120;
         }
 }
