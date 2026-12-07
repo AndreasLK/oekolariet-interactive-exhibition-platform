@@ -1,0 +1,2024 @@
+{
+  "info": {
+    "name": "Oekolariet - AuthService - Account Administration (v3)",
+    "description": "Local development only. Run all 36 requests in order, one iteration. Reuse Oekolariet - Local environment with base_url, auth_username and auth_password (fully authorized admin). Do not use cloud runner or persist responses/variables. Generates unique test accounts; one inactive account with session history remains intentionally. The no-session account is deleted on success. A failed run can leave test data and sessions; do not run against production or shared staging. No tests modify the existing admin account. V2 remains separate for login/refresh/logout regression.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://localhost:7185",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - List without authentication",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Admin login",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const u = pm.environment.get(\"auth_username\");",
+              "const p = pm.environment.get(\"auth_password\");",
+              "if (!u || !p) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Select Oekolariet - Local and set local admin credentials.\"); }",
+              "const suffix = pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\");",
+              "pm.variables.set(\"v3_staff_name\", \"postman_v3_staff_\" + suffix);",
+              "pm.variables.set(\"v3_delete_name\", \"postman_v3_delete_\" + suffix);",
+              "pm.variables.set(\"v3_password\", \"Test!Aa1\" + suffix);",
+              "pm.variables.set(\"v3_new_password\", \"New!Bb2\" + suffix);",
+              "pm.variables.set(\"v3_admin_body\", JSON.stringify({username:u,password:p}));",
+              "if (!pm.variables.get(\"v3_admin_body\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_body. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    const h = pm.response.headers.all().find(x => x.key.toLowerCase() === \"set-cookie\" && x.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const raw = h ? h.value.split(\";\")[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    pm.test(\"Access token and refresh cookie returned\", () => { pm.expect(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0).to.equal(true); });",
+              "    if (!(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0)) { pm.execution.setNextRequest(null); throw new Error(\"Prerequisite failed: Access token and refresh cookie returned\"); }",
+              "    pm.variables.set(\"v3_admin_access\", b.accessToken);",
+              "    pm.variables.set(\"v3_admin_cookie\", raw);",
+              "    pm.test(\"No refresh token in JSON\", () => { pm.expect(!Object.keys(b).some(k => k.toLowerCase() === \"refreshtoken\")).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{v3_admin_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - List accounts and verify full admin permissions",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    const own = Array.isArray(b) && b.find(x => x.username.toLowerCase() === pm.environment.get(\"auth_username\").trim().toLowerCase());",
+              "    pm.test(\"Local admin is fully authorized\", () => { pm.expect(!!own && own.isActive === true && [\"ManageAccounts\",\"ManagePermissions\",\"CreateGame\",\"EditOwnDraft\",\"EditAnyDraft\",\"PublishGame\",\"DeleteGame\"].every(p => own.effectivePermissions.includes(p))).to.equal(true); });",
+              "    if (!(!!own && own.isActive === true && [\"ManageAccounts\",\"ManagePermissions\",\"CreateGame\",\"EditOwnDraft\",\"EditAnyDraft\",\"PublishGame\",\"DeleteGame\"].every(p => own.effectivePermissions.includes(p)))) { pm.execution.setNextRequest(null); throw new Error(\"Prerequisite failed: Local admin is fully authorized\"); }",
+              "    pm.test(\"No sensitive fields\", () => { pm.expect(b.every(x => !Object.keys(x).some(k => /password|stamp|token/i.test(k)))).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Create staff test account",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    pm.test(\"Created account ID returned\", () => { pm.expect(typeof b.id === \"string\" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(b.id)).to.equal(true); });",
+              "    if (!(typeof b.id === \"string\" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(b.id))) { pm.execution.setNextRequest(null); throw new Error(\"Prerequisite failed: Created account ID returned\"); }",
+              "    pm.variables.set(\"v3_staff_id\", b.id);",
+              "    pm.test(\"Location matches account ID\", () => { pm.expect((pm.response.headers.get(\"Location\") || \"\").toLowerCase().endsWith(\"/api/accounts/\" + b.id.toLowerCase())).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"password\": \"{{v3_password}}\", \"role\": \"Staff\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Reject duplicate username",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "if (pm.response.code !== 409) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"password\": \"{{v3_password}}\", \"role\": \"Staff\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Reject numeric role",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"password\": \"{{v3_password}}\", \"role\": \"0\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Read staff account",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    pm.test(\"Expected account ID\", () => { pm.expect(b.id === pm.variables.get(\"v3_staff_id\")).to.equal(true); });",
+              "    pm.test(\"No sensitive account fields\", () => { pm.expect(!Object.keys(b).some(k => /password|stamp|token/i.test(k))).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "    pm.test(\"Staff role active\", () => { pm.expect(b.role === \"Staff\" && b.isActive === true).to.equal(true); });",
+              "    pm.test(\"Default permission policy\", () => { pm.expect(b.effectivePermissions.includes(\"PublishGame\") && !b.effectivePermissions.includes(\"ManageAccounts\")).to.equal(true); });",
+              "    pm.test(\"No overrides\", () => { pm.expect(b.permissionOverrides.length === 0).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Unknown account",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code !== 404) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/00000000-0000-4000-8000-000000000001",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Empty account ID",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/00000000-0000-0000-0000-000000000000",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Reject missing active status",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"role\": \"Staff\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Reject missing permission value",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/permissions/PublishGame",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12 - Reject numeric permission",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/permissions/0",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"isAllowed\": false}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 - Deny publish permission",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/permissions/PublishGame",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"isAllowed\": false}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 - Read denied override",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    pm.test(\"Expected account ID\", () => { pm.expect(b.id === pm.variables.get(\"v3_staff_id\")).to.equal(true); });",
+              "    pm.test(\"No sensitive account fields\", () => { pm.expect(!Object.keys(b).some(k => /password|stamp|token/i.test(k))).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "    pm.test(\"PublishGame denied\", () => { pm.expect(!b.effectivePermissions.includes(\"PublishGame\") && b.permissionOverrides.some(x => x.permission === \"PublishGame\" && x.isAllowed === false)).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "15 - Reset publish permission",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/permissions/PublishGame",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"isAllowed\": null}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16 - Read restored default",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    pm.test(\"Expected account ID\", () => { pm.expect(b.id === pm.variables.get(\"v3_staff_id\")).to.equal(true); });",
+              "    pm.test(\"No sensitive account fields\", () => { pm.expect(!Object.keys(b).some(k => /password|stamp|token/i.test(k))).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "    pm.test(\"Default restored\", () => { pm.expect(b.effectivePermissions.includes(\"PublishGame\") && b.permissionOverrides.length === 0).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "17 - Staff login",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    const h = pm.response.headers.all().find(x => x.key.toLowerCase() === \"set-cookie\" && x.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const raw = h ? h.value.split(\";\")[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    pm.test(\"Access token and refresh cookie returned\", () => { pm.expect(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0).to.equal(true); });",
+              "    if (!(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0)) { pm.execution.setNextRequest(null); throw new Error(\"Prerequisite failed: Access token and refresh cookie returned\"); }",
+              "    pm.variables.set(\"v3_staff_access\", b.accessToken);",
+              "    pm.variables.set(\"v3_staff_cookie\", raw);",
+              "    pm.test(\"No refresh token in JSON\", () => { pm.expect(!Object.keys(b).some(k => k.toLowerCase() === \"refreshtoken\")).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"password\": \"{{v3_password}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "18 - Staff cannot list accounts",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_staff_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_access. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "if (pm.response.code !== 403) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_staff_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "19 - Staff cannot reset own password via admin endpoint",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_new_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_new_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "if (pm.response.code !== 403) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/password",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_staff_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"newPassword\": \"{{v3_new_password}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "20 - Staff cannot grant own permissions",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_staff_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "if (pm.response.code !== 403) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/permissions/ManageAccounts",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_staff_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"isAllowed\": true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "21 - Reject weak password",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/password",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"newPassword\": \"weak\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "22 - Refresh survives failed password reset",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_staff_cookie\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_cookie. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    const h = pm.response.headers.all().find(x => x.key.toLowerCase() === \"set-cookie\" && x.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const raw = h ? h.value.split(\";\")[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    pm.test(\"Access token and refresh cookie returned\", () => { pm.expect(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0).to.equal(true); });",
+              "    if (!(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0)) { pm.execution.setNextRequest(null); throw new Error(\"Prerequisite failed: Access token and refresh cookie returned\"); }",
+              "    pm.variables.set(\"v3_staff_access\", b.accessToken);",
+              "    pm.variables.set(\"v3_staff_cookie_rotated\", raw);",
+              "    pm.test(\"No refresh token in JSON\", () => { pm.expect(!Object.keys(b).some(k => k.toLowerCase() === \"refreshtoken\")).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{v3_staff_cookie}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "23 - Reset staff password",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_new_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_new_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}/password",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"newPassword\": \"{{v3_new_password}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "24 - Old refresh token revoked",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_staff_cookie_rotated\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_cookie_rotated. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{v3_staff_cookie_rotated}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "25 - Old password rejected",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"password\": \"{{v3_password}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "26 - New password accepted",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_new_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_new_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    const h = pm.response.headers.all().find(x => x.key.toLowerCase() === \"set-cookie\" && x.value.startsWith(\"__Host-oekolariet-refresh=\"));",
+              "    const raw = h ? h.value.split(\";\")[0].substring(\"__Host-oekolariet-refresh=\".length) : \"\";",
+              "    pm.test(\"Access token and refresh cookie returned\", () => { pm.expect(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0).to.equal(true); });",
+              "    if (!(typeof b.accessToken === \"string\" && b.accessToken.length > 0 && raw.length > 0)) { pm.execution.setNextRequest(null); throw new Error(\"Prerequisite failed: Access token and refresh cookie returned\"); }",
+              "    pm.variables.set(\"v3_staff_new_access\", b.accessToken);",
+              "    pm.variables.set(\"v3_staff_new_cookie\", raw);",
+              "    pm.test(\"No refresh token in JSON\", () => { pm.expect(!Object.keys(b).some(k => k.toLowerCase() === \"refreshtoken\")).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"password\": \"{{v3_new_password}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "27 - Change staff role and deactivate",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"role\": \"LimitedStaff\", \"isActive\": false}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "28 - New refresh token revoked after deactivation",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_staff_new_cookie\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_new_cookie. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{v3_staff_new_cookie}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "29 - Inactive account cannot login",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_new_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_new_password. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_name. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_staff_name}}\", \"password\": \"{{v3_new_password}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "30 - Read inactive account",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    pm.test(\"Expected account ID\", () => { pm.expect(b.id === pm.variables.get(\"v3_staff_id\")).to.equal(true); });",
+              "    pm.test(\"No sensitive account fields\", () => { pm.expect(!Object.keys(b).some(k => /password|stamp|token/i.test(k))).to.equal(true); });",
+              "    pm.test(\"No-store\", () => { pm.expect(/\\bno-store\\b/i.test(pm.response.headers.get(\"Cache-Control\") || \"\")).to.equal(true); });",
+              "    pm.test(\"Inactive LimitedStaff has no effective permissions\", () => { pm.expect(b.isActive === false && b.role === \"LimitedStaff\" && b.effectivePermissions.length === 0).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "31 - Reject deletion of account with session history",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_staff_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_staff_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "if (pm.response.code !== 409) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    pm.test(\"Session history conflict code\", () => { pm.expect(Array.isArray(b.errorCodes) && b.errorCodes.includes(\"SessionHistoryExists\")).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/{{v3_staff_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "32 - Create disposable account without sessions",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_delete_name\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_delete_name. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_password\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_password. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); } else {",
+              "    const b = pm.response.json();",
+              "    pm.test(\"Created account ID returned\", () => { pm.expect(typeof b.id === \"string\" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(b.id)).to.equal(true); });",
+              "    if (!(typeof b.id === \"string\" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(b.id))) { pm.execution.setNextRequest(null); throw new Error(\"Prerequisite failed: Created account ID returned\"); }",
+              "    pm.variables.set(\"v3_delete_id\", b.id);",
+              "    pm.test(\"Location matches account ID\", () => { pm.expect((pm.response.headers.get(\"Location\") || \"\").toLowerCase().endsWith(\"/api/accounts/\" + b.id.toLowerCase())).to.equal(true); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/accounts",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{v3_delete_name}}\", \"password\": \"{{v3_password}}\", \"role\": \"LimitedStaff\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "33 - Hard delete disposable account",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_delete_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_delete_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/{{v3_delete_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "34 - Deleted account no longer exists",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_access\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_access. Run from request 01.\"); }",
+              "if (!pm.variables.get(\"v3_delete_id\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_delete_id. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code !== 404) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/accounts/{{v3_delete_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{v3_admin_access}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "35 - Logout admin test session",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_cookie\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_cookie. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{v3_admin_cookie}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/logout",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "36 - Admin test refresh token revoked",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"v3_admin_cookie\")) { pm.execution.setNextRequest(null); pm.execution.skipRequest(); throw new Error(\"Missing run-local variable: v3_admin_cookie. Run from request 01.\"); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) { pm.execution.setNextRequest(null); } else {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Oekolariet-CSRF",
+            "value": "1",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "__Host-oekolariet-refresh={{v3_admin_cookie}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/auth/refresh",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Refuse to run destructive test requests outside local development.",
+          "const baseUrl = pm.variables.get(\"base_url\") || \"\";",
+          "if (!/^https:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(baseUrl)) {",
+          "    pm.execution.setNextRequest(null);",
+          "    pm.execution.skipRequest();",
+          "    throw new Error(\"V3 requires a local HTTPS base_url without a trailing slash.\");",
+          "}"
+        ]
+      }
+    }
+  ]
+}
