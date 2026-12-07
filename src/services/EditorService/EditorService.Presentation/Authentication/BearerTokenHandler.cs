@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace EditorService.Presentation.Authentication;
 
+// Attaches access tokens to trusted Editor API requests
+// without exposing authentication details to the Editor SDK.
+
 public sealed class BearerTokenHandler : DelegatingHandler
 {
         private readonly AuthSessionClient _session;

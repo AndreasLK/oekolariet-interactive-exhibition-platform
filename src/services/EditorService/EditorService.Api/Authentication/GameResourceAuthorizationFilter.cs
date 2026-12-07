@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace EditorService.Api.Authentication;
 
+// Bridges ASP.NET Core authorization and Application-level
+// resource access rules before executing a controller action.
 public sealed class GameResourceAuthorizationFilter
         : IAsyncActionFilter
 {
@@ -36,12 +38,14 @@ public sealed class GameResourceAuthorizationFilter
                         .Distinct()
                         .ToArray();
 
+                // Endpoints without resource policies need no game lookup.
                 if (operations.Length == 0)
                 {
                         await next();
                         return;
                 }
 
+                // Fail closed when resource authorization is ambiguous.
                 if (operations.Length != 1)
                 {
                         context.Result = new ForbidResult();
@@ -77,11 +81,13 @@ public sealed class GameResourceAuthorizationFilter
                         return;
                 }
 
+                // Read effective permissions from the validated JWT.
                 HashSet<string> permissions = context.HttpContext.User
-                        .FindAll("permission")
+                        .FindAll(EditorPermissionNames.CLAIM_TYPE)
                         .Select(claim => claim.Value)
                         .ToHashSet(StringComparer.Ordinal);
 
+                // Delegate resource access decisions to Application.
                 bool allowed = GameResourceAccessPolicy.CanAccess(
                         game: game,
                         actorId: actorId,
@@ -101,6 +107,7 @@ public sealed class GameResourceAuthorizationFilter
         private static GameResourceOperation? ResolveOperation(
                 string? policy)
         {
+                // Map HTTP authorization policies to Application operations.
                 return policy switch
                 {
                         EditorAuthSetup.POLICY_EDIT_DRAFT =>

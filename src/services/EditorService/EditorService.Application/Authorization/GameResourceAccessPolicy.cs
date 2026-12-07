@@ -3,6 +3,7 @@ using EditorService.Domain.Enums;
 
 namespace EditorService.Application.Authorization;
 
+// Application operations requiring resource-level authorization.
 public enum GameResourceOperation
 {
         Edit,
@@ -13,6 +14,8 @@ public enum GameResourceOperation
         ReleaseLock
 }
 
+// Evaluates permissions, game ownership and lock ownership
+// independently of HTTP and authentication infrastructure.
 public static class GameResourceAccessPolicy
 {
         public static bool CanAccess(
@@ -21,6 +24,7 @@ public static class GameResourceAccessPolicy
                 GameResourceOperation operation,
                 IReadOnlySet<string> permissions)
         {
+                // Reject requests without a valid account identity.
                 if (actorId == Guid.Empty)
                 {
                         return false;
@@ -31,15 +35,20 @@ public static class GameResourceAccessPolicy
                         actorId: actorId,
                         permissions: permissions);
 
-                bool canPublish = permissions.Contains("PublishGame");
-                bool canDelete = permissions.Contains("DeleteGame");
+                bool canPublish = permissions.Contains(
+                        EditorPermissionNames.PUBLISH_GAME);
 
+                bool canDelete = permissions.Contains(
+                        EditorPermissionNames.DELETE_GAME);
+
+                // Editing, publishing and deletion require lock access.
                 bool canAcquireLock = canEdit || canPublish || canDelete;
 
                 bool ownsLock = OwnsExistingLock(
                         game: game,
                         actorId: actorId);
 
+                // Combine permissions with resource-specific access rules.
                 return operation switch
                 {
                         GameResourceOperation.Edit =>
@@ -70,13 +79,16 @@ public static class GameResourceAccessPolicy
                 Guid actorId,
                 IReadOnlySet<string> permissions)
         {
-                if (permissions.Contains("EditAnyDraft"))
+                // Unrestricted editors can also maintain legacy games.
+                if (permissions.Contains(
+                        EditorPermissionNames.EDIT_ANY_DRAFT))
                 {
                         return true;
                 }
 
                 // Ownership is based on the immutable account identity.
-                return permissions.Contains("EditOwnDraft")
+                return permissions.Contains(
+                                EditorPermissionNames.EDIT_OWN_DRAFT)
                         && game.Status == GameStatus.Draft
                         && Guid.TryParse(game.CreatedBy, out Guid ownerId)
                         && ownerId == actorId;
@@ -93,6 +105,7 @@ public static class GameResourceAccessPolicy
                         return true;
                 }
 
+                // A permission never grants access to another account's lock.
                 return Guid.TryParse(
                                 game.EditLock.HolderName,
                                 out Guid holderId)

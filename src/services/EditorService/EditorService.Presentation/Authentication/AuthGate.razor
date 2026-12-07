@@ -1,6 +1,11 @@
+@* Controls access to the Editor UI based on authentication state.
+   Credential validation and session issuance remain in AuthService. *@
+
+
 @using EditorService.Presentation.Authentication
 @inject AuthSessionClient Session
 @implements IDisposable
+
 
 @if (this._initializing)
 {

@@ -4,6 +4,9 @@ using ScreenManagerService.Sdk.Clients;
 
 namespace EditorService.Api.Authentication;
 
+// Propagates the authenticated user's JWT to trusted ScreenManager
+// endpoints without coupling the existing SDK to authentication.
+
 public sealed class ScreenManagerBearerHandler : DelegatingHandler
 {
         private readonly IHttpContextAccessor _contextAccessor;

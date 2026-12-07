@@ -4,6 +4,11 @@ using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace EditorService.Presentation.Authentication;
 
+// Manages the browser's authentication session.
+// Access tokens remain in memory; refresh tokens stay in HttpOnly cookies.
+// A semaphore serializes session operations within this application instance
+// to prevent concurrent refresh-token rotation.
+
 public sealed class AuthSessionClient : IDisposable
 {
         private readonly HttpClient _httpClient;
