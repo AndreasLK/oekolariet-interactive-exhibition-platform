@@ -1,0 +1,70 @@
+using ALKsPersonalUI.Games;
+using ALKsPersonalUI.Json;
+using EditorService.Domain.Entities.SortingGames;
+using EditorService.Infrastructure.Publishing.GameFrame;
+using EditorService.Infrastructure.Tests.TestData;
+using System.Text.Json;
+
+namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
+{
+        /// <summary>
+        /// Contract tests: the JSON EditorService builds is read with ALKsPersonalUI's own reader,
+        /// exactly as the screen reads it. If our records and the library drift apart, these tests fail
+        /// here instead of on a screen at Økolariet.
+        /// </summary>
+        public class ScreenDocumentContractTests
+        {
+                private readonly GameFrameBuilder _builder = new(gameViewBuilders: [new SortingGameViewBuilder()]);
+
+                /// <summary>
+                /// The screen can read the whole document. The library rejects unknown action types and
+                /// operators, so a misspelled "hostCommand" or "isNotEmpty" fails this test.
+                /// </summary>
+                [Fact]
+                public void Build_SortingGame_ScreenCanReadDocument()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateWithOneItem();
+
+                        // Act
+                        string json = this._builder.Build(game: game);
+                        JsonUiDocument? document = JsonUiDocument.FromJson(json: json);
+
+                        // Assert
+                        Assert.NotNull(@object: document);
+                        Assert.Equal(expected: GameFrameViews.HIGHSCORE, actual: document.InitialView);
+                        Assert.Equal(expected: 5, actual: document.Views!.Count);
+                        Assert.Equal(expected: "KioskShell", actual: document.Shell!.Type);
+                        Assert.Equal(expected: JsonUiActionType.ResetSession, actual: document.Shell.Events!["idleTimeout"][0].Type);
+                }
+
+                /// <summary>
+                /// The game's data has the names ALKsPersonalUI's SortingGame expects,
+                /// so the library's own records can read the bins and items, and each item points to its bin.
+                /// </summary>
+                [Fact]
+                public void Build_SortingGame_GameDataMatchesLibraryRecords()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateWithOneItem();
+
+                        // Act
+                        string json = this._builder.Build(game: game);
+                        JsonUiNode gameNode = JsonUiDocument.FromJson(json: json)!.Views![GameFrameViews.GAME];
+
+                        JsonElement data = gameNode.Data!.Value;
+                        List<SortingTarget> targets = data.GetProperty(propertyName: "targets").Deserialize<List<SortingTarget>>(options: JsonUiDefaults.ReadOptions)!;
+                        List<SortingItemDefinition> items = data.GetProperty(propertyName: "items").Deserialize<List<SortingItemDefinition>>(options: JsonUiDefaults.ReadOptions)!;
+
+                        // Assert
+                        Assert.Equal(expected: "SortingGame", actual: gameNode.Type);
+
+                        SortingTarget target = Assert.Single(collection: targets);
+                        SortingItemDefinition item = Assert.Single(collection: items);
+
+                        Assert.Equal(expected: "Madaffald", actual: target.Name);
+                        Assert.Equal(expected: "Bananskræl", actual: item.Name);
+                        Assert.Equal(expected: target.Id, actual: item.TargetId);
+                }
+        }
+}

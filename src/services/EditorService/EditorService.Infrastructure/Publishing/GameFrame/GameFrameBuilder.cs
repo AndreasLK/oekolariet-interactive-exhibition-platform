@@ -253,10 +253,10 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         return UiNodeFactory.Column(gap: "1.5rem", children:
                         [
                                 UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING, variant: "H1", visibleWhen: hasName),
-                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING_NO_NAME, variant: "H1", visibleWhen: noName),
-                UiNodeFactory.Text(text: GameFrameTexts.RESULT_SCORE, variant: "H2"),
-                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, visibleWhen: hasName),
-                playAgainButton
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING_NO_NAME, variant: "H1", visibleWhen: noName),
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_SCORE, variant: "H2"),
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, visibleWhen: hasName),
+                                playAgainButton
                         ]);
                 }
 
