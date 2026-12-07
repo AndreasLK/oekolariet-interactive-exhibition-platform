@@ -1,16 +1,29 @@
+using EditorService.Api.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EditorService.Api.Controllers
 {
-        /// <summary>
-        /// Base class for all Editor controllers. Holds what every controller needs.
-        /// </summary>
+        [Authorize]
+        [TypeFilter(typeof(GameResourceAuthorizationFilter))]
         public abstract class EditorControllerBase : ControllerBase
         {
-                /// <summary>
-                /// Gets the employee making the request. Used for CreatedBy and UpdatedBy.
-                /// </summary>
-                // TODO: read the employee from the JWT when login is added.
-                protected string ActorId => this.User.Identity?.Name ?? "unknown";
+                protected string ActorId
+                {
+                        get
+                        {
+                                // Use the immutable account identity.
+                                string? subject = this.User.FindFirst("sub")?.Value;
+
+                                if (!Guid.TryParse(subject, out Guid id)
+                                        || id == Guid.Empty)
+                                {
+                                        throw new InvalidOperationException(
+                                                message: "Authenticated account identity is missing.");
+                                }
+
+                                return id.ToString();
+                        }
+                }
         }
 }

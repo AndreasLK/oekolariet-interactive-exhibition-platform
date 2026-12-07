@@ -15,6 +15,9 @@ services:
     volumes:
       # Keeps the data when the container is stopped or removed.
       - editor-db-data:/var/opt/mssql
+    networks:
+      # Keep the database on the Editor service network.
+      - editor-private-net
     healthcheck:
       # The database is "healthy" when it answers a simple query.
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b"]
@@ -43,6 +46,11 @@ services:
       HighscoreServiceClient__BaseAddress: ${HIGHSCORE_BASE_ADDRESS:-http://host.docker.internal:61692}
       HighscoreServiceClient__InternalApiKey: ${HIGHSCORE_INTERNAL_API_KEY:-}
 
+      # Shared JWT contract with AuthService. The signing key comes from .env.
+      Jwt__Issuer: "${JWT_ISSUER:-Oekolariet.AuthService}"
+      Jwt__Audience: "${JWT_AUDIENCE:-Oekolariet.Platform}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be configured}"
+
     ports:
       # http://localhost:5187 on your PC → 8080 in the container.
       - "5187:8080"
@@ -50,6 +58,19 @@ services:
       # The Api waits until the database is healthy before it starts.
       editor-db:
         condition: service_healthy
+    networks:
+      # Connect to the database and the shared microservice network.
+      - editor-private-net
+      - microservices-net
 
 volumes:
   editor-db-data:
+
+networks:
+  # Keeps database traffic separate from the shared microservice network.
+  editor-private-net:
+    driver: bridge
+
+  # Existing external network shared with Nginx Proxy Manager and other services.
+  microservices-net:
+    external: true

@@ -33,8 +33,10 @@ namespace EditorService.Infrastructure.DependencyInjection
                 /// <param name="services">The service collection from Program.cs.</param>
                 /// <param name="connectionString">The connection string to the Editor database.</param>
                 /// <param name="configuration">The configuration from Program.cs.</param>
+                /// <param name="configureScreenManagerClient">Optional HTTP pipeline configuration for the ScreenManager client.</param>
                 /// <returns>The same service collection, so calls can be chained.</returns>
-                public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString, IConfiguration configuration)
+                public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString,
+                        IConfiguration configuration, Action<IHttpClientBuilder>? configureScreenManagerClient = null)
                 {
                         // EF Core talks to SQL Server with this connection string.
                         services.AddDbContext<EditorDbContext>(optionsAction: options => options.UseSqlServer(connectionString: connectionString));
@@ -49,7 +51,11 @@ namespace EditorService.Infrastructure.DependencyInjection
                         services.AddScoped<ISortingGameQueries, SortingGameQueries>();
 
                         // ScreenManager's client reads "ScreenManagerClient" (address and secret key) from the settings.
-                        services.AddScreenManagerClient(configuration: configuration);
+                        IHttpClientBuilder screenManagerClient =
+                                services.AddScreenManagerClient(configuration: configuration);
+
+                        // Allow the composition root to configure authentication.
+                        configureScreenManagerClient?.Invoke(screenManagerClient);
 
                         // Publishing: the snapshot format, sending to screens and reading the screen list.
                         services.AddScoped<IGameSnapshotBuilder, SortingGameSnapshotBuilder>();

@@ -1,0 +1,208 @@
+@using EditorService.Presentation.Authentication
+@inject AuthSessionClient Session
+@implements IDisposable
+
+@if (this._initializing)
+{
+    <LayoutView Layout="@typeof(MainLayout)">
+        <p role="status">Kontrollerer login...</p>
+    </LayoutView>
+}
+else if (!this.Session.IsAuthenticated)
+{
+    <LayoutView Layout="@typeof(MainLayout)">
+
+        <section class="login-panel">
+            <Window Modifier="@(UIModifier.New.FillMaxWidth().Padding(24))">
+
+                <Column Gap="1.25rem">
+
+                    <Text Value="Log ind"
+                          Variant="TypographyVariant.H1" />
+
+                    <Text Value="Log ind for at administrere Økolariets aktiviteter."
+                          Muted="true" />
+
+                    <form @onsubmit="this.LoginAsync"
+                          @onsubmit:preventDefault="true">
+
+                        <Column Gap="1rem">
+
+                            <label for="auth-username">
+                                Brugernavn
+                            </label>
+
+                            <input id="auth-username"
+                                   type="text"
+                                   autocomplete="username"
+                                   class="auth-input"
+                                   @bind="this._username"
+                                   @bind:event="oninput"
+                                   disabled="@this._busy"
+                                   required />
+
+                            <label for="auth-password">
+                                Adgangskode
+                            </label>
+
+                            <input id="auth-password"
+                                   type="password"
+                                   autocomplete="current-password"
+                                   class="auth-input"
+                                   @bind="this._password"
+                                   @bind:event="oninput"
+                                   disabled="@this._busy"
+                                   required />
+
+                            @if (!string.IsNullOrEmpty(this._message))
+                            {
+                                <p class="login-message" role="alert">
+                                    @this._message
+                                </p>
+                            }
+
+                            <ActionButton Text="Log ind"
+                                          Variant="ActionButton.ButtonVariant.Solid"
+                                          Type="ActionButton.ButtonType.Submit"
+                                          IsLoading="@this._busy"
+                                          IsDisabled="@this._busy"
+                                          Modifier="@UIModifier.New.FillMaxWidth()" />
+
+                        </Column>
+                    </form>
+
+                </Column>
+            </Window>
+        </section>
+
+    </LayoutView>
+}
+else
+{
+    <div class="auth-toolbar">
+        <Row Gap="1rem">
+
+            <Text Value="Logget ind"
+                  Muted="true" />
+
+            <ActionButton Text="Log ud"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          IsLoading="@this._busy"
+                          IsDisabled="@this._busy"
+                          OnClick="@this.LogoutAsync" />
+
+        </Row>
+    </div>
+
+    @this.ChildContent
+}
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private string? _message;
+
+    private bool _initializing = true;
+    private bool _busy;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        this.Session.Changed += this.OnSessionChanged;
+
+        try
+        {
+            // Restore an existing browser session.
+            await this.Session.RestoreAsync();
+        }
+        catch (Exception)
+        {
+            this._message =
+                    "Kunne ikke gendanne sessionen. Prøv at logge ind.";
+        }
+        finally
+        {
+            this._initializing = false;
+        }
+    }
+
+
+    private async Task LoginAsync()
+    {
+        if (this._busy)
+        {
+            return;
+        }
+
+        this._busy = true;
+        this._message = null;
+
+        try
+        {
+            bool authenticated = await this.Session.LoginAsync(
+                    username: this._username,
+                    password: this._password);
+
+            if (!authenticated)
+            {
+                this._message =
+                        "Forkert brugernavn eller adgangskode.";
+            }
+        }
+        catch (Exception)
+        {
+            this._message =
+                    "Login er midlertidigt utilgængeligt.";
+        }
+        finally
+        {
+            // Never retain passwords after authentication.
+            this._password = string.Empty;
+            this._busy = false;
+        }
+    }
+
+
+    private async Task LogoutAsync()
+    {
+        if (this._busy)
+        {
+            return;
+        }
+
+        this._busy = true;
+        this._message = null;
+
+        try
+        {
+            await this.Session.LogoutAsync();
+        }
+        catch (Exception)
+        {
+            this._message =
+                    "Lokal adgang er lukket, men serverens logout kunne ikke bekræftes.";
+        }
+        finally
+        {
+            this._password = string.Empty;
+            this._busy = false;
+        }
+    }
+
+
+    private void OnSessionChanged()
+    {
+        // Synchronize the UI with authentication state.
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+
+    public void Dispose()
+    {
+        this.Session.Changed -= this.OnSessionChanged;
+    }
+}
