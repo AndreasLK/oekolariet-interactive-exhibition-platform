@@ -1,4 +1,5 @@
 using ALKsPersonalUI.Overlays;
+using EditorService.Sdk.EditLocks.Responses;
 using EditorService.Presentation.Components.Statistics;
 using EditorService.Sdk.Clients;
 using EditorService.Sdk.Errors;
@@ -17,6 +18,10 @@ namespace EditorService.Presentation.Pages.Statistics
         {
                 private const int STATUS_NOT_FOUND = 404;
                 private const int STATUS_SERVICE_UNAVAILABLE = 503;
+                private const int STATUS_LOCKED = 423;
+
+                // Shown to colleagues as "who holds the lock" for the few seconds the delete takes.
+                private const string DEVICE_NAME = "Statistik (browser)";
                 private const string GAMES_URL = "/games";
 
                 // Numbers and dates are shown the Danish way, e.g. "6/12 2026 kl. 14:30".
@@ -26,6 +31,8 @@ namespace EditorService.Presentation.Pages.Statistics
                 private GameStatisticsResponse? _statistics;
                 private bool _isLoadingStatistics;
                 private string? _statisticsError;
+                private bool _isDeleteOpen;
+                private bool _isDeleting;
 
                 // The filters. Null in a field means "no limit".
                 private StatisticsFilterValues _filter = new(FromUtc: null, ToUtc: null, MinAge: null, MaxAge: null);
@@ -181,6 +188,107 @@ namespace EditorService.Presentation.Pages.Statistics
                 {
                         this._filter = filter;
                         await this.LoadStatisticsAsync();
+                }
+
+                /// <summary>"Slet spil": asks first, because it cannot be undone.</summary>
+                private void OpenDelete()
+                {
+                        this._isDeleteOpen = true;
+                }
+
+                /// <summary>"Annuller" in the box.</summary>
+                private void CloseDelete()
+                {
+                        this._isDeleteOpen = false;
+                }
+
+                /// <summary>
+                /// Deletes the game: takes the lock, deletes, and goes back to the list.
+                /// If someone is editing the game, they came first, and nothing is deleted.
+                /// </summary>
+                private async Task DeleteGameAsync()
+                {
+                        // 1. Close the box and show that we are working.
+                        this._isDeleteOpen = false;
+                        this._isDeleting = true;
+
+                        // 2. Take the lock. Someone else has it: they came first, so nothing is deleted.
+                        Guid lockToken;
+                        try
+                        {
+                                EditLockResponse editLock = await this.Api.AcquireLockAsync(gameId: this.GameId, deviceName: DEVICE_NAME);
+                                lockToken = editLock.LockToken;
+                        }
+                        catch (EditorApiException exception) when (exception.StatusCode == STATUS_LOCKED)
+                        {
+                                // The message from the domain says who is editing.
+                                this.Toasts.ShowDanger(messageText: exception.Message);
+                                this._isDeleting = false;
+                                return;
+                        }
+                        catch (EditorApiException exception)
+                        {
+                                this.Toasts.ShowDanger(messageText: exception.Message);
+                                this._isDeleting = false;
+                                return;
+                        }
+                        catch (HttpRequestException)
+                        {
+                                this.Toasts.ShowDanger(messageText: "Kan ikke få forbindelse til Editor API'et. Kører det?");
+                                this._isDeleting = false;
+                                return;
+                        }
+
+                        // 3. Delete. The backend removes the highscores first and then the game.
+                        try
+                        {
+                                await this.Api.DeleteGameAsync(gameId: this.GameId, lockToken: lockToken);
+                                this.Toasts.ShowSuccess(messageText: $"'{this._game?.Title}' er slettet.");
+                                this.Navigation.NavigateTo(uri: GAMES_URL);
+                        }
+                        catch (EditorApiException exception)
+                        {
+                                // Nothing was deleted. Give the lock back, so the game is not locked for 15 minutes.
+                                await this.ReleaseLockQuietlyAsync(lockToken: lockToken);
+
+                                if (exception.StatusCode == STATUS_SERVICE_UNAVAILABLE)
+                                {
+                                        this.Toasts.ShowDanger(messageText: "Spillet blev ikke slettet, fordi highscore-listen ikke kan nås. Prøv igen om lidt.");
+                                }
+                                else
+                                {
+                                        this.Toasts.ShowDanger(messageText: exception.Message);
+                                }
+                        }
+                        catch (HttpRequestException)
+                        {
+                                await this.ReleaseLockQuietlyAsync(lockToken: lockToken);
+                                this.Toasts.ShowDanger(messageText: "Kan ikke få forbindelse til Editor API'et. Kører det?");
+                        }
+                        finally
+                        {
+                                this._isDeleting = false;
+                        }
+                }
+
+                /// <summary>
+                /// Gives the lock back after a failed delete. If even that fails, the lock simply runs out after 15 minutes,
+                /// so the error is not shown on top of the one the employee already sees.
+                /// </summary>
+                private async Task ReleaseLockQuietlyAsync(Guid lockToken)
+                {
+                        try
+                        {
+                                await this.Api.ReleaseLockAsync(gameId: this.GameId, lockToken: lockToken);
+                        }
+                        catch (EditorApiException)
+                        {
+                                // The lock runs out by itself.
+                        }
+                        catch (HttpRequestException)
+                        {
+                                // The lock runs out by itself.
+                        }
                 }
 
                 /// <summary>A time the Danish way, in local time, e.g. "6/12 2026 kl. 14:30".</summary>
