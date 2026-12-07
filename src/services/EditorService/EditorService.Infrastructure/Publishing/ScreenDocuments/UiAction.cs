@@ -24,6 +24,9 @@ namespace EditorService.Infrastructure.Publishing.ScreenDocuments
                 /// <summary>Gets the state keys sent with a hostCommand, e.g. ["gameId", "score"].</summary>
                 public IReadOnlyList<string>? PayloadKeys { get; init; }
 
+                /// <summary>Gets a check on the state. The action only runs when it is true. Null means it always runs.</summary>
+                public UiCondition? When { get; init; }
+
                 /// <summary>Gets how much to add, for incrementState. Null means the library's default of 1.</summary>
                 public double? Delta { get; init; }
         }

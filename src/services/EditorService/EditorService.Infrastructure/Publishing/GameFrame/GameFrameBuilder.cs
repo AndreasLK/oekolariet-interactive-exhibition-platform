@@ -24,6 +24,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 private const string FETCH_LEADERBOARD = "FetchLeaderboard";
                 private const string SUBMIT_SCORE = "SubmitScore";
                 private const string FETCH_STATS = "FetchStats";
+                private const string SET_GUEST_SESSION = "SetGuestSession";
 
                 // ALKsPersonalUI reads camelCase and ignores missing fields, so null fields are left out.
                 private static readonly JsonSerializerOptions JSON_OPTIONS = new()
@@ -73,6 +74,8 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         {
                                 [GameFrameViews.HIGHSCORE] = this.BuildHighscoreView(game: game),
                                 [GameFrameViews.PLAYER] = this.BuildPlayerView(),
+                                [GameFrameViews.RESULT] = this.BuildResultView(),
+                                [GameFrameViews.SAME_PLAYER] = this.BuildSamePlayerView(),
                                 [GameFrameViews.GAME] = gameViewBuilder.Build(game: game, onCompleted: this.BuildOnGameCompleted())
                         };
 
@@ -123,6 +126,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         List<UiAction> onIdle =
                         [
                                 UiActionFactory.ResetSession(),
+                                this.BuildSendGuestSession(),
                                 this.BuildFetchLeaderboard(),
                                 this.BuildFetchStats()
                         ];
@@ -210,21 +214,72 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
 
                         UiNode startButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.START,
-                                onClick: [UiActionFactory.Navigate(view: GameFrameViews.GAME)],
+                                onClick: this.BuildStartGame(),
                                 disabledWhen: ageMissing);
 
                         UiNode withoutNameButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.PLAY_WITHOUT_NAME,
-                                onClick: [UiActionFactory.SetState(key: GameFrameStateKeys.PLAYER_NAME, value: string.Empty), UiActionFactory.Navigate(view: GameFrameViews.GAME)],
+                                onClick: [UiActionFactory.SetState(key: GameFrameStateKeys.PLAYER_NAME, value: string.Empty), .. this.BuildStartGame()],
                                 variant: "Outline",
                                 disabledWhen: ageMissing);
 
                         return UiNodeFactory.Column(gap: "1.5rem", children:
                         [
                                 UiNodeFactory.Text(text: GameFrameTexts.NAME_HEADING, variant: "H2"),
-                nameKeyboard,
-                ageInput,
-                UiNodeFactory.Row(gap: "1rem", children: [startButton, withoutNameButton])
+                                nameKeyboard,
+                                ageInput,
+                                UiNodeFactory.Row(gap: "1rem", children: [startButton, withoutNameButton])
+                        ]);
+                }
+
+                /// <summary>
+                /// View 4: the score and the place in the top 10 of the last 3 hours. ScreenServer writes playerRank after SubmitScore.
+                /// A visitor without a name gets a shorter heading and no place, because they are not on the list.
+                /// </summary>
+                private UiNode BuildResultView()
+                {
+                        UiCondition hasName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isNotEmpty" };
+                        UiCondition noName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isEmpty" };
+
+                        // With a name: ask if it is the same player. Without: go straight to name and age.
+                        UiNode playAgainButton = UiNodeFactory.Button(
+                                text: GameFrameTexts.PLAY_AGAIN,
+                                onClick:
+                                [
+                                        UiActionFactory.Navigate(view: GameFrameViews.SAME_PLAYER, when: hasName),
+                                        UiActionFactory.Navigate(view: GameFrameViews.PLAYER, when: noName)
+                                ]);
+
+                        return UiNodeFactory.Column(gap: "1.5rem", children:
+                        [
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING, variant: "H1", visibleWhen: hasName),
+                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING_NO_NAME, variant: "H1", visibleWhen: noName),
+                UiNodeFactory.Text(text: GameFrameTexts.RESULT_SCORE, variant: "H2"),
+                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, visibleWhen: hasName),
+                playAgainButton
+                        ]);
+                }
+
+
+                /// <summary>
+                /// View 5: "Er det stadig {{playerName}}?". Yes starts the game again with the same name and age.
+                /// No clears the visitor with resetSession and goes to name and age, so a new child can take over.
+                /// </summary>
+                private UiNode BuildSamePlayerView()
+                {
+                        UiNode yesButton = UiNodeFactory.Button(
+                                text: GameFrameTexts.SAME_PLAYER_YES,
+                                onClick: this.BuildStartGame());
+
+                        UiNode noButton = UiNodeFactory.Button(
+                                text: GameFrameTexts.SAME_PLAYER_NO,
+                                onClick: [UiActionFactory.ResetSession(), UiActionFactory.Navigate(view: GameFrameViews.PLAYER)],
+                                variant: "Outline");
+
+                        return UiNodeFactory.Column(gap: "1.5rem", children:
+                        [
+                                UiNodeFactory.Text(text: GameFrameTexts.SAME_PLAYER_QUESTION, variant: "H2"),
+                UiNodeFactory.Row(gap: "1rem", children: [yesButton, noButton])
                         ]);
                 }
 
@@ -246,9 +301,36 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 GameFrameStateKeys.TOP_N
                         ]);
 
-                        return [submitScore, UiActionFactory.Navigate(view: GameFrameViews.RESULT)];
+                        return
+                        [
+                                submitScore,
+                                UiActionFactory.SetState(key: GameFrameStateKeys.IS_GUEST_ACTIVE, value: false),
+                                this.BuildSendGuestSession(),
+                                UiActionFactory.Navigate(view: GameFrameViews.RESULT)
+                        ];
                 }
 
+                /// <summary>
+                /// Starts a round: tells ScreenServer a visitor is playing, so it does not swap the game mid-round, and shows the game.
+                /// </summary>
+                private List<UiAction> BuildStartGame()
+                {
+                        return
+                        [
+                                UiActionFactory.SetState(key: GameFrameStateKeys.IS_GUEST_ACTIVE, value: true),
+                                this.BuildSendGuestSession(),
+                                UiActionFactory.Navigate(view: GameFrameViews.GAME)
+                        ];
+                }
+
+
+                /// <summary>
+                /// Sends isGuestActive to ScreenServer. While it is true, ScreenServer waits with new versions of the game.
+                /// </summary>
+                private UiAction BuildSendGuestSession()
+                {
+                        return UiActionFactory.HostCommand(command: SET_GUEST_SESSION, payloadKeys: [GameFrameStateKeys.IS_GUEST_ACTIVE]);
+                }
 
                 /// <summary>
                 /// Asks ScreenServer for the top 10 of the last 3 hours. The answer lands in DataSources["leaderboard"].

@@ -45,6 +45,9 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 /// <summary>Heading after the game.</summary>
                 public const string RESULT_HEADING = "Godt klaret, {{playerName}}!";
 
+                /// <summary>Heading after the game when the visitor played without a name.</summary>
+                public const string RESULT_HEADING_NO_NAME = "Godt klaret!";
+
                 /// <summary>The score.</summary>
                 public const string RESULT_SCORE = "Du fik {{score}} point";
 

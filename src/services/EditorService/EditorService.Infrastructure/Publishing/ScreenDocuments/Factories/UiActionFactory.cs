@@ -5,10 +5,10 @@ namespace EditorService.Infrastructure.Publishing.ScreenDocuments.Factories
         /// </summary>
         public static class UiActionFactory
         {
-                /// <summary>Goes to another view.</summary>
-                public static UiAction Navigate(string view)
+                /// <summary>Goes to another view. With a condition, it only goes there when the condition is true.</summary>
+                public static UiAction Navigate(string view, UiCondition? when = null)
                 {
-                        return new UiAction { Type = "navigate", Target = view };
+                        return new UiAction { Type = "navigate", Target = view, When = when };
                 }
 
                 /// <summary>Sets a value in the state.</summary>
