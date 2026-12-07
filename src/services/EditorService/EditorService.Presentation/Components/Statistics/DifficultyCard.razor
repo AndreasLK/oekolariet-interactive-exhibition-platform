@@ -1,5 +1,42 @@
-﻿<h3>DifficultyCard</h3>
+@* How hard the game is, with a colored edge and a line on what it means.
+   The texts name the limits from DomainConstants (40 % and 10 plays). Change them together. *@
+<div class="difficulty @this.CssClass">
+    <span class="label">Sværhedsgrad</span>
+    <span class="value">@this.Title</span>
+    <span class="explanation">@this.Explanation</span>
+</div>
 
 @code {
+    // The values EditorService.Api sends.
+    private const string TOO_EASY = "TooEasy";
+    private const string TOO_HARD = "TooHard";
+    private const string FITTING = "Fitting";
 
+    /// <summary>The difficulty from the API, e.g. "Fitting". Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public string Difficulty { get; set; } = string.Empty;
+
+    private string Title => this.Difficulty switch
+    {
+        TOO_EASY => "For let",
+        TOO_HARD => "For svær",
+        FITTING => "Passende",
+        _ => "Ikke nok data"
+    };
+
+    private string Explanation => this.Difficulty switch
+    {
+        TOO_EASY => "Mere end 40 % får maks. score. Overvej mere affald eller kortere tid.",
+        TOO_HARD => "Gennemsnittet er under 40 % af maks. score. Overvej mindre affald eller længere tid.",
+        FITTING => "De fleste klarer sig godt, men kun få rammer maks. score.",
+        _ => "Spillet skal spilles mindst 10 gange i perioden, før sværhedsgraden kan vurderes."
+    };
+
+    private string CssClass => this.Difficulty switch
+    {
+        TOO_EASY => "too-easy",
+        TOO_HARD => "too-hard",
+        FITTING => "fitting",
+        _ => "unknown"
+    };
 }

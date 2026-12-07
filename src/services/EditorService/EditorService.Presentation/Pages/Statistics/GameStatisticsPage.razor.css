@@ -13,3 +13,18 @@
         .message.muted {
                 color: var(--ui-text-muted);
         }
+
+
+/* One part of the statistics, with a small heading. */
+.section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+}
+
+        .section h2 {
+                margin: 0;
+                font-size: 1.1rem;
+                font-weight: 600;
+                color: var(--ui-text);
+        }
