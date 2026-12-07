@@ -24,6 +24,19 @@ public sealed class ScreenAuthPoliciesTests
         }
 
         /// <summary>
+        /// Verifies that a legacy WS-Federation <see cref="ClaimTypes.Role"/> claim with value <c>Admin</c> satisfies admin and publish policies.
+        /// </summary>
+        [Fact]
+        public void LegacyWsFedAdminRoleClaim_SatisfiesAdminAndPublish()
+        {
+                ClaimsPrincipal user = CreatePrincipal(
+                        claims: [new Claim(type: ClaimTypes.Role, value: ScreenAuthPolicies.ROLE_LEGACY_ADMIN)]);
+
+                Assert.True(condition: ScreenAuthPolicies.IsAdmin(user: user));
+                Assert.True(condition: ScreenAuthPolicies.CanPublish(user: user));
+        }
+
+        /// <summary>
         /// Verifies that a Staff user with <c>PublishGame</c> and <c>DeleteGame</c> can publish but is not an admin.
         /// </summary>
         [Fact]

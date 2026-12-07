@@ -77,8 +77,11 @@ public static class ScreenAuthPolicies
         public static bool IsAdmin(ClaimsPrincipal user)
         {
                 // Intentionally exclude DeleteGame so regular Staff cannot approve/revoke screens or rotate screen secrets.
+                // Check both RoleClaimType ("role") and ClaimTypes.Role so AuthService JWTs and legacy/test JWTs both match.
                 return user.IsInRole(role: ROLE_ADMINISTRATOR)
                         || user.IsInRole(role: ROLE_LEGACY_ADMIN)
+                        || user.HasClaim(type: ClaimTypes.Role, value: ROLE_ADMINISTRATOR)
+                        || user.HasClaim(type: ClaimTypes.Role, value: ROLE_LEGACY_ADMIN)
                         || user.HasClaim(type: PERMISSION_CLAIM_TYPE, value: PERMISSION_MANAGE_ACCOUNTS)
                         || user.HasClaim(type: PERMISSION_CLAIM_TYPE, value: PERMISSION_MANAGE_PERMISSIONS);
         }
