@@ -1,5 +1,6 @@
 using EditorService.Application.Exceptions;
 using EditorService.Domain.Exceptions;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,15 +12,26 @@ namespace EditorService.Api.ExceptionHandling
         /// </summary>
         public sealed class GlobalExceptionHandler : IExceptionHandler
         {
+                private const string CORS_POLICY_NAME = "EditorUi";
+
                 private readonly IProblemDetailsService _problemDetails;
+                private readonly ICorsService _corsService;
+                private readonly ICorsPolicyProvider _corsPolicyProvider;
 
                 /// <summary>
                 /// Initializes a new instance of the <see cref="GlobalExceptionHandler"/> class.
                 /// </summary>
                 /// <param name="problemDetails">Writes the ProblemDetails response.</param>
-                public GlobalExceptionHandler(IProblemDetailsService problemDetails)
+                /// <param name="corsService">Evaluates and applies CORS headers on error responses.</param>
+                /// <param name="corsPolicyProvider">Resolves the configured CORS policy.</param>
+                public GlobalExceptionHandler(
+                        IProblemDetailsService problemDetails,
+                        ICorsService corsService,
+                        ICorsPolicyProvider corsPolicyProvider)
                 {
                         this._problemDetails = problemDetails;
+                        this._corsService = corsService;
+                        this._corsPolicyProvider = corsPolicyProvider;
                 }
 
                 /// <summary>
@@ -31,6 +43,10 @@ namespace EditorService.Api.ExceptionHandling
                 /// <returns><see langword="true"/> if the exception was handled; otherwise <see langword="false"/>.</returns>
                 public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
                 {
+                        // ExceptionHandlerMiddleware clears response headers before calling IExceptionHandler,
+                        // so re-apply CORS headers so browser clients can read ProblemDetails errors.
+                        await this.ApplyCorsHeadersAsync(httpContext: httpContext);
+
                         // Specific exceptions first. DomainException last, because all the others are also DomainExceptions.
                         (int statusCode, string title) = exception switch
                         {
@@ -78,5 +94,18 @@ namespace EditorService.Api.ExceptionHandling
                                 }
                         });
                 }
+
+                private async Task ApplyCorsHeadersAsync(HttpContext httpContext)
+                {
+                        CorsPolicy? policy = await this._corsPolicyProvider.GetPolicyAsync(context: httpContext, policyName: CORS_POLICY_NAME);
+                        if (policy is null)
+                        {
+                                return;
+                        }
+
+                        CorsResult result = this._corsService.EvaluatePolicy(context: httpContext, policy: policy);
+                        this._corsService.ApplyResult(result: result, response: httpContext.Response);
+                }
         }
 }
+

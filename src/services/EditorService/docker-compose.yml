@@ -31,9 +31,18 @@ services:
     container_name: editor-api
     environment:
       # Development, so Swagger is shown at /swagger.
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:8080
+      Database__AutoMigrate: "true"
       # "editor-db" is the service name above. Docker's network turns it into the database's address.
       ConnectionStrings__EditorDb: "Server=editor-db,1433;Database=EditorDb;User Id=sa;Password=${EDITOR_DB_PASSWORD};TrustServerCertificate=True"
+      Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN_0:-http://localhost:5070}
+      Cors__AllowedOrigins__1: ${CORS_ALLOWED_ORIGIN_1:-https://localhost:7052}
+      ScreenManagerClient__BaseAddress: ${SCREENMANAGER_BASE_ADDRESS:-http://host.docker.internal:52475}
+      ScreenManagerClient__InternalApiKey: ${SCREENMANAGER_INTERNAL_API_KEY:-}
+      HighscoreServiceClient__BaseAddress: ${HIGHSCORE_BASE_ADDRESS:-http://host.docker.internal:61692}
+      HighscoreServiceClient__InternalApiKey: ${HIGHSCORE_INTERNAL_API_KEY:-}
+
     ports:
       # http://localhost:5187 on your PC → 8080 in the container.
       - "5187:8080"
