@@ -36,15 +36,20 @@ public static class ScreenAuthSetup
         public const string POLICY_SCHEME_NAME = "ScreenManagerBearerSelector";
 
         /// <summary>
-        /// Authorization policy name required by administrative screen management and command-dispatch endpoints.
+        /// Authorization policy name required by administrative screen management endpoints.
         /// </summary>
-        public const string POLICY_ADMIN = "ScreenManagerAdmin";
+        public const string POLICY_ADMIN = ScreenAuthPolicies.POLICY_ADMIN;
+
+        /// <summary>
+        /// Authorization policy name required by screen listing, UI publishing, and command-status endpoints.
+        /// </summary>
+        public const string POLICY_PUBLISH = ScreenAuthPolicies.POLICY_PUBLISH;
 
         /// <summary>
         /// Authorization policy name restricting screen-facing endpoints (heartbeat, command ack, asset streaming)
         /// exclusively to the <see cref="ScreenTokenAuthenticationHandler.SCHEME_NAME"/> scheme and <c>Screen</c> role.
         /// </summary>
-        public const string POLICY_SCREEN_ONLY = "ScreenManagerScreenOnly";
+        public const string POLICY_SCREEN_ONLY = ScreenAuthPolicies.POLICY_SCREEN_ONLY;
 
         /// <summary>
         /// Rate-limiter policy name applied to anonymous <c>POST /api/v1/screens/enroll</c> requests.
@@ -94,24 +99,21 @@ public static class ScreenAuthSetup
                                 authenticationScheme: ScreenTokenAuthenticationHandler.SCHEME_NAME,
                                 configureOptions: _ => { });
 
-                // Define separated policies: admins authenticate via the default selector (JWT) unless open test mode is enabled,
+                // Define separated policies: admin and publish policies pin to JwtBearer (unless open test mode is enabled),
                 // whereas screen endpoints pin explicitly to ScreenToken so even a forged JWT Role="Screen" claim is rejected.
                 services.AddAuthorizationBuilder()
-                        .AddPolicy(name: POLICY_ADMIN, configurePolicy: policy =>
-                        {
-                                if (allowAnonymousAdmin)
-                                {
-                                        // Open test mode: permit all administrative requests without requiring an AuthService JWT.
-                                        policy.RequireAssertion(handler: _ => true);
-                                        return;
-                                }
-
-                                policy.RequireAuthenticatedUser().RequireAssertion(handler: context => IsAdmin(user: context.User));
-                        })
+                        .AddPolicy(name: POLICY_ADMIN, configurePolicy: policy => ConfigureUserPolicy(
+                                policy: policy,
+                                allowAnonymousAdmin: allowAnonymousAdmin,
+                                predicate: ScreenAuthPolicies.IsAdmin))
+                        .AddPolicy(name: POLICY_PUBLISH, configurePolicy: policy => ConfigureUserPolicy(
+                                policy: policy,
+                                allowAnonymousAdmin: allowAnonymousAdmin,
+                                predicate: ScreenAuthPolicies.CanPublish))
                         .AddPolicy(name: POLICY_SCREEN_ONLY, configurePolicy: policy =>
                                 policy.AddAuthenticationSchemes(ScreenTokenAuthenticationHandler.SCHEME_NAME)
                                         .RequireAuthenticatedUser()
-                                        .RequireRole("Screen"));
+                                        .RequireRole(ScreenAuthPolicies.ROLE_SCREEN));
 
                 // Protect anonymous screen enrollment from flooding by throttling per resolved remote IP (429 with zero queueing).
                 // Pros: Immediate 429 shedding prevents connection exhaustion during kiosk boot storms or abuse.
@@ -162,6 +164,8 @@ public static class ScreenAuthSetup
                         throw new InvalidOperationException(message: $"Jwt:SigningKey must decode to at least {MIN_SIGNING_KEY_BYTES} bytes.");
                 }
 
+                // Preserve AuthService claim names ("role", "name", "permission") without Microsoft WS-Federation remapping.
+                options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                         ValidateIssuerSigningKey = true,
@@ -172,21 +176,34 @@ public static class ScreenAuthSetup
                         ValidAudience = audience,
                         ValidateLifetime = true,
                         RequireSignedTokens = true,
-                        RequireExpirationTime = true
+                        RequireExpirationTime = true,
+                        NameClaimType = ScreenAuthPolicies.NAME_CLAIM_TYPE,
+                        RoleClaimType = ScreenAuthPolicies.ROLE_CLAIM_TYPE
                 };
         }
 
         /// <summary>
-        /// Evaluates whether an authenticated <see cref="ClaimsPrincipal"/> carries administrative privileges.
+        /// Configures a JWT-authenticated user policy with optional open anonymous test-mode bypass.
         /// </summary>
-        /// <param name="user">The authenticated user principal.</param>
-        /// <returns><see langword="true"/> if the user holds the <c>Admin</c> role or a privileged management permission claim; otherwise, <see langword="false"/>.</returns>
-        private static bool IsAdmin(ClaimsPrincipal user)
+        /// <param name="policy">The authorization policy builder to configure.</param>
+        /// <param name="allowAnonymousAdmin">Whether anonymous test access is enabled via configuration.</param>
+        /// <param name="predicate">Principal predicate evaluated for authenticated JWT callers.</param>
+        private static void ConfigureUserPolicy(
+                Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder policy,
+                bool allowAnonymousAdmin,
+                Func<ClaimsPrincipal, bool> predicate)
         {
-                // Accept either the broad Admin role or fine-grained exhibition staff permissions issued by the platform identity service.
-                return user.IsInRole(role: "Admin")
-                        || user.HasClaim(type: "permission", value: "DeleteGame")
-                        || user.HasClaim(type: "permission", value: "ManageAccounts");
+                if (allowAnonymousAdmin)
+                {
+                        // Open test mode: permit user-facing requests without requiring an AuthService JWT.
+                        policy.RequireAssertion(handler: _ => true);
+                        return;
+                }
+
+                // Pin explicitly to JwtBearer so opaque scr_* screen tokens can never satisfy user policies.
+                policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                        .RequireAuthenticatedUser()
+                        .RequireAssertion(handler: context => predicate(arg: context.User));
         }
 }
 

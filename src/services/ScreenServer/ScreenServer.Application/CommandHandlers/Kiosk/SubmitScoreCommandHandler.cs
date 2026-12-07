@@ -63,11 +63,11 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
                 IReadOnlyDictionary<string, object?> payload,
                 CancellationToken cancellationToken)
         {
-                // Preserve omitted age as null and blank timed-out names as null instead of fabricating defaults.
+                // Preserve omitted age as null and blank names ("Spil uden navn" or timed-out rounds) as null so they count in stats without appearing on the leaderboard.
                 Guid gameId = CommandPayloadReader.ResolveGameId(payload: payload, defaultGameId: this._options.Value.DefaultGameId);
                 bool isTimedOut = CommandPayloadReader.ReadBool(payload: payload, key: "isTimedOut", fallback: false);
                 string? rawName = CommandPayloadReader.ReadString(payload: payload, key: "playerName");
-                string? sanitizedName = isTimedOut && string.IsNullOrWhiteSpace(value: rawName)
+                string? sanitizedName = string.IsNullOrWhiteSpace(value: rawName)
                         ? null
                         : this._nameSanitizer.Sanitize(rawName: rawName);
                 int? rawAge = CommandPayloadReader.ReadNullableInt(payload: payload, key: "playerAge");

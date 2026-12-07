@@ -112,6 +112,7 @@ namespace HighscoreService.Domain.Entities
                         IReadOnlyList<HighscoreItemThrow> validatedThrows = NormalizeAndValidateItemThrows(itemThrows: itemThrows);
                         ValidateScoreAndNameCombination(
                                 normalizedName: normalizedName,
+                                age: age,
                                 score: score,
                                 isTimedOut: isTimedOut,
                                 itemThrowCount: validatedThrows.Count);
@@ -254,6 +255,7 @@ namespace HighscoreService.Domain.Entities
 
                 private static void ValidateScoreAndNameCombination(
                         string? normalizedName,
+                        int? age,
                         int score,
                         bool isTimedOut,
                         int itemThrowCount)
@@ -264,8 +266,8 @@ namespace HighscoreService.Domain.Entities
                                         message: $"Score must be between {DomainConstants.MIN_SCORE} and {DomainConstants.MAX_SCORE}.");
                         }
 
-                        // Reject completely empty placeholder records unless the round timed out or carries throw telemetry.
-                        if (normalizedName is null && score == 0 && !isTimedOut && itemThrowCount == 0)
+                        // Reject completely empty placeholder records unless the round timed out, carries throw telemetry, or has an age ("Spil uden navn").
+                        if (normalizedName is null && !age.HasValue && score == 0 && !isTimedOut && itemThrowCount == 0)
                         {
                                 throw new DomainValidationException(
                                         message: "Entry cannot have both an empty name and a score of 0.");

@@ -393,7 +393,9 @@ public sealed class ScreenManagerForceUiPushTests : IDisposable
                         payload: null,
                         cancellationToken: cancellationToken);
                 Assert.True(condition: statsResult!.Succeeded);
-                Assert.True(condition: statsResult.StateUpdates.ContainsKey(key: "statsSummary"));
+                Assert.True(condition: statsResult.StateUpdates.ContainsKey(key: "bestAgeGroup"));
+                Assert.True(condition: statsResult.StateUpdates.ContainsKey(key: "statsAvailable"));
+                Assert.True(condition: statsResult.StateUpdates.ContainsKey(key: "isOffline"));
         }
 
         /// <summary>

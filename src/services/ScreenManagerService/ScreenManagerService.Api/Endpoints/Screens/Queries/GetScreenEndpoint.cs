@@ -13,15 +13,16 @@ namespace ScreenManagerService.Api.Endpoints.Screens;
 public static class GetScreenEndpoint
 {
         /// <summary>
-        /// Maps the administrator-only single-screen detail lookup endpoint onto <paramref name="group"/>.
+        /// Maps the single-screen detail lookup endpoint onto <paramref name="group"/> under
+        /// <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.
         /// </summary>
         /// <param name="group">The versioned <c>/api/v1/screens</c> route group.</param>
-        /// <returns>A <see cref="RouteHandlerBuilder"/> requiring <see cref="ScreenAuthSetup.POLICY_ADMIN"/>.</returns>
+        /// <returns>A <see cref="RouteHandlerBuilder"/> requiring <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.</returns>
         public static RouteHandlerBuilder Map(RouteGroupBuilder group)
         {
                 // Constrain {id:guid} so non-GUID segments (e.g., "by-mac" or "enroll") do not collide with this route.
                 return group.MapGet(pattern: "/{id:guid}", handler: HandleAsync)
-                        .RequireAuthorization(policyNames: ScreenAuthSetup.POLICY_ADMIN)
+                        .RequireAuthorization(policyNames: ScreenAuthPolicies.POLICY_PUBLISH)
                         .Produces<ScreenResponse>(statusCode: StatusCodes.Status200OK)
                         .Produces(statusCode: StatusCodes.Status404NotFound);
         }
