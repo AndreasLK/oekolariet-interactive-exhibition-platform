@@ -1,11 +1,11 @@
 using Asp.Versioning;
 using EditorService.Api.Mapper;
-using EditorService.Application.Interfaces.QueryHandlers.Games;
 using EditorService.Facade.DTOs.Statistics;
 using EditorService.Facade.Queries.Games;
 using EditorService.Sdk.Statistics.Responses;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using EditorService.Application.Interfaces.QueryHandlers.Games;
 
 namespace EditorService.Api.Controllers.V1
 {

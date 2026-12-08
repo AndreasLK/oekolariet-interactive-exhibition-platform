@@ -1,0 +1,16 @@
+/* The screen inside the editor's page, with round corners like a monitor. */
+.preview-screen {
+        width: 100%;
+        border-radius: 12px;
+        overflow: hidden;
+}
+
+        /* The kiosk fills the whole browser on a real screen; here it fits the page instead. */
+        .preview-screen ::deep .ui-kiosk-shell {
+                min-height: 0;
+        }
+
+.preview-note {
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}

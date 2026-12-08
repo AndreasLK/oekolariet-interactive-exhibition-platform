@@ -271,6 +271,9 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         UiCondition hasName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isNotEmpty" };
                         UiCondition noName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isEmpty" };
 
+                        // The place only comes when ScreenServer has saved the score, so the label hides itself offline and in the preview.
+                        UiCondition hasRank = new() { Key = GameFrameStateKeys.PLAYER_RANK, Operator = "isNotEmpty" };
+
                         // With a name: ask if it is the same player. Without: go straight to name and age.
                         UiNode playAgainButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.PLAY_AGAIN,
@@ -286,7 +289,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING, style: GameFrameStyles.TITLE, visibleWhen: hasName),
                                 UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING_NO_NAME, style: GameFrameStyles.TITLE, visibleWhen: noName),
                                 UiNodeFactory.Text(text: GameFrameTexts.RESULT_SCORE, style: GameFrameStyles.HEADING),
-                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, style: GameFrameStyles.BADGE, visibleWhen: hasName),
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, style: GameFrameStyles.BADGE, visibleWhen: hasRank),
                                 playAgainButton
                         ]);
                 }

@@ -62,5 +62,13 @@ namespace EditorService.Api.Mapper
 
                         return new PublishResultResponse(Game: ToResponse(dto: dto.Game), Screens: screens);
                 }
+
+                /// <summary>Turns the preview into the response the editor gets.</summary>
+                /// <param name="dto">The preview from the query handler.</param>
+                /// <returns>The preview response.</returns>
+                public static GamePreviewResponse ToResponse(GamePreviewDto dto)
+                {
+                        return new GamePreviewResponse { DocumentJson = dto.DocumentJson };
+                }
         }
 }

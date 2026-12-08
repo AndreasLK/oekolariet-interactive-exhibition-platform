@@ -24,6 +24,15 @@ namespace EditorService.Presentation.Pages.Editor
                         this._isPublishOpen = true;
                 }
 
+                /// <summary>
+                /// Opens the preview: the game exactly as a screen will show it. The editor's changes are already saved,
+                /// so the preview always shows the latest version.
+                /// </summary>
+                private void OpenPreview()
+                {
+                        this.Navigation.NavigateTo(uri: $"/games/{this.GameId}/preview");
+                }
+
                 /// <summary>The dialog was closed with "Luk", "Annuller", Escape or the backdrop.</summary>
                 private void ClosePublish()
                 {
