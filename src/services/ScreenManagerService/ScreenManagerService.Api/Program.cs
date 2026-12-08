@@ -1,6 +1,9 @@
 using Asp.Versioning;
 using Asp.Versioning.Builder;
 using Microsoft.EntityFrameworkCore;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using ScreenManagerService.Api.Authentication;
 using ScreenManagerService.Api.Common;
 using ScreenManagerService.Api.Endpoints;
@@ -15,6 +18,33 @@ using ScreenManagerService.Infrastructure.DependencyInjection;
 using ScreenManagerService.Infrastructure.Persistence;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args: args);
+
+// OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
+// Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
+// The service name comes from OTEL_SERVICE_NAME.
+bool hasOtlpEndpoint = !string.IsNullOrWhiteSpace(value: builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+
+if (hasOtlpEndpoint)
+{
+        builder.Logging.AddOpenTelemetry(configure: logging =>
+        {
+                // Shows the finished log text, not only the template.
+                logging.IncludeFormattedMessage = true;
+                logging.IncludeScopes = true;
+        });
+
+        builder.Services.AddOpenTelemetry()
+                // Traces: one per incoming request, plus the calls we make to other services.
+                .WithTracing(configure: tracing => tracing
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation())
+                // Metrics: request counts, durations and so on.
+                .WithMetrics(configure: metrics => metrics
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation())
+                // Sends everything to the address in OTEL_EXPORTER_OTLP_ENDPOINT.
+                .UseOtlpExporter();
+}
 
 // Register RFC 7807 ProblemDetails serialization and our custom IExceptionHandler before endpoint/middleware setup
 // so every downstream failure (domain, validation, or unhandled) produces a uniform ProblemDetails payload.
