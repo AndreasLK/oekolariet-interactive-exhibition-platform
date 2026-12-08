@@ -1,7 +1,6 @@
 using HighscoreService.Application.DependencyInjection;
 using HighscoreService.Hub.Api.Authentication;
 using HighscoreService.Hub.Api.Endpoints.Highscores;
-using HighscoreService.Hub.Api.Endpoints.Screens;
 using HighscoreService.Hub.Api.Endpoints.Statistics;
 using HighscoreService.Hub.Api.Endpoints.Sync;
 using HighscoreService.Hub.Api.ExceptionHandling;
@@ -15,7 +14,8 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 // - Public leaderboards (GET/POST /api/v1/highscores) are open anonymously for displays and web visitors.
 // - Score submission (POST /api/v1/highscores) accepts either approved Screen servers (scr_ tokens) or AuthService users (JWT).
 // - Sync endpoints (/api/v1/highscores/sync/*) require an approved Screen token (or Hub Admin).
-// - Admin operations (delete scores, view analytics, approve/revoke screens) require an AuthService JWT.
+// - Admin operations (delete scores, view analytics) require an AuthService JWT.
+// - Screen enrollment and approval are owned centrally by ScreenManagerService.
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
@@ -61,7 +61,6 @@ using (IServiceScope scope = app.Services.CreateScope())
 // Cons:
 // - Direct HTTP traffic on the internal LAN is unencrypted; rely on LAN segmentation and the reverse proxy for TLS.
 app.UseHubReverseProxyAndCors(builder.Configuration);
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -91,7 +90,6 @@ app.MapHighscoreStatistics();
 app.MapGameAnalytics();
 app.MapTopRankSummary();
 app.MapHubSyncEndpoints();
-app.MapScreenEnrollmentEndpoints();
 
 await app.RunAsync();
 
