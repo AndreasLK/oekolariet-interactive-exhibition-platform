@@ -37,7 +37,10 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                         Id = receiver.Id.ToString(),
                                         Name = receiver.Name,
                                         Color = receiver.Color,
-                                        Image = receiver.ImageId is Guid receiverImageId ? pictureReferences.GetValueOrDefault(key: receiverImageId) : null,
+                                        // Use the uploaded picture when the user chose one; otherwise send the default tinted bin SVG so screens match the editor stage.
+                                        Image = receiver.ImageId is Guid receiverImageId
+                                                ? pictureReferences.GetValueOrDefault(key: receiverImageId)
+                                                : DefaultBinSvgUriBuilder.Build(color: receiver.Color),
                                         XPercent = receiver.Position.X,
                                         YPercent = receiver.Position.Y,
                                         ScalePercent = receiver.Scale.Percent
