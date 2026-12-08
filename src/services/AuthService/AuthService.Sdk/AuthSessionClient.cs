@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
-namespace AuthService.Client;
+namespace AuthService.Sdk;
 
 // Shared browser authentication client.
 // Access tokens stay in memory; refresh tokens stay in HttpOnly cookies.

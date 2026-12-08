@@ -1,4 +1,4 @@
-namespace AuthService.Client.Accounts;
+namespace AuthService.Sdk.Accounts;
 
 // Browser-facing contracts, independent of domain entities.
 public sealed record AccountResponse(

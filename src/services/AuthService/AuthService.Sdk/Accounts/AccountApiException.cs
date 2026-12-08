@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-namespace AuthService.Client.Accounts;
+namespace AuthService.Sdk.Accounts;
 
 // Preserve structured API errors for the presentation layer.
 public sealed class AccountApiException : HttpRequestException

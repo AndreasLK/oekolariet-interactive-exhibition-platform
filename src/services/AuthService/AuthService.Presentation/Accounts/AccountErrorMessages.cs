@@ -1,5 +1,5 @@
 using System.Net;
-using AuthService.Client.Accounts;
+using AuthService.Sdk.Accounts;
 
 namespace AuthService.Presentation.Accounts;
 

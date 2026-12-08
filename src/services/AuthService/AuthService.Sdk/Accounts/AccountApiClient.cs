@@ -1,26 +1,29 @@
-using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
-namespace AuthService.Client.Accounts;
+namespace AuthService.Sdk.Accounts;
 
-// Encapsulates authenticated REST communication for account administration.
+// Encapsulates REST communication for account administration.
+// Authentication is delegated to the shared bearer token handler.
 public sealed class AccountApiClient : IDisposable
 {
         private const string ACCOUNTS_PATH = "api/accounts";
 
         private readonly HttpClient _httpClient;
-        private readonly AuthSessionClient _session;
 
 
         public AccountApiClient(
                 AuthSessionClient session,
                 Uri origin)
         {
-                this._session = session;
-
-                this._httpClient = new HttpClient
+                // Restrict access tokens to the account API.
+                this._httpClient = new HttpClient(
+                        handler: new BearerTokenHandler(
+                                session: session,
+                                origin: origin,
+                                allowedPath: "/api/accounts")
+                        {
+                                InnerHandler = new HttpClientHandler()
+                        })
                 {
                         BaseAddress = origin
                 };
@@ -113,7 +116,7 @@ public sealed class AccountApiClient : IDisposable
                 string permissionPath =
                         Uri.EscapeDataString(permission);
 
-                // Null removes the override and restores the role default.
+                // Null restores the default permission of the role.
                 return this.WriteAsync(
                         method: HttpMethod.Put,
                         path: $"{ACCOUNTS_PATH}/{id}/permissions/{permissionPath}",
@@ -162,30 +165,7 @@ public sealed class AccountApiClient : IDisposable
 
                 request.Content = content;
 
-                string? token = await this._session.GetAccessTokenAsync(
-                        cancellationToken: cancellationToken);
-
-                if (token is null)
-                {
-                        throw new HttpRequestException(
-                                message: "Authentication required.",
-                                inner: null,
-                                statusCode: HttpStatusCode.Unauthorized);
-                }
-
-                request.Headers.Authorization =
-                        new AuthenticationHeaderValue(
-                                scheme: "Bearer",
-                                parameter: token);
-
-                // Account endpoints require the access token, not cookies.
-                request.SetBrowserRequestCredentials(
-                        BrowserRequestCredentials.Omit);
-
-                request.SetBrowserRequestOption(
-                        "redirect",
-                        "error");
-
+                // The shared handler manages tokens and trusted destinations.
                 HttpResponseMessage response =
                         await this._httpClient.SendAsync(
                                 request: request,
@@ -193,14 +173,7 @@ public sealed class AccountApiClient : IDisposable
 
                 try
                 {
-                        if (response.StatusCode
-                                == HttpStatusCode.Unauthorized)
-                        {
-                                await this._session.InvalidateAsync(
-                                        accessToken: token);
-                        }
-
-                        // Preserve server validation codes instead of discarding them.
+                        // Preserve structured validation errors for the UI.
                         if (!response.IsSuccessStatusCode)
                         {
                                 throw await AccountApiException.FromResponseAsync(
