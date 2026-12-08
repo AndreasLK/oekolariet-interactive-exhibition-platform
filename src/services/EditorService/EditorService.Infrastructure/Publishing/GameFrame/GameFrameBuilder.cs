@@ -168,7 +168,8 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// View 1: the start. The game's title, the top 10 of the last 3 hours, the best age group and "Start spil".
+                /// View 1: the start. The game's title, the top 10 of the last 3 hours, the best age group and "Start spil",
+                /// centered on the screen.
                 /// </summary>
                 private UiNode BuildHighscoreView(GameEntity game)
                 {
@@ -182,19 +183,25 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                         ["Columns"] = "Navn:name,Point:score",
                                         ["RankHeader"] = "#",
                                         ["EmptyText"] = GameFrameTexts.HIGHSCORE_EMPTY
-                                }
+                                },
+                                Style = GameFrameStyles.LEADERBOARD
                         };
 
-                        // FetchStats leaves bestAgeGroup empty when offline or without data, so the line hides itself.
+                        // FetchStats leaves bestAgeGroup empty when offline or without data, so the label hides itself.
                         UiCondition hasBestAgeGroup = new() { Key = GameFrameStateKeys.BEST_AGE_GROUP, Operator = "isNotEmpty" };
 
-                        return UiNodeFactory.Column(gap: "1.5rem", children:
+                        UiNode startButton = UiNodeFactory.Button(
+                                text: GameFrameTexts.START_GAME,
+                                onClick: [UiActionFactory.Navigate(view: GameFrameViews.PLAYER)],
+                                style: GameFrameStyles.BUTTON);
+
+                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
                         [
-                                UiNodeFactory.Text(text: game.Title, variant: "H1"),
-                                UiNodeFactory.Text(text: GameFrameTexts.HIGHSCORE_HEADING, variant: "H3"),
+                                UiNodeFactory.Text(text: game.Title, style: GameFrameStyles.TITLE),
+                                UiNodeFactory.Text(text: GameFrameTexts.HIGHSCORE_HEADING, style: GameFrameStyles.BODY),
                                 leaderboard,
-                                UiNodeFactory.Text(text: GameFrameTexts.BEST_AGE_GROUP, visibleWhen: hasBestAgeGroup),
-                                UiNodeFactory.Button(text: GameFrameTexts.START_GAME, onClick: [UiActionFactory.Navigate(view: GameFrameViews.PLAYER)])
+                                UiNodeFactory.Text(text: GameFrameTexts.BEST_AGE_GROUP, style: GameFrameStyles.BADGE, visibleWhen: hasBestAgeGroup),
+                                startButton
                         ]);
                 }
 
@@ -206,38 +213,52 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 {
                         UiCondition ageMissing = new() { Key = GameFrameStateKeys.PLAYER_AGE, Operator = "isEmpty" };
 
-                        // Nordic has Æ, Ø and Å. ScreenServer cleans the name before it is saved.
+                        // Nordic has Æ, Ø and Å. The buttons get Danish texts instead of the library's "Clear" and "Done ✓".
                         UiNode nameKeyboard = new()
                         {
                                 Type = "ScreenKeyboard",
                                 BindKey = GameFrameStateKeys.PLAYER_NAME,
-                                Props = new Dictionary<string, string> { ["Layout"] = "Nordic", ["Placeholder"] = GameFrameTexts.NAME_PLACEHOLDER }
+                                Props = new Dictionary<string, string>
+                                {
+                                        ["Layout"] = "Nordic",
+                                        ["Placeholder"] = GameFrameTexts.NAME_PLACEHOLDER,
+                                        ["ClearText"] = GameFrameTexts.KEYBOARD_CLEAR,
+                                        ["SubmitText"] = GameFrameTexts.KEYBOARD_DONE
+                                },
+                                Style = GameFrameStyles.KEYBOARD
                         };
+
+                        // NumberInput does not show its label, so the question is a text of its own above it.
+                        UiNode ageLabel = UiNodeFactory.Text(text: GameFrameTexts.AGE_LABEL, style: GameFrameStyles.HEADING);
 
                         UiNode ageInput = new()
                         {
                                 Type = "NumberInput",
                                 BindKey = GameFrameStateKeys.PLAYER_AGE,
-                                Props = new Dictionary<string, string> { ["Label"] = GameFrameTexts.AGE_LABEL }
+                                Style = GameFrameStyles.NUMBER_INPUT
                         };
 
                         UiNode startButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.START,
                                 onClick: this.BuildStartGame(),
+                                style: GameFrameStyles.BUTTON,
                                 disabledWhen: ageMissing);
 
+                        // The name is cleared first; then the round starts like the normal start button.
                         UiNode withoutNameButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.PLAY_WITHOUT_NAME,
                                 onClick: [UiActionFactory.SetState(key: GameFrameStateKeys.PLAYER_NAME, value: string.Empty), .. this.BuildStartGame()],
                                 variant: "Outline",
+                                style: GameFrameStyles.BUTTON,
                                 disabledWhen: ageMissing);
 
-                        return UiNodeFactory.Column(gap: "1.5rem", children:
+                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
                         [
-                                UiNodeFactory.Text(text: GameFrameTexts.NAME_HEADING, variant: "H2"),
+                                UiNodeFactory.Text(text: GameFrameTexts.NAME_HEADING, style: GameFrameStyles.HEADING),
                                 nameKeyboard,
+                                ageLabel,
                                 ageInput,
-                                UiNodeFactory.Row(gap: "1rem", children: [startButton, withoutNameButton])
+                                UiNodeFactory.Row(gap: "1rem", style: GameFrameStyles.BUTTON_ROW, children: [startButton, withoutNameButton])
                         ]);
                 }
 
@@ -250,6 +271,9 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         UiCondition hasName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isNotEmpty" };
                         UiCondition noName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isEmpty" };
 
+                        // The place only comes when ScreenServer has saved the score, so the label hides itself offline and in the preview.
+                        UiCondition hasRank = new() { Key = GameFrameStateKeys.PLAYER_RANK, Operator = "isNotEmpty" };
+
                         // With a name: ask if it is the same player. Without: go straight to name and age.
                         UiNode playAgainButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.PLAY_AGAIN,
@@ -257,14 +281,15 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 [
                                         UiActionFactory.Navigate(view: GameFrameViews.SAME_PLAYER, when: hasName),
                                         UiActionFactory.Navigate(view: GameFrameViews.PLAYER, when: noName)
-                                ]);
+                                ],
+                                style: GameFrameStyles.BUTTON);
 
-                        return UiNodeFactory.Column(gap: "1.5rem", children:
+                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
                         [
-                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING, variant: "H1", visibleWhen: hasName),
-                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING_NO_NAME, variant: "H1", visibleWhen: noName),
-                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_SCORE, variant: "H2"),
-                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, visibleWhen: hasName),
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING, style: GameFrameStyles.TITLE, visibleWhen: hasName),
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING_NO_NAME, style: GameFrameStyles.TITLE, visibleWhen: noName),
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_SCORE, style: GameFrameStyles.HEADING),
+                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, style: GameFrameStyles.BADGE, visibleWhen: hasRank),
                                 playAgainButton
                         ]);
                 }
@@ -278,17 +303,19 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 {
                         UiNode yesButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.SAME_PLAYER_YES,
-                                onClick: this.BuildStartGame());
+                                onClick: this.BuildStartGame(),
+                                style: GameFrameStyles.BUTTON);
 
                         UiNode noButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.SAME_PLAYER_NO,
                                 onClick: [UiActionFactory.ResetSession(), UiActionFactory.Navigate(view: GameFrameViews.PLAYER)],
-                                variant: "Outline");
+                                variant: "Outline",
+                                style: GameFrameStyles.BUTTON);
 
-                        return UiNodeFactory.Column(gap: "1.5rem", children:
+                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
                         [
-                                UiNodeFactory.Text(text: GameFrameTexts.SAME_PLAYER_QUESTION, variant: "H2"),
-                UiNodeFactory.Row(gap: "1rem", children: [yesButton, noButton])
+                                UiNodeFactory.Text(text: GameFrameTexts.SAME_PLAYER_QUESTION, style: GameFrameStyles.TITLE),
+                                UiNodeFactory.Row(gap: "1rem", style: GameFrameStyles.BUTTON_ROW, children: [yesButton, noButton])
                         ]);
                 }
 

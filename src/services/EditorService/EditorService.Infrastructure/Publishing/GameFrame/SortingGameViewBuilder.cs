@@ -4,6 +4,7 @@ using EditorService.Domain.Entities.SortingGames;
 using EditorService.Domain.Enums;
 using EditorService.Infrastructure.Publishing.GameFrame.Interfaces;
 using EditorService.Infrastructure.Publishing.ScreenDocuments;
+using EditorService.Infrastructure.Publishing.ScreenDocuments.Factories;
 using EditorService.Infrastructure.Publishing.ScreenDocuments.SortingGames;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,7 +13,7 @@ using System.Linq;
 namespace EditorService.Infrastructure.Publishing.GameFrame
 {
         /// <summary>
-        /// Builds the sorting game's view: one ALKsPersonalUI SortingGame node.
+        /// Builds the sorting game's view: one ALKsPersonalUI SortingGame node, in a column that fills the frame.
         /// The node writes "score" and "itemThrows" to the state and then fires "completed",
         /// where the frame's actions take over.
         /// </summary>
@@ -36,7 +37,10 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                         Id = receiver.Id.ToString(),
                                         Name = receiver.Name,
                                         Color = receiver.Color,
-                                        Image = receiver.ImageId is Guid receiverImageId ? pictureReferences.GetValueOrDefault(key: receiverImageId) : null,
+                                        // Use the uploaded picture when the user chose one; otherwise send the default tinted bin SVG so screens match the editor stage.
+                                        Image = receiver.ImageId is Guid receiverImageId
+                                                ? pictureReferences.GetValueOrDefault(key: receiverImageId)
+                                                : DefaultBinSvgUriBuilder.Build(color: receiver.Color),
                                         XPercent = receiver.Position.X,
                                         YPercent = receiver.Position.Y,
                                         ScalePercent = receiver.Scale.Percent
@@ -63,7 +67,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 .ToList();
 
                         // The scoring rules come from the domain, so the screen counts exactly like the editor and the statistics.
-                        return new UiNode
+                        UiNode gameNode = new()
                         {
                                 Type = "SortingGame",
                                 Props = new Dictionary<string, string>
@@ -79,6 +83,10 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                         ["completed"] = onCompleted
                                 }
                         };
+
+                        // SortingGame fills its parent with height: 100%, but the frame's ViewOutlet has no height of its own.
+                        // The column grows to fill the frame, so the game gets the whole screen.
+                        return UiNodeFactory.Column(gap: "0", style: GameFrameStyles.GAME_AREA, children: [gameNode]);
                 }
         }
 }

@@ -51,7 +51,7 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
 
                         // Act
                         string json = await this._builder.BuildAsync(game: game, cancellationToken: TestContext.Current.CancellationToken);
-                        JsonUiNode gameNode = JsonUiDocument.FromJson(json: json)!.Views![GameFrameViews.GAME];
+                        JsonUiNode gameNode = JsonUiDocument.FromJson(json: json)!.Views![GameFrameViews.GAME].Children![0];
 
                         JsonElement data = gameNode.Data!.Value;
                         List<SortingTarget> targets = data.GetProperty(propertyName: "targets").Deserialize<List<SortingTarget>>(options: JsonUiDefaults.ReadOptions)!;

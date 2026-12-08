@@ -1,7 +1,6 @@
 using HighscoreService.Application.Common;
 using HighscoreService.Domain.Common;
 using HighscoreService.Domain.Entities;
-using HighscoreService.Hub.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -27,11 +26,6 @@ namespace HighscoreService.Hub.Infrastructure.Persistence
                 /// Gets the deleted-game tombstones.
                 /// </summary>
                 public DbSet<GameDeletionTombstone> GameDeletionTombstones => this.Set<GameDeletionTombstone>();
-
-                /// <summary>
-                /// Gets the enrolled exhibition screen registrations.
-                /// </summary>
-                public DbSet<ScreenRegistration> ScreenRegistrations => this.Set<ScreenRegistration>();
 
                 /// <inheritdoc />
                 protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -70,8 +64,6 @@ namespace HighscoreService.Hub.Infrastructure.Persistence
                                 entity.Property(t => t.GameId).ValueGeneratedNever();
                                 entity.HasIndex(t => t.SyncSequence);
                         });
-
-                        modelBuilder.ApplyConfiguration(new ScreenRegistrationConfiguration());
                 }
 
                 /// <summary>

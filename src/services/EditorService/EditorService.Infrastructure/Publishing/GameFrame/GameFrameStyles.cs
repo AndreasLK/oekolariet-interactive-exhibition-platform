@@ -64,5 +64,32 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 {
                         ["FontSize"] = "3cqmin"
                 };
+
+                /// <summary>The highscore list: a fixed width in the middle, with text that grows with the screen.</summary>
+                public static readonly IReadOnlyDictionary<string, string> LEADERBOARD = new Dictionary<string, string>
+                {
+                        ["Width"] = "60cqmin",
+                        ["FontSize"] = "2.4cqmin"
+                };
+
+                /// <summary>The on-screen keyboard: wide enough for children's fingers, but not the whole screen.</summary>
+                public static readonly IReadOnlyDictionary<string, string> KEYBOARD = new Dictionary<string, string>
+                {
+                        ["Width"] = "80cqmin",
+                        ["FontSize"] = "2.6cqmin"
+                };
+
+                /// <summary>The age field, with numbers big enough to read from a step away.</summary>
+                public static readonly IReadOnlyDictionary<string, string> NUMBER_INPUT = new Dictionary<string, string>
+                {
+                        ["FontSize"] = "3cqmin"
+                };
+
+                /// <summary>The area around the game: grows to fill the whole frame, so the game gets a height to fill.</summary>
+                public static readonly IReadOnlyDictionary<string, string> GAME_AREA = new Dictionary<string, string>
+                {
+                        ["FlexGrow"] = "1",
+                        ["Height"] = "100%"
+                };
         }
 }

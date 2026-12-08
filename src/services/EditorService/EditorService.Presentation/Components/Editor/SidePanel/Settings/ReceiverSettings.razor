@@ -8,6 +8,7 @@
     </Column>
 
     <ImageSetting ImageId="@this.Receiver.ImageId"
+                  SuggestionsVersion="@this.ImageSuggestionsVersion"
                   OnImageChosen="@this.OnImageChosen"
                   OnBrowseGallery="@this.OnBrowseImages"
                   OnUploadFromComputer="@this.OnUploadImage"
@@ -46,6 +47,10 @@
     /// <summary>"Fra din computer…" was clicked. Goes UP.</summary>
     [Parameter]
     public EventCallback OnUploadImage { get; set; }
+
+    /// <summary>Bumped when images are uploaded so the inline quick-picker refreshes.</summary>
+    [Parameter]
+    public int ImageSuggestionsVersion { get; set; }
 
     /// <summary>"Fjern billede" was clicked. Goes UP.</summary>
     [Parameter]

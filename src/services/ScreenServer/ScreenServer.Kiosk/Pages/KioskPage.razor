@@ -10,13 +10,15 @@
 }
 else
 {
-        <JsonUiRenderer
-                @ref="this._renderer"
-                Json="@this._activeJson"
-                IsOffline="@this._isOffline"
-                DataSources="@this._dataSources"
-                ImageResolver="KioskImageReferenceResolver.Resolve"
-                OnHostCommand="this.HandleHostCommandAsync" />
+        <div class="kiosk-viewport" style="@this._aspectStyle">
+                <JsonUiRenderer
+                        @ref="this._renderer"
+                        Json="@this._activeJson"
+                        IsOffline="@this._isOffline"
+                        DataSources="@this._dataSources"
+                        ImageResolver="KioskImageReferenceResolver.Resolve"
+                        OnHostCommand="this.HandleHostCommandAsync" />
+        </div>
 }
 
 @code {
@@ -25,13 +27,28 @@ else
         /// </summary>
         private const int STATUS_POLL_INTERVAL_SECONDS = 3;
 
+        /// <summary>
+        /// Host command dispatched after a package renders so the initial Highscore screen is populated immediately.
+        /// </summary>
+        private const string COMMAND_FETCH_LEADERBOARD = "FetchLeaderboard";
+
+        /// <summary>
+        /// Host command dispatched after a package renders so the initial Highscore screen shows best-age-group stats.
+        /// </summary>
+        private const string COMMAND_FETCH_STATS = "FetchStats";
+
+        private static readonly IReadOnlyDictionary<string, object?> EMPTY_COMMAND_PAYLOAD =
+                new Dictionary<string, object?>(comparer: StringComparer.Ordinal);
+
         private readonly CancellationTokenSource _lifetimeCts = new();
         private readonly Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> _dataSources =
                 new(comparer: StringComparer.Ordinal);
 
         private JsonUiRenderer? _renderer;
         private string? _activeJson;
+        private string _aspectStyle = KioskAspectRatioReader.BuildCssVariables(documentJson: null);
         private long _activeVersion;
+        private long _hydratedVersion;
         private bool _isOffline;
 
         /// <summary>
@@ -43,6 +60,31 @@ else
 
                 // Run the polling loop unawaited over the component's lifetime; errors/cancellation are handled inside PollStatusLoopAsync.
                 _ = this.PollStatusLoopAsync(cancellationToken: this._lifetimeCts.Token);
+        }
+
+        /// <summary>
+        /// Hydrates the initial leaderboard and stats once <see cref="JsonUiRenderer"/> has mounted
+        /// for the currently active package version.
+        /// </summary>
+        /// <param name="firstRender">True on the component's first render; unused because hydration tracks package versions.</param>
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+                // Wait until a package is loaded, JsonUiRenderer is mounted (so UpdateStateAsync works),
+                // and we have not already hydrated this package version (prevents infinite render loops).
+                if (this._renderer is null
+                        || string.IsNullOrWhiteSpace(value: this._activeJson)
+                        || this._hydratedVersion == this._activeVersion)
+                {
+                        return;
+                }
+
+                // Mark this version as hydrated before awaiting network calls so re-renders never trigger duplicate fetches.
+                long targetVersion = this._activeVersion;
+                this._hydratedVersion = targetVersion;
+
+                await this.HydrateInitialScreenDataAsync(
+                        packageVersion: targetVersion,
+                        cancellationToken: this._lifetimeCts.Token);
         }
 
         /// <summary>
@@ -58,9 +100,73 @@ else
                         return;
                 }
 
-                // Store the rewritten JSON (with /api/screen/assets/* URLs) and its monotonic SequenceVersion.
+                // Clear cached collections (such as the previous game's leaderboard) before swapping to a new version.
+                if (snapshot.Package.SequenceVersion != this._activeVersion)
+                {
+                        this._dataSources.Clear();
+                }
+
+                // Store the rewritten JSON (with /api/screen/assets/* URLs), its aspect-ratio CSS variables, and its monotonic SequenceVersion.
                 this._activeJson = snapshot.ResolvedImplementationJson;
+                this._aspectStyle = KioskAspectRatioReader.BuildCssVariables(documentJson: this._activeJson);
                 this._activeVersion = snapshot.Package.SequenceVersion;
+        }
+
+        /// <summary>
+        /// Dispatches startup <c>FetchLeaderboard</c> and <c>FetchStats</c> commands with empty payloads
+        /// so <c>ScreenServer.Api</c> fills defaults from the active package's <c>initialState</c>.
+        /// </summary>
+        /// <param name="packageVersion">The package version being hydrated, used to discard stale responses after a swap.</param>
+        /// <param name="cancellationToken">Component lifetime cancellation token.</param>
+        private async Task HydrateInitialScreenDataAsync(long packageVersion, CancellationToken cancellationToken)
+        {
+                // Startup hydration must never crash the kiosk UI if highscore-screen is still booting or offline.
+                await this.TryDispatchStartupCommandAsync(
+                        commandName: COMMAND_FETCH_LEADERBOARD,
+                        packageVersion: packageVersion,
+                        cancellationToken: cancellationToken);
+
+                await this.TryDispatchStartupCommandAsync(
+                        commandName: COMMAND_FETCH_STATS,
+                        packageVersion: packageVersion,
+                        cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
+        /// Sends a single startup host command and applies its results only if the package version has not changed.
+        /// </summary>
+        /// <param name="commandName">The host command name to dispatch (e.g. <c>FetchLeaderboard</c>).</param>
+        /// <param name="packageVersion">Expected active package version when the response returns.</param>
+        /// <param name="cancellationToken">Component lifetime cancellation token.</param>
+        private async Task TryDispatchStartupCommandAsync(
+                string commandName,
+                long packageVersion,
+                CancellationToken cancellationToken)
+        {
+                try
+                {
+                        KioskHostCommandResponse? response = await this.BackendClient.DispatchHostCommandAsync(
+                                request: new KioskHostCommandRequest(Command: commandName, Payload: EMPTY_COMMAND_PAYLOAD),
+                                cancellationToken: cancellationToken);
+
+                        // Discard stale responses if a newer package version activated while this request was in flight.
+                        if (response is null || this._activeVersion != packageVersion)
+                        {
+                                return;
+                        }
+
+                        await this.ApplyHostCommandResponseAsync(response: response);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                        // Expected when the kiosk component unmounts while a startup fetch is in flight.
+                }
+                catch (Exception)
+                {
+                        // Degrade gracefully when the local highscore service is still booting or temporarily unreachable.
+                        this._isOffline = true;
+                        await this.InvokeAsync(workItem: this.StateHasChanged);
+                }
         }
 
         /// <summary>
@@ -75,32 +181,53 @@ else
                 {
                         while (await timer.WaitForNextTickAsync(cancellationToken: cancellationToken))
                         {
-                                KioskStatusSnapshot? status = await this.BackendClient.GetStatusAsync(cancellationToken: cancellationToken);
-
-                                if (status is null)
-                                {
-                                        continue;
-                                }
-
-                                bool changed = status.IsHubOffline != this._isOffline;
-                                this._isOffline = status.IsHubOffline;
-
-                                // Reload the full JSON package only when the backend bumps SequenceVersion after an atomic swap.
-                                if (status.PackageVersion > this._activeVersion)
-                                {
-                                        await this.LoadActivePackageAsync();
-                                        changed = true;
-                                }
-
-                                if (changed)
-                                {
-                                        await this.InvokeAsync(workItem: this.StateHasChanged);
-                                }
+                                await this.PollStatusOnceAsync(cancellationToken: cancellationToken);
                         }
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                         // Expected on component disposal when the kiosk page unmounts.
+                }
+        }
+
+        /// <summary>
+        /// Executes a single status poll tick while swallowing transient HTTP errors so the polling loop stays alive.
+        /// </summary>
+        /// <param name="cancellationToken">Component lifetime cancellation token.</param>
+        private async Task PollStatusOnceAsync(CancellationToken cancellationToken)
+        {
+                try
+                {
+                        KioskStatusSnapshot? status = await this.BackendClient.GetStatusAsync(cancellationToken: cancellationToken);
+
+                        if (status is null)
+                        {
+                                return;
+                        }
+
+                        bool changed = status.IsHubOffline != this._isOffline;
+                        this._isOffline = status.IsHubOffline;
+
+                        // Reload the full JSON package only when the backend bumps SequenceVersion after an atomic swap.
+                        if (status.PackageVersion > this._activeVersion)
+                        {
+                                await this.LoadActivePackageAsync();
+                                changed = true;
+                        }
+
+                        if (changed)
+                        {
+                                await this.InvokeAsync(workItem: this.StateHasChanged);
+                        }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                        // Propagate disposal cancellation so PollStatusLoopAsync exits cleanly.
+                        throw;
+                }
+                catch (Exception)
+                {
+                        // Keep the 3-second polling loop alive across brief local backend restarts or network blips.
                 }
         }
 
@@ -119,6 +246,16 @@ else
                         return;
                 }
 
+                await this.ApplyHostCommandResponseAsync(response: response);
+        }
+
+        /// <summary>
+        /// Merges returned <c>DataSources</c> and <c>StateUpdates</c> into the active <see cref="JsonUiRenderer"/>
+        /// and triggers a Blazor UI refresh.
+        /// </summary>
+        /// <param name="response">Host command response returned by <c>ScreenServer.Api</c>.</param>
+        private async Task ApplyHostCommandResponseAsync(KioskHostCommandResponse response)
+        {
                 this._isOffline = response.IsOffline;
 
                 // Merge named collections (such as "leaderboard") into the DataSources dictionary bound to JsonUiRenderer.
@@ -127,7 +264,7 @@ else
                         this._dataSources[entry.Key] = entry.Value;
                 }
 
-                // Apply host-computed state updates (e.g., sanitizedPlayerName, playerRank, isOffline) directly into the active JSON UI state.
+                // Apply host-computed state updates (e.g., bestAgeGroup, sanitizedPlayerName, playerRank, isOffline) directly into the active JSON UI state.
                 if (this._renderer is not null && response.StateUpdates.Count > 0)
                 {
                         await this._renderer.UpdateStateAsync(stateUpdates: response.StateUpdates);

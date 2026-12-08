@@ -49,7 +49,8 @@ public static class InfrastructureServiceCollectionExtensions
                 })
                 .AddHttpMessageHandler<ScreenTokenDelegatingHandler>();
 
-                // Configure HighscoreServiceClient with Hub primary + local SQLite fallback, guarded by HubConnectivityHandler.
+                // Configure HighscoreServiceClient with Hub primary + local SQLite fallback.
+                // Attach ScreenTokenDelegatingHandler so Hub writes carry scr_<id>.<secret>, guarded by HubConnectivityHandler.
                 services.AddHighscoreServiceClient(
                         options: new HighscoreServiceClientOptions
                         {
@@ -59,7 +60,9 @@ public static class InfrastructureServiceCollectionExtensions
                         },
                         configurePrimaryClient: primaryBuilder =>
                         {
-                                primaryBuilder.AddHttpMessageHandler<HubConnectivityHandler>();
+                                primaryBuilder
+                                        .AddHttpMessageHandler<ScreenTokenDelegatingHandler>()
+                                        .AddHttpMessageHandler<HubConnectivityHandler>();
                         });
 
                 services.AddHostedService<ScreenManagerHostedWorker>();

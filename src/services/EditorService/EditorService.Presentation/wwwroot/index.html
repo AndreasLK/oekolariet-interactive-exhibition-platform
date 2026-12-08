@@ -11,7 +11,12 @@
         <!-- Scoped CSS: every Component.razor.css file, bundled by Blazor. -->
         <link href="EditorService.Presentation.styles.css" rel="stylesheet" />
         <style>
-                /* Remove default browser body margin/padding so the kiosk display fills the viewport without an outer border. */
+                /* Reserve the vertical scrollbar gutter so expanding editor accordions never shifts the centered layout sideways. */
+                html {
+                        scrollbar-gutter: stable;
+                }
+
+                /* Remove default browser body margin/padding so the editor fills the viewport cleanly. */
                 html, body {
                         margin: 0;
                         padding: 0;
@@ -19,7 +24,7 @@
                         min-height: 100vh;
                         box-sizing: border-box;
                         overflow-x: hidden;
-                        overscroll-behavior: none;
+                        overscroll-behavior: auto;
                 }
         </style>
 </head>

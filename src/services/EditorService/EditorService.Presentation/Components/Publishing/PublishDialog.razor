@@ -285,7 +285,17 @@
             return "Fik ikke spillet sidst";
         }
 
-        if (this.IsNewestVersion(publication: publication))
+        bool isNewestVersion = this.IsNewestVersion(publication: publication);
+
+        // Queued publishes have not been confirmed as delivered on the screen yet, so avoid claiming it already runs the newest version.
+        if (publication.Outcome == QUEUED)
+        {
+            return isNewestVersion
+                ? "Nyeste version venter i kø"
+                : $"Ældre version venter i kø ({FormatVersion(version: publication.GameVersion)})";
+        }
+
+        if (isNewestVersion)
         {
             return "Har den nyeste version";
         }

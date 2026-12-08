@@ -1,0 +1,31 @@
+@page "/games/{GameId:guid}/preview"
+@using ALKsPersonalUI.Json
+
+<PageTitle>Forhåndsvisning · Økolariet Editor</PageTitle>
+
+<Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
+
+    @* Top: back to the editor, and a note that nothing is saved here. *@
+    <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Modifier="@UIModifier.New.FillMaxWidth()">
+        <ActionButton Text="← Tilbage til editoren"
+                      Variant="ActionButton.ButtonVariant.Outline"
+                      Size="ActionButton.ButtonSize.Small"
+                      OnClick="@this.GoBack" />
+        <span class="preview-note">Forhåndsvisning: sådan ser skærmen ud. Point gemmes ikke.</span>
+    </Row>
+
+    @if (this._documentJson is null)
+    {
+        <OrbitalLoader LoadingText="Bygger forhåndsvisningen..." />
+    }
+    else
+    {
+        @* The same renderer and the same JSON as the screen. Only saving and the real highscore are left out. *@
+        <div class="preview-screen" style="@this._aspectStyle">
+            <JsonUiRenderer Json="@this._documentJson"
+                            DataSources="@SAMPLE_DATA"
+                            ImageResolver="@this.ResolveImage"
+                            OnHostCommand="@this.IgnoreHostCommandAsync" />
+        </div>
+    }
+</Column>
