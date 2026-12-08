@@ -1,10 +1,9 @@
 using System.Text;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
+using ScreenManagerService.Sdk;
 
 namespace HighscoreService.Hub.Api.Authentication
 {
@@ -52,13 +51,7 @@ namespace HighscoreService.Hub.Api.Authentication
                 /// </summary>
                 public const string POLICY_DELETE_GAME_HIGHSCORES = "DeleteGameHighscores";
 
-                /// <summary>
-                /// Fixed-window rate limiter policy name protecting anonymous screen enrollment.
-                /// </summary>
-                public const string ENROLL_RATE_LIMIT_POLICY = "ScreenEnrollLimiter";
-
                 private const int JWT_CLOCK_SKEW_SECONDS = 30;
-                private const int ENROLL_PERMIT_LIMIT_PER_MINUTE = 10;
                 private const int MIN_SIGNING_KEY_BYTES = 32;
 
                 /// <summary>
@@ -91,6 +84,7 @@ namespace HighscoreService.Hub.Api.Authentication
                         }
 
                         services.AddHttpContextAccessor();
+                        services.AddScreenManagerClient(configuration: configuration);
                         services.AddOptions<InternalServiceAuthOptions>()
                                 .BindConfiguration(InternalServiceAuthOptions.SECTION_NAME);
                         services.AddSingleton<IAuthorizationHandler, EditorServiceAccessHandler>();
@@ -180,25 +174,6 @@ namespace HighscoreService.Hub.Api.Authentication
                                         policy.AddRequirements(new EditorServiceAccessRequirement(
                                                 allowScreenOrAnyUser: false,
                                                 requireDeletePrivilege: true)));
-
-                        services.AddRateLimiter(options =>
-                        {
-                                // Protect the anonymous /api/v1/screens/enroll endpoint from flood/DoS attacks by limiting
-                                // each client IP to 10 enrollment attempts per minute (paired with the 50-row pending queue cap).
-                                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                                options.AddPolicy(ENROLL_RATE_LIMIT_POLICY, httpContext =>
-                                {
-                                        string partitionKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-                                        return RateLimitPartition.GetFixedWindowLimiter(
-                                                partitionKey: partitionKey,
-                                                factory: _ => new FixedWindowRateLimiterOptions
-                                                {
-                                                        PermitLimit = ENROLL_PERMIT_LIMIT_PER_MINUTE,
-                                                        Window = TimeSpan.FromMinutes(1),
-                                                        QueueLimit = 0
-                                                });
-                                });
-                        });
 
                         return services;
                 }
