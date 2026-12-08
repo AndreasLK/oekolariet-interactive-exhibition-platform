@@ -7,8 +7,8 @@
         width: 100%;
 }
 
-/* Keep the settings sidebar scrollable within the viewport so opening accordions (Skærmformat, Billede, Størrelse) does not push controls off-screen or shift the page. */
-.editor-grid > :first-child {
+/* Use ::deep so Blazor CSS isolation reaches the child component roots (EditorSidePanel and EditorStage). */
+.editor-grid ::deep > :first-child {
         max-height: calc(100vh - 200px);
         overflow-y: auto;
         scrollbar-gutter: stable;
@@ -16,7 +16,7 @@
 }
 
 /* Keep the stage pinned in view while scrolling the settings sidebar. */
-.editor-grid > :last-child {
+.editor-grid ::deep > :last-child {
         position: sticky;
         top: 1.5rem;
 }
