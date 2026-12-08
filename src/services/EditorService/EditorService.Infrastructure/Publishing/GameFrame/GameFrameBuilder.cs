@@ -206,19 +206,27 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 {
                         UiCondition ageMissing = new() { Key = GameFrameStateKeys.PLAYER_AGE, Operator = "isEmpty" };
 
-                        // Nordic has Æ, Ø and Å. ScreenServer cleans the name before it is saved.
+                        // Nordic has Æ, Ø and Å. The buttons get Danish texts instead of the library's "Clear" and "Done ✓".
                         UiNode nameKeyboard = new()
                         {
                                 Type = "ScreenKeyboard",
                                 BindKey = GameFrameStateKeys.PLAYER_NAME,
-                                Props = new Dictionary<string, string> { ["Layout"] = "Nordic", ["Placeholder"] = GameFrameTexts.NAME_PLACEHOLDER }
+                                Props = new Dictionary<string, string>
+                                {
+                                        ["Layout"] = "Nordic",
+                                        ["Placeholder"] = GameFrameTexts.NAME_PLACEHOLDER,
+                                        ["ClearText"] = GameFrameTexts.KEYBOARD_CLEAR,
+                                        ["SubmitText"] = GameFrameTexts.KEYBOARD_DONE
+                                }
                         };
+
+                        // NumberInput does not show its label, so the question is a text of its own above it.
+                        UiNode ageLabel = UiNodeFactory.Text(text: GameFrameTexts.AGE_LABEL);
 
                         UiNode ageInput = new()
                         {
                                 Type = "NumberInput",
-                                BindKey = GameFrameStateKeys.PLAYER_AGE,
-                                Props = new Dictionary<string, string> { ["Label"] = GameFrameTexts.AGE_LABEL }
+                                BindKey = GameFrameStateKeys.PLAYER_AGE
                         };
 
                         UiNode startButton = UiNodeFactory.Button(
@@ -226,6 +234,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 onClick: this.BuildStartGame(),
                                 disabledWhen: ageMissing);
 
+                        // The name is cleared first; then the round starts like the normal start button.
                         UiNode withoutNameButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.PLAY_WITHOUT_NAME,
                                 onClick: [UiActionFactory.SetState(key: GameFrameStateKeys.PLAYER_NAME, value: string.Empty), .. this.BuildStartGame()],
@@ -236,6 +245,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         [
                                 UiNodeFactory.Text(text: GameFrameTexts.NAME_HEADING, variant: "H2"),
                                 nameKeyboard,
+                                ageLabel,
                                 ageInput,
                                 UiNodeFactory.Row(gap: "1rem", children: [startButton, withoutNameButton])
                         ]);

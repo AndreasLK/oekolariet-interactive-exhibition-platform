@@ -40,6 +40,12 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 /// <summary>Button that starts the game without a name. The visitor does not come on the highscore list.</summary>
                 public const string PLAY_WITHOUT_NAME = "Spil uden navn";
 
+                /// <summary>Keyboard button that clears the whole name.</summary>
+                public const string KEYBOARD_CLEAR = "Slet alt";
+
+                /// <summary>Keyboard button that closes the keyboard when the name is written.</summary>
+                public const string KEYBOARD_DONE = "Færdig";
+
                 // ---------- 4. Result ----------
 
                 /// <summary>Heading after the game.</summary>
