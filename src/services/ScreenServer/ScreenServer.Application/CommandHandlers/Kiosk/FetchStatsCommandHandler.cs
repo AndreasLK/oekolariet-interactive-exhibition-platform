@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using ScreenServer.Application.Common;
 using ScreenServer.Application.Interfaces.CommandHandlers.Kiosk;
 using ScreenServer.Application.Interfaces.Highscore;
+using ScreenServer.Application.Interfaces.Packages;
 using ScreenServer.Application.Options;
 using ScreenServer.Facade.Dtos;
 
@@ -16,6 +17,11 @@ using ScreenServer.Facade.Dtos;
 /// Handles the <c>FetchStats</c> kiosk host command by querying single-game analytics on the central Hub
 /// and degrading gracefully when the Hub is offline or unauthorized.
 /// </summary>
+/// <remarks>
+/// WHY: When a startup request sends an empty payload, missing keys such as <c>gameId</c> are resolved
+/// from the active package's <c>initialState</c> so the kiosk immediately displays <c>bestAgeGroup</c>
+/// for the published game rather than waiting for the idle timer.
+/// </remarks>
 public sealed class FetchStatsCommandHandler : IKioskCommandHandler
 {
         private const string COMMAND_NAME = "FetchStats";
@@ -28,6 +34,7 @@ public sealed class FetchStatsCommandHandler : IKioskCommandHandler
 
         private readonly IHighscoreServiceClient _highscoreClient;
         private readonly IHubConnectivityState _connectivityState;
+        private readonly ILocalPackageStore _packageStore;
         private readonly IOptions<ScreenServerOptions> _options;
         private readonly ILogger<FetchStatsCommandHandler> _logger;
 
@@ -36,21 +43,25 @@ public sealed class FetchStatsCommandHandler : IKioskCommandHandler
         /// </summary>
         /// <param name="highscoreClient">Highscore Service SDK client.</param>
         /// <param name="connectivityState">Live Hub connectivity state.</param>
+        /// <param name="packageStore">Local package store used to resolve active package <c>initialState</c> defaults.</param>
         /// <param name="options">Screen Server configuration options.</param>
         /// <param name="logger">Structured logger.</param>
         public FetchStatsCommandHandler(
                 IHighscoreServiceClient highscoreClient,
                 IHubConnectivityState connectivityState,
+                ILocalPackageStore packageStore,
                 IOptions<ScreenServerOptions> options,
                 ILogger<FetchStatsCommandHandler> logger)
         {
                 ArgumentNullException.ThrowIfNull(argument: highscoreClient);
                 ArgumentNullException.ThrowIfNull(argument: connectivityState);
+                ArgumentNullException.ThrowIfNull(argument: packageStore);
                 ArgumentNullException.ThrowIfNull(argument: options);
                 ArgumentNullException.ThrowIfNull(argument: logger);
 
                 this._highscoreClient = highscoreClient;
                 this._connectivityState = connectivityState;
+                this._packageStore = packageStore;
                 this._options = options;
                 this._logger = logger;
         }
@@ -63,8 +74,13 @@ public sealed class FetchStatsCommandHandler : IKioskCommandHandler
                 IReadOnlyDictionary<string, object?> payload,
                 CancellationToken cancellationToken)
         {
+                // Merge active package initialState defaults so startup FetchStats resolves the real gameId.
+                IReadOnlyDictionary<string, object?> effectivePayload = PackageInitialStateReader.MergeWithPackageDefaults(
+                        payload: payload,
+                        implementationJson: this._packageStore.CurrentPackage?.ResolvedImplementationJson);
+
                 // Query all-time single-game analytics (no rolling window) so bestAgeGroup reflects all plays ever.
-                Guid gameId = CommandPayloadReader.ResolveGameId(payload: payload, defaultGameId: this._options.Value.DefaultGameId);
+                Guid gameId = CommandPayloadReader.ResolveGameId(payload: effectivePayload, defaultGameId: this._options.Value.DefaultGameId);
                 Dictionary<string, object?> stateUpdates = new(comparer: StringComparer.Ordinal);
 
                 try
