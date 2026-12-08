@@ -15,6 +15,11 @@ internal static class TemplateJsonPictureScanner
         private static readonly Regex PICTURE_HANDLE_REGEX = BuildPictureHandleRegex();
 
         /// <summary>
+        /// Regex locating raw or JSON-escaped base64 image data URIs (e.g. <c>data:image/png;base64,</c> or <c>data:image\/png;base64,</c>).
+        /// </summary>
+        private static readonly Regex EMBEDDED_BASE64_IMAGE_REGEX = BuildEmbeddedBase64ImageRegex();
+
+        /// <summary>
         /// Scans a template JSON payload for unique managed picture handles while rejecting inline base64 image data URIs.
         /// </summary>
         /// <param name="jsonPayload">The raw template JSON payload to scan.</param>
@@ -76,12 +81,26 @@ internal static class TemplateJsonPictureScanner
         }
 
         /// <summary>
+        /// Builds the regular expression matching raw or JSON-escaped base64 image data URIs while permitting non-base64 inline SVG data URIs.
+        /// </summary>
+        private static Regex BuildEmbeddedBase64ImageRegex()
+        {
+                string rawPrefix = Regex.Escape(str: DomainConstants.EMBEDDED_BASE64_DATA_URI_MARKER);
+                string escapedPrefix = Regex.Escape(str: DomainConstants.ESCAPED_EMBEDDED_BASE64_DATA_URI_MARKER);
+
+                // Match data:image/<subtype>[;params]*;base64, in raw or JSON-escaped form without blocking URL-encoded inline SVGs (data:image/svg+xml;utf8,...).
+                string pattern = $"(?:{rawPrefix}|{escapedPrefix})[^\"'\\s,]*;base64,";
+                return new Regex(
+                        pattern: pattern,
+                        options: RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        /// <summary>
         /// Checks whether a JSON payload contains raw or JSON-escaped base64 image data URIs.
         /// </summary>
         private static bool ContainsEmbeddedBase64Image(string jsonPayload)
         {
-                return jsonPayload.Contains(value: DomainConstants.EMBEDDED_BASE64_DATA_URI_MARKER, comparisonType: StringComparison.OrdinalIgnoreCase)
-                        || jsonPayload.Contains(value: DomainConstants.ESCAPED_EMBEDDED_BASE64_DATA_URI_MARKER, comparisonType: StringComparison.OrdinalIgnoreCase);
+                return EMBEDDED_BASE64_IMAGE_REGEX.IsMatch(input: jsonPayload);
         }
 }
 

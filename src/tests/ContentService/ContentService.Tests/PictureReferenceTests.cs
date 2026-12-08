@@ -187,5 +187,21 @@ public sealed class PictureReferenceTests
                 // Act & Assert
                 Assert.Throws<DomainValidationException>(() => PictureReference.ExtractReferences(json));
         }
+
+        /// <summary>
+        /// Verifies that URL-encoded inline SVG data URIs (such as default sorting-game bin icons) are permitted.
+        /// </summary>
+        [Fact]
+        public void ExtractReferences_WhenUrlEncodedSvgDataUriPresent_DoesNotThrow()
+        {
+                // Arrange
+                string json = """{"src":"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3C%2Fsvg%3E"}""";
+
+                // Act
+                List<PictureReference> references = PictureReference.ExtractReferences(json);
+
+                // Assert
+                Assert.Empty(references);
+        }
 }
 
