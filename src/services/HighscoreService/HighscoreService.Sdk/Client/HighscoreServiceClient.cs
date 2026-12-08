@@ -185,7 +185,11 @@ namespace HighscoreService.Sdk.Client
                         {
                                 HttpRequestException => true,
                                 TaskCanceledException => true,
-                                HighscoreServiceApiException apiEx => (int)apiEx.StatusCode >= (int)HttpStatusCode.InternalServerError,
+                                // Also fail over to the local SQLite outbox on 401/403 (e.g. screen pending approval or secret rotating)
+                                // so guest gameplay never breaks and scores sync once the screen is approved.
+                                HighscoreServiceApiException apiEx =>
+                                        apiEx.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                                        || (int)apiEx.StatusCode >= (int)HttpStatusCode.InternalServerError,
                                 _ => false
                         };
                 }

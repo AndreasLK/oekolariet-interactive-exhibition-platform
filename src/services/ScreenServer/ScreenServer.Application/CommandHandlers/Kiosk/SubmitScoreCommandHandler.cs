@@ -1,6 +1,7 @@
 namespace ScreenServer.Application.CommandHandlers.Kiosk;
 
 using HighscoreService.Sdk.Client;
+using HighscoreService.Sdk.Exceptions;
 using HighscoreService.Sdk.Models.Highscores.Requests;
 using HighscoreService.Sdk.Models.Highscores.Responses;
 using Microsoft.Extensions.Options;
@@ -90,9 +91,31 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
                         RollingWindowHours: rollingWindowHours);
 
                 // HighscoreServiceClient routes Hub-first via Reverse Proxy and falls back to local Screen SQLite on outage.
-                HighscoreResponse recorded = await this._highscoreClient.RecordAsync(
-                        request: recordRequest,
-                        cancellationToken: cancellationToken);
+                HighscoreResponse? recorded;
+                try
+                {
+                        recorded = await this._highscoreClient.RecordAsync(
+                                request: recordRequest,
+                                cancellationToken: cancellationToken);
+                }
+                catch (Exception ex) when (ex is HighscoreServiceApiException or HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+                {
+                        // Never throw an unhandled 500 back to the kiosk at 0 s; degrade gracefully so the player still reaches the result screen.
+                        Dictionary<string, object?> fallbackState = new(comparer: StringComparer.Ordinal)
+                        {
+                                ["sanitizedPlayerName"] = sanitizedName ?? string.Empty,
+                                ["playerRank"] = null,
+                                ["lastSubmitStatus"] = "Score could not be saved",
+                                ["isOffline"] = true
+                        };
+
+                        return new HostCommandResponse(
+                                Succeeded: false,
+                                IsOffline: true,
+                                StateUpdates: fallbackState,
+                                DataSources: new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>(comparer: StringComparer.Ordinal),
+                                ErrorMessage: ex.Message);
+                }
 
                 // Refresh leaderboard immediately so DataSources reflects the guest's newly recorded score.
                 IReadOnlyList<IReadOnlyDictionary<string, object>> leaderboard = await this._leaderboardService.LoadLeaderboardAsync(
