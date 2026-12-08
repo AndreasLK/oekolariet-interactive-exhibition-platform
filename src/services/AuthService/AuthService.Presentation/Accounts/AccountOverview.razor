@@ -1,0 +1,236 @@
+@using System.Net
+@using AuthService.Client.Accounts
+@inject AccountApiClient AccountClient
+
+<Column Gap="1.5rem">
+
+    <Text Value="Brugeradministration"
+          Variant="TypographyVariant.H1" />
+
+    <Window Modifier="@(UIModifier.New.FillMaxWidth().Padding(24))">
+
+        @if (this._managingPermissions && this._selectedAccount is not null)
+        {
+            <AccountPermissions AccountId="@this._selectedAccount.Id"
+                                OnClose="@this.CompleteEditAsync" />
+        }
+        else if (this._editing)
+        {
+            <AccountEditor Account="@this._selectedAccount"
+                           OnSaved="@this.CompleteEditAsync"
+                           OnCancel="@this.CloseEditor" />
+        }
+        else
+        {
+            <Column Gap="1rem">
+
+                <Row Gap="1rem">
+
+                    <Text Value="Brugerkonti"
+                          Variant="TypographyVariant.H2" />
+
+                    <ActionButton Text="Opdater"
+                                  Variant="ActionButton.ButtonVariant.Outline"
+                                  IsLoading="@this._loading"
+                                  IsDisabled="@this._loading"
+                                  OnClick="@this.LoadAccountsAsync" />
+
+                    <ActionButton Text="Opret bruger"
+                                  Variant="ActionButton.ButtonVariant.Solid"
+                                  IsDisabled="@(this._loading
+                                          || this._errorMessage is not null)"
+                                  OnClick="@this.CreateAccount" />
+
+                </Row>
+
+                @if (this._loading)
+                {
+                    <p role="status">Henter brugerkonti...</p>
+                }
+                else if (this._errorMessage is not null)
+                {
+                    <p class="error-message" role="alert">
+                        @this._errorMessage
+                    </p>
+                }
+                else if (this._accounts.Count == 0)
+                {
+                    <p>Ingen brugerkonti fundet.</p>
+                }
+                else
+                {
+                    <div class="table-container">
+
+                        <table class="accounts-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Brugernavn</th>
+                                    <th>Rolle</th>
+                                    <th>Status</th>
+                                    <th>Rettigheder</th>
+                                    <th>Handlinger</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @foreach (AccountResponse account in this._accounts)
+                                {
+                                    <tr @key="account.Id">
+
+                                        <td>@account.Username</td>
+
+                                        <td>@account.Role</td>
+
+                                        <td>
+                                            <span class="@(account.IsActive
+                                                    ? "status-active"
+                                                    : "status-inactive")">
+                                                @(account.IsActive
+                                                        ? "Aktiv"
+                                                        : "Inaktiv")
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            @account.EffectivePermissions.Count
+                                        </td>
+
+                                        <td>
+                                            <Row Gap="0.5rem">
+
+                                                <ActionButton Text="Redigér"
+                                                              Variant="ActionButton.ButtonVariant.Outline"
+                                                              Size="ActionButton.ButtonSize.Small"
+                                                              OnClick="@(() => this.EditAccount(account))" />
+
+                                                <ActionButton Text="Rettigheder"
+                                                              Variant="ActionButton.ButtonVariant.Outline"
+                                                              Size="ActionButton.ButtonSize.Small"
+                                                              OnClick="@(() => this.ManagePermissions(account))" />
+
+                                            </Row>
+                                        </td>
+
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <p class="account-count">
+                        Antal brugerkonti: @this._accounts.Count
+                    </p>
+                }
+
+            </Column>
+        }
+
+    </Window>
+
+</Column>
+
+@code {
+    private IReadOnlyList<AccountResponse> _accounts = [];
+
+    private AccountResponse? _selectedAccount;
+
+    private bool _editing;
+    private bool _managingPermissions;
+    private bool _loading;
+
+    private string? _errorMessage;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await this.LoadAccountsAsync();
+    }
+
+
+    private void CreateAccount()
+    {
+        this._selectedAccount = null;
+        this._editing = true;
+    }
+
+
+    private void EditAccount(AccountResponse account)
+    {
+        this._selectedAccount = account;
+        this._editing = true;
+    }
+
+
+    private void ManagePermissions(AccountResponse account)
+    {
+        // Keep permission administration separate from account editing.
+        this._selectedAccount = account;
+        this._managingPermissions = true;
+    }
+
+
+    private void CloseEditor()
+    {
+        this._selectedAccount = null;
+        this._editing = false;
+        this._managingPermissions = false;
+    }
+
+
+    private async Task CompleteEditAsync()
+    {
+        this.CloseEditor();
+
+        // Reload authoritative account state from the API.
+        await this.LoadAccountsAsync();
+    }
+
+
+    private async Task LoadAccountsAsync()
+    {
+        if (this._loading)
+        {
+            return;
+        }
+
+        this._loading = true;
+        this._errorMessage = null;
+
+        try
+        {
+            this._accounts = await this.AccountClient.ListAsync();
+        }
+        catch (HttpRequestException exception)
+        {
+            this._accounts = [];
+
+            this._errorMessage = exception.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized =>
+                        "Din session er udløbet.",
+
+                HttpStatusCode.Forbidden =>
+                        "Du har ikke adgang til brugeradministration.",
+
+                HttpStatusCode.ServiceUnavailable =>
+                        "Servicen er midlertidigt optaget. Prøv igen.",
+
+                _ => "Brugerkonti kunne ikke hentes."
+            };
+        }
+        catch (Exception)
+        {
+            this._accounts = [];
+            this._errorMessage = "Der opstod en uventet fejl.";
+        }
+        finally
+        {
+            this._loading = false;
+        }
+    }
+}

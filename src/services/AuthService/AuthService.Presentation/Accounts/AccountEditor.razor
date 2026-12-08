@@ -1,0 +1,312 @@
+@using System.Net
+@using AuthService.Client.Accounts
+@inject AccountApiClient AccountClient
+
+@if (this._resettingPassword && this.Account is not null)
+{
+    <PasswordReset Account="@this.Account"
+                   OnSaved="@this.OnSaved"
+                   OnCancel="@this.ClosePasswordReset" />
+}
+else
+{
+    <Column Gap="1rem">
+
+        <Text Value="@(this.Account is null
+                ? "Opret brugerkonto"
+                : "Redigér brugerkonto")"
+              Variant="TypographyVariant.H2" />
+
+        <form @onsubmit="this.SaveAsync"
+              @onsubmit:preventDefault="true">
+
+            <Column Gap="1rem">
+
+                <label for="account-username">Brugernavn</label>
+
+                <small>
+                    Brug bogstaver (A-Z, a-z), tal eller tegnene
+                    bindestreg, punktum, underscore, @@ og +.
+                    Undgå mellemrum, æ, ø og å.
+                </small>
+
+                <input id="account-username"
+                       class="account-input"
+                       @bind="this._username"
+                       disabled="@this._busy"
+                       required />
+
+                <label for="account-role">Rolle</label>
+
+                <select id="account-role"
+                        class="account-input"
+                        @bind="this._role"
+                        disabled="@this._busy">
+
+                    <option value="Administrator">Administrator</option>
+                    <option value="Staff">Medarbejder</option>
+                    <option value="LimitedStaff">Begrænset medarbejder</option>
+
+                </select>
+
+                @if (this.Account is null)
+                {
+                    <label for="account-password">Adgangskode</label>
+
+                    <input id="account-password"
+                           class="account-input"
+                           type="password"
+                           autocomplete="new-password"
+                           @bind="this._password"
+                           disabled="@this._busy"
+                           required />
+
+                    <PasswordRequirements />
+
+                    <label for="confirm-password">
+                        Gentag adgangskode
+                    </label>
+
+                    <input id="confirm-password"
+                           class="account-input"
+                           type="password"
+                           autocomplete="new-password"
+                           @bind="this._confirmation"
+                           disabled="@this._busy"
+                           required />
+                }
+                else
+                {
+                    <label>
+                        <input type="checkbox"
+                               @bind="this._isActive"
+                               disabled="@this._busy" />
+
+                        Aktiv brugerkonto
+                    </label>
+
+                    <p>
+                        En ændring af rollen nulstiller individuelle
+                        rettighedstilpasninger.
+                    </p>
+                }
+
+                <ActionButton Text="Gem"
+                              Type="ActionButton.ButtonType.Submit"
+                              Variant="ActionButton.ButtonVariant.Solid"
+                              IsLoading="@this._busy"
+                              IsDisabled="@this._busy" />
+
+            </Column>
+
+        </form>
+
+        @if (this._errorMessage is not null)
+        {
+            <p class="error-message" role="alert">
+                @this._errorMessage
+            </p>
+        }
+
+        <Row Gap="1rem">
+
+            <ActionButton Text="Annuller"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          IsDisabled="@this._busy"
+                          OnClick="@this.CancelAsync" />
+
+            @if (this.Account is not null && !this._confirmDelete)
+            {
+                <ActionButton Text="Nulstil adgangskode"
+                              Variant="ActionButton.ButtonVariant.Outline"
+                              IsDisabled="@this._busy"
+                              OnClick="@this.OpenPasswordReset" />
+
+                <ActionButton Text="Slet konto"
+                              Variant="ActionButton.ButtonVariant.Outline"
+                              IsDisabled="@this._busy"
+                              OnClick="@this.RequestDelete" />
+            }
+
+        </Row>
+
+        @if (this._confirmDelete && this.Account is not null)
+        {
+            <p class="error-message">
+                Er du sikker på, at du vil slette @this.Account.Username?
+            </p>
+
+            <ActionButton Text="Bekræft sletning"
+                          IsDisabled="@this._busy"
+                          IsLoading="@this._busy"
+                          OnClick="@this.DeleteAsync" />
+        }
+
+    </Column>
+}
+
+@code {
+    [Parameter]
+    public AccountResponse? Account { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+
+    private string _username = string.Empty;
+
+    // Staff is the default role for newly created accounts.
+    private string _role = "Staff";
+
+    private string _password = string.Empty;
+    private string _confirmation = string.Empty;
+
+    private bool _isActive = true;
+    private bool _busy;
+    private bool _confirmDelete;
+    private bool _resettingPassword;
+
+    private string? _errorMessage;
+
+
+    protected override void OnInitialized()
+    {
+        if (this.Account is not null)
+        {
+            this._username = this.Account.Username;
+            this._role = this.Account.Role;
+            this._isActive = this.Account.IsActive;
+        }
+    }
+
+
+    private async Task SaveAsync()
+    {
+        if (this._busy)
+        {
+            return;
+        }
+
+        this._errorMessage = null;
+
+        if (this.Account is null
+                && this._password != this._confirmation)
+        {
+            this._errorMessage = "Adgangskoderne er ikke ens.";
+            return;
+        }
+
+        this._busy = true;
+
+        try
+        {
+            if (this.Account is null)
+            {
+                await this.AccountClient.CreateAsync(
+                        username: this._username,
+                        password: this._password,
+                        role: this._role);
+            }
+            else
+            {
+                await this.AccountClient.UpdateAsync(
+                        id: this.Account.Id,
+                        username: this._username,
+                        role: this._role,
+                        isActive: this._isActive);
+            }
+
+            // Reload authoritative account state from the API.
+            await this.OnSaved.InvokeAsync();
+        }
+        catch (HttpRequestException exception)
+        {
+            this._errorMessage = GetErrorMessage(exception);
+        }
+        catch (Exception)
+        {
+            this._errorMessage = "Handlingen kunne ikke gennemføres.";
+        }
+        finally
+        {
+            // Do not retain passwords after submission.
+            this._password = string.Empty;
+            this._confirmation = string.Empty;
+            this._busy = false;
+        }
+    }
+
+
+    private void OpenPasswordReset()
+    {
+        // Password reset is handled by a dedicated component.
+        this._errorMessage = null;
+        this._confirmDelete = false;
+        this._resettingPassword = true;
+    }
+
+
+    private void ClosePasswordReset()
+    {
+        this._resettingPassword = false;
+    }
+
+
+    private void RequestDelete()
+    {
+        this._confirmDelete = true;
+        this._errorMessage = null;
+    }
+
+
+    private async Task DeleteAsync()
+    {
+        if (this.Account is null
+                || !this._confirmDelete
+                || this._busy)
+        {
+            return;
+        }
+
+        this._busy = true;
+        this._errorMessage = null;
+
+        try
+        {
+            await this.AccountClient.DeleteAsync(
+                    id: this.Account.Id);
+
+            await this.OnSaved.InvokeAsync();
+        }
+        catch (HttpRequestException exception)
+        {
+            this._errorMessage = GetErrorMessage(exception);
+        }
+        catch (Exception)
+        {
+            this._errorMessage = "Kontoen kunne ikke slettes.";
+        }
+        finally
+        {
+            this._busy = false;
+            this._confirmDelete = false;
+        }
+    }
+
+
+    private Task CancelAsync()
+    {
+        return this.OnCancel.InvokeAsync();
+    }
+
+
+    private static string GetErrorMessage(
+            HttpRequestException exception)
+    {
+        return AccountErrorMessages.FromException(
+                exception: exception);
+    }
+}

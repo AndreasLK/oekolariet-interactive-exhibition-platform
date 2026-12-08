@@ -9,7 +9,9 @@ COPY ["src/services/AuthService/AuthService.API/AuthService.API.csproj", "src/se
 COPY ["src/services/AuthService/AuthService.Application/AuthService.Application.csproj", "src/services/AuthService/AuthService.Application/"]
 COPY ["src/services/AuthService/AuthService.Domain/AuthService.Domain.csproj", "src/services/AuthService/AuthService.Domain/"]
 COPY ["src/services/AuthService/AuthService.Infrastructure/AuthService.Infrastructure.csproj", "src/services/AuthService/AuthService.Infrastructure/"]
+COPY ["src/services/AuthService/AuthService.Client/AuthService.Client.csproj", "src/services/AuthService/AuthService.Client/"]
 
+COPY ["src/services/AuthService/AuthService.Presentation/AuthService.Presentation.csproj", "src/services/AuthService/AuthService.Presentation/"]
 RUN dotnet restore "src/services/AuthService/AuthService.API/AuthService.API.csproj"
 
 # Copy source code and publish the application.
