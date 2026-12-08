@@ -13,6 +13,7 @@ using ScreenServer.Application.Options;
 using ScreenServer.Application.Services;
 using ScreenServer.Facade.Dtos;
 using ScreenServer.Infrastructure.Highscore;
+using ScreenServer.Tests.TestDoubles;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 /// <summary>
@@ -69,6 +70,7 @@ public sealed class HighscoreFailoverAndSanitizerTests
                         hubTimeoutSeconds: 3);
 
                 LeaderboardQueryService leaderboardService = new(highscoreClient: sdkClient);
+                StubLocalPackageStore packageStore = new();
                 IKioskCommandHandler[] handlers =
                 [
                         new SubmitScoreCommandHandler(
@@ -80,10 +82,12 @@ public sealed class HighscoreFailoverAndSanitizerTests
                         new FetchLeaderboardCommandHandler(
                                 leaderboardService: leaderboardService,
                                 connectivityState: connectivityState,
+                                packageStore: packageStore,
                                 options: options),
                         new FetchStatsCommandHandler(
                                 highscoreClient: sdkClient,
                                 connectivityState: connectivityState,
+                                packageStore: packageStore,
                                 options: options,
                                 logger: NullLogger<FetchStatsCommandHandler>.Instance)
                 ];
