@@ -83,12 +83,15 @@ internal static class TemplateJsonPictureScanner
         /// <summary>
         /// Builds the regular expression matching raw or JSON-escaped base64 image data URIs while permitting non-base64 inline SVG data URIs.
         /// </summary>
+        /// <returns>A compiled, case-insensitive <see cref="Regex"/> detecting embedded base64 image data URIs.</returns>
         private static Regex BuildEmbeddedBase64ImageRegex()
         {
                 string rawPrefix = Regex.Escape(str: DomainConstants.EMBEDDED_BASE64_DATA_URI_MARKER);
                 string escapedPrefix = Regex.Escape(str: DomainConstants.ESCAPED_EMBEDDED_BASE64_DATA_URI_MARKER);
 
-                // Match data:image/<subtype>[;params]*;base64, in raw or JSON-escaped form without blocking URL-encoded inline SVGs (data:image/svg+xml;utf8,...).
+                // Match data:image/<subtype>[;params]*;base64, in both raw and JSON-escaped (data:image\/) forms.
+                // Requiring ';base64,' blocks bloated inline binary blobs while permitting tiny URL-encoded inline SVGs
+                // (data:image/svg+xml;utf8,...) emitted by EditorService's DefaultBinSvgUriBuilder.
                 string pattern = $"(?:{rawPrefix}|{escapedPrefix})[^\"'\\s,]*;base64,";
                 return new Regex(
                         pattern: pattern,
@@ -98,6 +101,8 @@ internal static class TemplateJsonPictureScanner
         /// <summary>
         /// Checks whether a JSON payload contains raw or JSON-escaped base64 image data URIs.
         /// </summary>
+        /// <param name="jsonPayload">The raw JSON string to inspect.</param>
+        /// <returns><see langword="true"/> when an embedded base64 image data URI is found; otherwise <see langword="false"/>.</returns>
         private static bool ContainsEmbeddedBase64Image(string jsonPayload)
         {
                 return EMBEDDED_BASE64_IMAGE_REGEX.IsMatch(input: jsonPayload);

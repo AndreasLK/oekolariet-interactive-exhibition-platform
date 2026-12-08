@@ -58,7 +58,10 @@ public sealed class PackageIntegrityVerifierTests
                 Assert.Equal(expected: expectedContentServiceChecksum, actual: actualChecksum);
         }
 
-        // Mirrors ContentService's PublishBundleChecksumCalculator directly to guard against separator drift.
+        /// <summary>
+        /// Independently computes the exact canonical bundle checksum emitted by ContentService's
+        /// <c>PublishBundleChecksumCalculator</c> to guard against cross-service protocol drift.
+        /// </summary>
         private static string ComputeExpectedContentServiceChecksum(
                 string? templateSchemaJson,
                 string implementationJson,
@@ -68,6 +71,7 @@ public sealed class PackageIntegrityVerifierTests
         {
                 using IncrementalHash sha256 = IncrementalHash.CreateHash(hashAlgorithm: HashAlgorithmName.SHA256);
 
+                // ContentService length-prefixes template schema, implementation JSON, and each "{node}:{guid}:{sha256}" asset record.
                 AppendLengthPrefixed(sha256: sha256, value: templateSchemaJson ?? string.Empty);
                 AppendLengthPrefixed(sha256: sha256, value: implementationJson);
                 AppendLengthPrefixed(sha256: sha256, value: $"{storageNodeId}:{imageId:D}:{sha256Hash}");
@@ -75,8 +79,12 @@ public sealed class PackageIntegrityVerifierTests
                 return Convert.ToHexStringLower(inArray: sha256.GetHashAndReset());
         }
 
+        /// <summary>
+        /// Writes a 4-byte big-endian UTF-8 byte length header followed by the UTF-8 bytes into <paramref name="sha256"/>.
+        /// </summary>
         private static void AppendLengthPrefixed(IncrementalHash sha256, string value)
         {
+                // Big-endian length framing matches BinaryPrimitives.WriteInt32BigEndian in both ContentService and ScreenServer.
                 byte[] utf8 = Encoding.UTF8.GetBytes(s: value);
                 byte[] lengthPrefix = new byte[LENGTH_PREFIX_BYTES];
                 BinaryPrimitives.WriteInt32BigEndian(destination: lengthPrefix, value: utf8.Length);
