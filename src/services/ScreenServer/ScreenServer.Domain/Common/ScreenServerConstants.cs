@@ -61,9 +61,9 @@ public static class ScreenServerConstants
         public const string LOCAL_ASSET_ROUTE_PREFIX = "/api/screen/assets/";
 
         /// <summary>
-        /// Separator used inside canonical publish-bundle checksum asset records.
+        /// Separator used inside canonical publish-bundle checksum asset records (must match ContentService's <c>:</c>).
         /// </summary>
-        public const char CHECKSUM_FIELD_SEPARATOR = '|';
+        public const char CHECKSUM_FIELD_SEPARATOR = ':';
 
         /// <summary>
         /// Command type emitted by Screen Manager for UI bundle updates.
