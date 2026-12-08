@@ -21,6 +21,9 @@ namespace EditorService.Presentation.Pages.Editor
                 // Is ContentService's upload box open?
                 private bool _isUploadOpen;
 
+                // Bumped after an upload completes so the inline image quick-picker reloads its thumbnails.
+                private int _imageSuggestionsVersion;
+
                 /// <summary>A quick choice was clicked in the settings: save it right away.</summary>
                 private async Task HandleImageChosenAsync((Guid TargetId, Guid ImageId) choice)
                 {
@@ -75,6 +78,9 @@ namespace EditorService.Presentation.Pages.Editor
                         {
                                 return;
                         }
+
+                        // Bump version so the side panel's inline quick-picker reloads the newly uploaded images.
+                        this._imageSuggestionsVersion++;
 
                         // Several files can be uploaded at once; the first one is used.
                         await this.SaveImageOnTargetAsync(imageId: uploaded[0].Id);

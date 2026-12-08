@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
 using EditorService.Api.ExceptionHandling;
+using EditorService.Api.Middleware;
 using EditorService.Application.DependencyInjection;
 using EditorService.Infrastructure.DependencyInjection;
 using EditorService.Infrastructure.Persistence;
@@ -164,6 +165,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseBlazorFrameworkFiles();
+// Must run before UseStaticFiles so /appsettings.json resolves from server config or appsettings.{Environment}.json.
+app.UseMiddleware<BlazorClientSettingsMiddleware>();
 app.UseStaticFiles();
 
 app.UseAuthorization();

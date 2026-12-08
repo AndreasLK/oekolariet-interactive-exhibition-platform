@@ -18,6 +18,9 @@ builder.AddDotnetProject("editor", "../../services/EditorService/EditorService.A
         .WithReference(screenManager)
         .WithReference(highscore);
 
+// The editor's web page (Blazor). It reads the Api address from its own wwwroot/appsettings.json.
+builder.AddDotnetProject("editor-ui", "../../services/EditorService/EditorService.Presentation/EditorService.Presentation.csproj");
+
 builder.AddDotnetProject("screenserver", "../../services/ScreenServer/ScreenServer.Api/ScreenServer.Api.csproj")
         .WithReference(screenManager);
 
