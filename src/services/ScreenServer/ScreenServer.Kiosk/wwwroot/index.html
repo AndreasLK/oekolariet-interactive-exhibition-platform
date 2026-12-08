@@ -19,6 +19,7 @@
                 }
 
                 #app,
+                #app .kiosk-viewport,
                 #app .ui-scaffold,
                 #app .scaffold-content,
                 #app .ui-kiosk-shell {
@@ -33,17 +34,9 @@
                         justify-content: center;
                 }
 
-                /* Fit the aspect-ratio game frame inside both 100vw and 100vh so ultrawide monitors never push the bottom off-screen. */
-                #app .ui-aspect-frame[style*="16 / 9"],
-                #app .ui-aspect-frame[style*="16/9"] {
-                        width: min(100vw, calc(100vh * 16 / 9));
-                        max-height: 100vh;
-                        margin: auto;
-                }
-
-                #app .ui-aspect-frame[style*="9 / 16"],
-                #app .ui-aspect-frame[style*="9/16"] {
-                        width: min(100vw, calc(100vh * 9 / 16));
+                /* Dynamically fit any aspect-ratio game frame inside both 100vw and 100vh using --frame-w / --frame-h. */
+                #app .ui-aspect-frame {
+                        width: min(100vw, calc(100vh * var(--frame-w, 16) / var(--frame-h, 9)));
                         max-height: 100vh;
                         margin: auto;
                 }
