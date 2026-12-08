@@ -14,9 +14,24 @@ namespace EditorService.Api.Middleware
         /// </remarks>
         public sealed class BlazorClientSettingsMiddleware
         {
+                /// <summary>
+                /// Root request path fetched by Blazor WebAssembly during startup to load client configuration.
+                /// </summary>
                 private const string APPSETTINGS_REQUEST_PATH = "/appsettings.json";
+
+                /// <summary>
+                /// Configuration key read from server settings or environment variables (<c>ContentService__BaseAddress</c>).
+                /// </summary>
                 private const string CONTENT_SERVICE_BASE_ADDRESS_KEY = "ContentService:BaseAddress";
+
+                /// <summary>
+                /// Content-Type header applied to dynamically served client configuration responses.
+                /// </summary>
                 private const string JSON_CONTENT_TYPE = "application/json; charset=utf-8";
+
+                /// <summary>
+                /// Cache-Control directive preventing browsers or reverse proxies from serving stale environment URLs after deploys.
+                /// </summary>
                 private const string NO_STORE_CACHE_CONTROL = "no-store";
 
                 private readonly RequestDelegate _next;
@@ -26,6 +41,9 @@ namespace EditorService.Api.Middleware
                 /// <summary>
                 /// Initializes a new instance of the <see cref="BlazorClientSettingsMiddleware"/> class.
                 /// </summary>
+                /// <param name="next">The next middleware delegate in the ASP.NET Core request pipeline.</param>
+                /// <param name="configuration">Server configuration providing optional runtime overrides.</param>
+                /// <param name="environment">Hosting environment supplying the active environment name and <c>wwwroot</c> file provider.</param>
                 public BlazorClientSettingsMiddleware(
                         RequestDelegate next,
                         IConfiguration configuration,
@@ -37,18 +55,20 @@ namespace EditorService.Api.Middleware
                 }
 
                 /// <summary>
-                /// Intercepts <c>GET /appsettings.json</c> to return the active environment's client settings.
+                /// Intercepts <c>GET</c> and <c>HEAD</c> requests to <c>/appsettings.json</c> and returns the active environment's client settings.
                 /// </summary>
+                /// <param name="context">The current HTTP request context.</param>
+                /// <returns>A task representing the asynchronous middleware execution.</returns>
                 public async Task InvokeAsync(HttpContext context)
                 {
-                        // Only intercept GET/HEAD requests for the Blazor client's root appsettings.json.
+                        // Pass all non-appsettings requests straight through with zero overhead.
                         if (!this.IsClientAppSettingsRequest(request: context.Request))
                         {
                                 await this._next(context: context);
                                 return;
                         }
 
-                        // Priority 1: Explicit server configuration override (e.g. ContentService__BaseAddress in Docker).
+                        // Priority 1: Explicit server configuration override (e.g. ContentService__BaseAddress in Docker Compose).
                         string? configuredBaseAddress = this._configuration[key: CONTENT_SERVICE_BASE_ADDRESS_KEY];
                         if (!string.IsNullOrWhiteSpace(value: configuredBaseAddress))
                         {
@@ -56,7 +76,7 @@ namespace EditorService.Api.Middleware
                                 return;
                         }
 
-                        // Priority 2: Environment-specific wwwroot file (e.g. appsettings.Staging.json).
+                        // Priority 2: Environment-specific wwwroot file (e.g. appsettings.Staging.json when ASPNETCORE_ENVIRONMENT=Staging).
                         string environmentFileName = $"appsettings.{this._environment.EnvironmentName}.json";
                         IFileInfo environmentFile = this._environment.WebRootFileProvider.GetFileInfo(subpath: environmentFileName);
                         if (environmentFile.Exists)
@@ -65,24 +85,31 @@ namespace EditorService.Api.Middleware
                                 return;
                         }
 
-                        // Priority 3: Fall through to UseStaticFiles for the default wwwroot/appsettings.json.
+                        // Priority 3: Fall through to UseStaticFiles for the default wwwroot/appsettings.json (Production).
                         await this._next(context: context);
                 }
 
                 /// <summary>
-                /// Returns true when the incoming request is a GET or HEAD for <c>/appsettings.json</c>.
+                /// Determines whether the incoming request is a <c>GET</c> or <c>HEAD</c> for <c>/appsettings.json</c>.
                 /// </summary>
+                /// <param name="request">The incoming HTTP request.</param>
+                /// <returns><see langword="true"/> if this middleware should handle the request; otherwise <see langword="false"/>.</returns>
                 private bool IsClientAppSettingsRequest(HttpRequest request)
                 {
+                        // Allow HEAD in addition to GET so health/curl header probes see the same metadata as browser fetches.
                         bool isReadMethod = HttpMethods.IsGet(method: request.Method) || HttpMethods.IsHead(method: request.Method);
                         return isReadMethod && request.Path.Equals(other: APPSETTINGS_REQUEST_PATH, comparisonType: StringComparison.OrdinalIgnoreCase);
                 }
 
                 /// <summary>
-                /// Serializes server-configured client settings as JSON with no-store caching.
+                /// Serializes server-configured client settings as JSON with <c>no-store</c> caching.
                 /// </summary>
+                /// <param name="context">The current HTTP context.</param>
+                /// <param name="contentServiceBaseAddress">The configured ContentService base URL.</param>
+                /// <returns>A task representing the asynchronous response write.</returns>
                 private async Task WriteConfiguredSettingsAsync(HttpContext context, string contentServiceBaseAddress)
                 {
+                        // Disable caching so browser clients immediately pick up updated base addresses after container restarts.
                         context.Response.ContentType = JSON_CONTENT_TYPE;
                         context.Response.Headers.CacheControl = NO_STORE_CACHE_CONTROL;
 
@@ -94,7 +121,7 @@ namespace EditorService.Api.Middleware
                                 }
                         };
 
-                        // Avoid writing a body on HEAD requests.
+                        // Respect HTTP semantics by omitting the response body on HEAD requests.
                         if (HttpMethods.IsHead(method: context.Request.Method))
                         {
                                 return;
@@ -107,13 +134,18 @@ namespace EditorService.Api.Middleware
                 }
 
                 /// <summary>
-                /// Streams an environment-specific appsettings file from <c>wwwroot</c> with no-store caching.
+                /// Streams an environment-specific <c>appsettings.{Environment}.json</c> file from <c>wwwroot</c> with <c>no-store</c> caching.
                 /// </summary>
+                /// <param name="context">The current HTTP context.</param>
+                /// <param name="file">The resolved static file metadata from <c>wwwroot</c>.</param>
+                /// <returns>A task representing the asynchronous file stream copy.</returns>
                 private async Task WriteStaticSettingsFileAsync(HttpContext context, IFileInfo file)
                 {
+                        // Disable caching so switching ASPNETCORE_ENVIRONMENT never serves a cached file from another environment.
                         context.Response.ContentType = JSON_CONTENT_TYPE;
                         context.Response.Headers.CacheControl = NO_STORE_CACHE_CONTROL;
 
+                        // Respect HTTP semantics by omitting the response body on HEAD requests.
                         if (HttpMethods.IsHead(method: context.Request.Method))
                         {
                                 return;

@@ -135,6 +135,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseBlazorFrameworkFiles();
+// Must run before UseStaticFiles so /appsettings.json resolves from server config or appsettings.{Environment}.json.
 app.UseMiddleware<BlazorClientSettingsMiddleware>();
 app.UseStaticFiles();
 
