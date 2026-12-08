@@ -7,15 +7,38 @@
         <base href="/" />
         <link rel="stylesheet" href="_content/ALKsPersonalUI/personal-ui.css" />
         <style>
-                /* Remove default browser body margin/padding so the kiosk display fills the viewport without an outer border. */
+                /* Lock the kiosk viewport to 100vw x 100vh so wide or tall monitors letterbox cleanly without vertical scrollbars or clipping. */
                 html, body {
                         margin: 0;
                         padding: 0;
                         width: 100%;
-                        min-height: 100vh;
+                        height: 100vh;
                         box-sizing: border-box;
-                        overflow-x: hidden;
+                        overflow: hidden;
                         overscroll-behavior: none;
+                }
+
+                #app,
+                #app .kiosk-viewport,
+                #app .ui-scaffold,
+                #app .scaffold-content,
+                #app .ui-kiosk-shell {
+                        width: 100%;
+                        height: 100vh;
+                        min-height: 0;
+                        overflow: hidden;
+                }
+
+                #app .ui-kiosk-shell {
+                        align-items: center;
+                        justify-content: center;
+                }
+
+                /* Dynamically fit any aspect-ratio game frame inside both 100vw and 100vh using --frame-w / --frame-h. */
+                #app .ui-aspect-frame {
+                        width: min(100vw, calc(100vh * var(--frame-w, 16) / var(--frame-h, 9)));
+                        max-height: 100vh;
+                        margin: auto;
                 }
         </style>
 </head>

@@ -46,6 +46,7 @@ namespace EditorService.Presentation.Pages.Preview
 
                 // The screen document. Null while it is being built.
                 private string? _documentJson;
+                private string _aspectStyle = PreviewAspectRatioReader.BuildCssVariables(documentJson: null);
 
 
                 /// <inheritdoc />
@@ -55,6 +56,7 @@ namespace EditorService.Presentation.Pages.Preview
                         {
                                 GamePreviewResponse preview = await this.Api.GetGamePreviewAsync(gameId: this.GameId);
                                 this._documentJson = preview.DocumentJson;
+                                this._aspectStyle = PreviewAspectRatioReader.BuildCssVariables(documentJson: this._documentJson);
                         }
                         catch (EditorApiException)
                         {

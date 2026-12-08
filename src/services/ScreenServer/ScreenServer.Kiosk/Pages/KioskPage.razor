@@ -10,13 +10,15 @@
 }
 else
 {
-        <JsonUiRenderer
-                @ref="this._renderer"
-                Json="@this._activeJson"
-                IsOffline="@this._isOffline"
-                DataSources="@this._dataSources"
-                ImageResolver="KioskImageReferenceResolver.Resolve"
-                OnHostCommand="this.HandleHostCommandAsync" />
+        <div class="kiosk-viewport" style="@this._aspectStyle">
+                <JsonUiRenderer
+                        @ref="this._renderer"
+                        Json="@this._activeJson"
+                        IsOffline="@this._isOffline"
+                        DataSources="@this._dataSources"
+                        ImageResolver="KioskImageReferenceResolver.Resolve"
+                        OnHostCommand="this.HandleHostCommandAsync" />
+        </div>
 }
 
 @code {
@@ -44,6 +46,7 @@ else
 
         private JsonUiRenderer? _renderer;
         private string? _activeJson;
+        private string _aspectStyle = KioskAspectRatioReader.BuildCssVariables(documentJson: null);
         private long _activeVersion;
         private long _hydratedVersion;
         private bool _isOffline;
@@ -103,8 +106,9 @@ else
                         this._dataSources.Clear();
                 }
 
-                // Store the rewritten JSON (with /api/screen/assets/* URLs) and its monotonic SequenceVersion.
+                // Store the rewritten JSON (with /api/screen/assets/* URLs), its aspect-ratio CSS variables, and its monotonic SequenceVersion.
                 this._activeJson = snapshot.ResolvedImplementationJson;
+                this._aspectStyle = KioskAspectRatioReader.BuildCssVariables(documentJson: this._activeJson);
                 this._activeVersion = snapshot.Package.SequenceVersion;
         }
 
