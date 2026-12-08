@@ -1,8 +1,8 @@
 services:
   highscore-screen:
     build:
-      context: ../HighscoreService
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: src/services/HighscoreService/Dockerfile
     container_name: ${HIGHSCORE_CONTAINER_NAME:-oekolariet-highscore-screen}
     environment:
       - APP_DLL=screen/HighscoreService.Screen.Api.dll
