@@ -82,7 +82,8 @@ namespace HighscoreService.Application.Options
                 public int SyncBatchSize { get; set; } = 100;
 
                 /// <summary>
-                /// Gets or sets the optional file path where this screen persists its auto-generated identity credential.
+                /// Gets or sets the optional file path to the shared <c>ScreenManagerService</c> identity credential
+                /// (<c>screen-manager-identity.json</c>) provisioned by <c>ScreenServer</c>.
                 /// </summary>
                 public string? IdentityFilePath { get; set; }
         }
