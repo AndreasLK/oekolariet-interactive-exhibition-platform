@@ -13,7 +13,7 @@ using OpenTelemetry.Trace;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-WebApplication app = builder.Build();
+
 
 // OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
 // Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
@@ -57,7 +57,7 @@ builder.Services.AddHubAuthenticationAndAuthorization(builder.Configuration);
 builder.Services.AddHighscoreHubApplication();
 builder.Services.AddHighscoreHubInfrastructure(builder.Configuration);
 
-
+WebApplication app = builder.Build();
 
 using (IServiceScope scope = app.Services.CreateScope())
 {
