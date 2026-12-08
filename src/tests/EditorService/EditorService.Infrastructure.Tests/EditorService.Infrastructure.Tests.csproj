@@ -20,7 +20,7 @@
                 <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
                 <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
                 <!-- Only for the contract test: proves the screen can read the JSON we build. -->
-                <PackageReference Include="ALKsPersonalUI" Version="3.4.1" />
+                <PackageReference Include="ALKsPersonalUI" Version="3.4.3" />
         </ItemGroup>
 
         <ItemGroup>
