@@ -21,6 +21,7 @@
                 <ProjectReference Include="..\HighscoreService.Application\HighscoreService.Application.csproj" />
                 <ProjectReference Include="..\HighscoreService.Hub.Infrastructure\HighscoreService.Hub.Infrastructure.csproj" />
                 <ProjectReference Include="..\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />
+                <ProjectReference Include="..\..\ScreenManagerService\ScreenManagerService.Sdk\ScreenManagerService.Sdk.csproj" />
         </ItemGroup>
 
 </Project>
