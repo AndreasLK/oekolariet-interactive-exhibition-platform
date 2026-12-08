@@ -18,11 +18,12 @@ services:
       - ScreenSync__StaticPeerBaseUrls__0=${STATIC_PEER_URL_0:-}
       - ScreenSync__StaticPeerBaseUrls__1=${STATIC_PEER_URL_1:-}
       - ScreenSync__SyncIntervalSeconds=${HIGHSCORE_SYNC_INTERVAL_SECONDS:-15}
-      - ScreenSync__IdentityFilePath=/app/data/screen-identity.json
+      - ScreenSync__IdentityFilePath=/app/screen-identity/screen-manager-identity.json
     ports:
       - "${HIGHSCORE_SCREEN_PORT:-5281}:${HIGHSCORE_SCREEN_PORT:-5281}"
     volumes:
       - highscore-screen-data:/app/data
+      - screen-server-data:/app/screen-identity:ro
     restart: unless-stopped
 
   screen-server:
