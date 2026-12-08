@@ -19,17 +19,9 @@
                 justify-content: center;
         }
 
-        /* Constrain the preview frame to fit within the remaining viewport height so /preview never overflows vertically. */
-        .preview-screen ::deep .ui-aspect-frame[style*="16 / 9"],
-        .preview-screen ::deep .ui-aspect-frame[style*="16/9"] {
-                width: min(100%, calc((100vh - 180px) * 16 / 9));
-                max-height: calc(100vh - 180px);
-                margin: auto;
-        }
-
-        .preview-screen ::deep .ui-aspect-frame[style*="9 / 16"],
-        .preview-screen ::deep .ui-aspect-frame[style*="9/16"] {
-                width: min(100%, calc((100vh - 180px) * 9 / 16));
+        /* Dynamically constrain any preview aspect-ratio frame to fit within the remaining viewport height. */
+        .preview-screen ::deep .ui-aspect-frame {
+                width: min(100%, calc((100vh - 180px) * var(--frame-w, 16) / var(--frame-h, 9)));
                 max-height: calc(100vh - 180px);
                 margin: auto;
         }
