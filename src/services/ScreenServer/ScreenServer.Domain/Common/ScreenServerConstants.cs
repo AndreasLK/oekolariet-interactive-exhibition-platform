@@ -61,9 +61,11 @@ public static class ScreenServerConstants
         public const string LOCAL_ASSET_ROUTE_PREFIX = "/api/screen/assets/";
 
         /// <summary>
-        /// Separator used inside canonical publish-bundle checksum asset records.
+        /// Separator used inside canonical publish-bundle checksum asset records (<c>{node}:{guid}:{sha256}</c>).
         /// </summary>
-        public const char CHECKSUM_FIELD_SEPARATOR = '|';
+        // Must stay strictly identical to ContentService.Application.Common.ApplicationConstants.CHECKSUM_FIELD_SEPARATOR (':')
+        // so kiosk PackageIntegrityVerifier computes the exact same SHA-256 digest as ContentService's PublishBundleChecksumCalculator.
+        public const char CHECKSUM_FIELD_SEPARATOR = ':';
 
         /// <summary>
         /// Command type emitted by Screen Manager for UI bundle updates.
