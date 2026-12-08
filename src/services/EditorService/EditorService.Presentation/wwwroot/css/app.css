@@ -87,3 +87,11 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+/* ALKsPersonalUI sets overscroll-behavior: none on html and body for kiosks, where the screen must never scroll.
+   That also stops the mouse wheel in the editor, which is a normal web page, so the editor turns it back on.
+   :root is more specific than html, so this wins even though the library's style is added after app.css. */
+:root,
+:root > body {
+        overscroll-behavior: auto;
+}

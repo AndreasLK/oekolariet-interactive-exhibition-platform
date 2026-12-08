@@ -84,5 +84,12 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 {
                         ["FontSize"] = "3cqmin"
                 };
+
+                /// <summary>The area around the game: grows to fill the whole frame, so the game gets a height to fill.</summary>
+                public static readonly IReadOnlyDictionary<string, string> GAME_AREA = new Dictionary<string, string>
+                {
+                        ["FlexGrow"] = "1",
+                        ["Height"] = "100%"
+                };
         }
 }
