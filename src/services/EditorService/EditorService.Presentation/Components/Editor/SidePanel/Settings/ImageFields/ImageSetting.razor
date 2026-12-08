@@ -103,11 +103,13 @@
     /// <summary>Loads the quick choices initially and reloads whenever a new upload bumps SuggestionsVersion.</summary>
     protected override async Task OnParametersSetAsync()
     {
+        // Guard against redundant ContentService fetches on unrelated parent re-renders (e.g. moving bins or renaming items).
         if (this._loadedSuggestionsVersion == this.SuggestionsVersion)
         {
             return;
         }
 
+        // Record the version before awaiting so concurrent parameter passes do not trigger duplicate requests.
         this._loadedSuggestionsVersion = this.SuggestionsVersion;
         await this.LoadSuggestionsAsync();
     }

@@ -110,8 +110,10 @@
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnItemScaleChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int Count, int IntervalSeconds)> OnItemSpawnRateChanged { get; set; }
 
-    // Image events, passed UP to the page with the id of the category or item. The page knows which one it is.
+    /// <summary>Bumped by the page after an image upload completes so the inline quick-picker reloads its suggestions.</summary>
     [Parameter] public int ImageSuggestionsVersion { get; set; }
+
+    // Image events, passed UP to the page with the id of the category or item. The page knows which one it is.
     [Parameter] public EventCallback<(Guid TargetId, Guid ImageId)> OnImageChosen { get; set; }
     [Parameter] public EventCallback<Guid> OnImageRemoved { get; set; }
     [Parameter] public EventCallback<Guid> OnBrowseImages { get; set; }
