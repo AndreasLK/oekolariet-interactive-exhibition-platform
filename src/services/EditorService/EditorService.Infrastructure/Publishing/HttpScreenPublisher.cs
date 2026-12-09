@@ -11,12 +11,31 @@ namespace EditorService.Infrastructure.Publishing
         /// <summary>
         /// Sends a game to a screen through ScreenManager over HTTP, and turns ScreenManager's answer into an outcome.
         /// </summary>
+        /// <remarks>
+        /// ScreenManager first attempts a direct HTTP POST to <see cref="TARGET_PATH"/> on the screen's
+        /// <c>ScreenServer.Api</c> instance. If that endpoint path does not match <c>ScreenServer.Api</c>'s route
+        /// (<c>/api/screen/package/deploy-direct</c>), the direct call returns <c>404 Not Found</c> and ScreenManager
+        /// silently falls back to the asynchronous heartbeat queue (<see cref="ScreenPublishOutcome.Queued"/>) even when
+        /// the screen is completely idle.
+        /// </remarks>
         public sealed class HttpScreenPublisher : IScreenPublisher
         {
+                /// <summary>Command type recognized by <c>ScreenServer</c>'s command processor.</summary>
                 private const string COMMAND_TYPE = "UpdateUi";
-                private const string TARGET_PATH = "/api/ui";
 
-                // Deliver now if the screen is idle; otherwise ScreenManager queues it until the round is over.
+                /// <summary>
+                /// Relative route on <c>ScreenServer.Api</c> that accepts direct UI bundle pushes and returns <c>202 Accepted</c>.
+                /// </summary>
+                private const string TARGET_PATH = "/api/screen/package/deploy-direct";
+
+                /// <summary>
+                /// Relative route on <c>ScreenServer.Api</c> that forces immediate UI activation even during an active guest session.
+                /// </summary>
+                private const string FORCED_TARGET_PATH = "/api/screen/package/deploy-direct?force=true";
+
+                /// <summary>
+                /// Deliver immediately via direct HTTP when the screen is idle and reachable; otherwise fall back to the SQL queue.
+                /// </summary>
                 private const string DELIVERY_MODE = "DirectWithQueueFallback";
 
                 private readonly IScreenManagerClient _screenManager;
@@ -35,17 +54,22 @@ namespace EditorService.Infrastructure.Publishing
                         Guid screenId,
                         string payloadJson,
                         IReadOnlyList<Guid> allowedImageIds,
-                        CancellationToken cancellationToken)
+                        CancellationToken cancellationToken,
+                        bool force = false)
                 {
+                        // Pass ?force=true on the direct push URL as well as Force=true on the ScreenManager envelope so
+                        // both ScreenManager's busy check and ScreenServer's local guest-session guard are bypassed when forcing.
+                        string targetPath = force ? FORCED_TARGET_PATH : TARGET_PATH;
+
                         ForwardScreenRequest request = new(
                                 CommandType: COMMAND_TYPE,
-                                Method: null,
-                                TargetPath: TARGET_PATH,
+                                Method: "POST",
+                                TargetPath: targetPath,
                                 PayloadJson: payloadJson,
                                 Headers: null,
                                 DeliveryMode: DELIVERY_MODE,
                                 TtlSeconds: null,
-                                Force: false,
+                                Force: force,
                                 AllowedImageIds: allowedImageIds);
 
                         try

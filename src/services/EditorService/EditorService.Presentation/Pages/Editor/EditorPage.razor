@@ -96,6 +96,7 @@ else if (this._game is not null)
                                PublishedAt="@this._game.PublishedAt"
                                GameStatus="@this._game.Status"
                                OnPublish="@this.HandlePublishAsync"
+                               OnForcePublish="@this.HandleForcePublishAsync"
                                OnClose="@this.ClosePublish" />
 
                 @* ContentService's gallery: browse albums and choose an image. *@

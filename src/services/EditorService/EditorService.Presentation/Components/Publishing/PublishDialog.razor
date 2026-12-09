@@ -71,6 +71,16 @@
                                   Variant="ActionButton.ButtonVariant.Outline"
                                   OnClick="@this.LoadScreensAsync" />
                 }
+                @if (this.HasQueuedResults)
+                {
+                    <button type="button"
+                            class="force-text-button"
+                            disabled="@this.IsPublishing"
+                            title="Tving spillet igennem med det samme, selvom skærmen melder optaget"
+                            @onclick="@this.HandleForcePublishAsync">
+                        Force
+                    </button>
+                }
                 <ActionButton Text="Luk"
                               Variant="ActionButton.ButtonVariant.Solid"
                               IsDisabled="@this.IsPublishing"
@@ -110,6 +120,13 @@
     /// <summary>"Udgiv" or "Send igen" was clicked. Goes UP with the chosen screen ids.</summary>
     [Parameter]
     public EventCallback<IReadOnlyList<Guid>> OnPublish { get; set; }
+
+    /// <summary>
+    /// "Force" was clicked next to "Luk" while one or more screens were queued.
+    /// Goes UP with the queued screen ids so the page can force-push them immediately.
+    /// </summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<Guid>> OnForcePublish { get; set; }
 
     /// <summary>The box should close. Goes UP.</summary>
     [Parameter]
@@ -226,10 +243,44 @@
         await this.OnPublish.InvokeAsync(this._selectedIds.ToList());
     }
 
+    /// <summary>
+    /// Returns <see langword="true"/> when at least one published screen is currently queued,
+    /// enabling the red text-only "Force" button next to "Luk".
+    /// </summary>
+    private bool HasQueuedResults
+    {
+        get
+        {
+            return this.Results is not null
+                && this.Results.Any(predicate: result => result.Outcome == QUEUED);
+        }
+    }
+
     // "Send igen" on one result: publish again, only to that screen.
     private async Task HandleRetryAsync(Guid screenId)
     {
         await this.OnPublish.InvokeAsync(new List<Guid> { screenId });
+    }
+
+    /// <summary>
+    /// Re-publishes every currently queued screen with <c>force: true</c> so the UI activates immediately.
+    /// </summary>
+    private async Task HandleForcePublishAsync()
+    {
+        if (this.Results is null)
+        {
+            return;
+        }
+
+        List<Guid> queuedScreenIds = this.Results
+            .Where(predicate: result => result.Outcome == QUEUED)
+            .Select(selector: result => result.ScreenId)
+            .ToList();
+
+        if (queuedScreenIds.Count > 0)
+        {
+            await this.OnForcePublish.InvokeAsync(queuedScreenIds);
+        }
     }
 
     // Results only have the screen id, so the name is looked up in the list we loaded.
