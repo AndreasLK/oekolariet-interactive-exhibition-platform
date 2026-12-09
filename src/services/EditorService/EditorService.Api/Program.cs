@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
+using EditorService.Api.Authentication;
 using EditorService.Api.ExceptionHandling;
 using EditorService.Api.Middleware;
 using EditorService.Application.DependencyInjection;
@@ -19,9 +20,29 @@ var builder = WebApplication.CreateBuilder(args: args);
 string connectionString = builder.Configuration.GetConnectionString(name: "EditorDb")
         ?? throw new InvalidOperationException(message: "Connection string 'EditorDb' is missing.");
 
+// Resolve the current authenticated request for downstream API calls.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<ScreenManagerBearerHandler>();
+
 builder.Services
         .AddApplication()
-        .AddInfrastructure(connectionString: connectionString, configuration: builder.Configuration);
+        .AddInfrastructure(
+                connectionString: connectionString,
+                configuration: builder.Configuration,
+                configureScreenManagerClient: client => client
+                        .AddHttpMessageHandler<ScreenManagerBearerHandler>()
+                        .ConfigurePrimaryHttpMessageHandler(
+                                () => new HttpClientHandler
+                                {
+                                        AllowAutoRedirect = false,
+                                        UseCookies = false
+                                }));
+
+
+// FRA ERIK's AuthService: AddEditorAuthentication reads the JWT configuration from appsettings.json
+// or environment variables, and configures JWT authentication for the API.
+builder.Services.AddEditorAuthentication(configuration: builder.Configuration);
+
 
 builder.Services.AddControllers(configure: options =>
 {
@@ -165,10 +186,14 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseBlazorFrameworkFiles();
+
 // Must run before UseStaticFiles so /appsettings.json resolves from server config or appsettings.{Environment}.json.
 app.UseMiddleware<BlazorClientSettingsMiddleware>();
 app.UseStaticFiles();
 
+
+// FRA ERIK's AuthService: UseAuthentication and UseAuthorization are required for JWT authentication to work.
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
@@ -244,4 +269,3 @@ static async Task ApplyMigrationsWithRetryAsync(WebApplication app)
                 }
         }
 }
-

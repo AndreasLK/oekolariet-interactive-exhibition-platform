@@ -1,7 +1,7 @@
 # ---------- Stage 1: build ----------
 # The SDK image has the compiler. It is only used to build and is not part of the final image.
-# The build context is the root of the repository, because EditorService.Infrastructure uses
-# ScreenManagerService.Sdk, which lives outside the EditorService folder.
+# The build context is the root of the repository, because EditorService uses
+# shared SDKs and authentication libraries outside the EditorService folder.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
@@ -18,6 +18,12 @@ COPY ["src/services/ContentService/ContentService.Components/ContentService.Comp
 COPY ["src/services/ContentService/ContentService.Sdk/ContentService.Sdk.csproj", "src/services/ContentService/ContentService.Sdk/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj", "src/services/ScreenManagerService/ScreenManagerService.Sdk/"]
 COPY ["src/services/HighscoreService/HighscoreService.Sdk/HighscoreService.Sdk.csproj", "src/services/HighscoreService/HighscoreService.Sdk/"]
+
+# Include shared authentication project dependencies.
+COPY ["src/services/AuthService/AuthService.Sdk/AuthService.Sdk.csproj", "src/services/AuthService/AuthService.Sdk/"]
+COPY ["src/services/AuthService/AuthService.Components/AuthService.Components.csproj", "src/services/AuthService/AuthService.Components/"]
+COPY ["src/services/AuthService/AuthService.AspNetCore/AuthService.AspNetCore.csproj", "src/services/AuthService/AuthService.AspNetCore/"]
+
 RUN dotnet restore "src/services/EditorService/EditorService.Api/EditorService.Api.csproj"
 
 # Copy the source code the Api needs, and publish a Release build.
@@ -26,6 +32,12 @@ COPY ["src/services/ContentService/ContentService.Components/", "src/services/Co
 COPY ["src/services/ContentService/ContentService.Sdk/", "src/services/ContentService/ContentService.Sdk/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Sdk/", "src/services/ScreenManagerService/ScreenManagerService.Sdk/"]
 COPY ["src/services/HighscoreService/HighscoreService.Sdk/", "src/services/HighscoreService/HighscoreService.Sdk/"]
+
+# Include only the shared authentication libraries.
+COPY ["src/services/AuthService/AuthService.Sdk/", "src/services/AuthService/AuthService.Sdk/"]
+COPY ["src/services/AuthService/AuthService.Components/", "src/services/AuthService/AuthService.Components/"]
+COPY ["src/services/AuthService/AuthService.AspNetCore/", "src/services/AuthService/AuthService.AspNetCore/"]
+
 RUN dotnet publish "src/services/EditorService/EditorService.Api/EditorService.Api.csproj" --configuration Release --no-restore --output /app/publish
 
 # ---------- Stage 2: runtime ----------
@@ -49,5 +61,5 @@ EXPOSE 8080
 # Docker calls /health every 30 seconds. After 3 failures the container is marked "unhealthy".
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD curl --fail http://localhost:8080/health || exit 1
-    
+
 ENTRYPOINT ["dotnet", "EditorService.Api.dll"]
