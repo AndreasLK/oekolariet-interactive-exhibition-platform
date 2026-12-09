@@ -25,17 +25,20 @@ public static class DependencyInjection
         }
 
 
-        // Adapt existing API clients without exposing session internals.
-        public static IServiceCollection AddAuthenticatedApiHttpClient(
+        // Register an authenticated HTTP client for a specific API client.
+        public static IServiceCollection AddAuthenticatedApiHttpClient<TClient>(
                 this IServiceCollection services,
                 Uri browserOrigin,
                 Uri apiAddress,
                 string allowedPath,
+                Func<HttpClient, TClient> createClient,
                 bool allowLoopbackDevelopment = false)
+                where TClient : class
         {
                 ArgumentNullException.ThrowIfNull(services);
                 ArgumentNullException.ThrowIfNull(browserOrigin);
                 ArgumentNullException.ThrowIfNull(apiAddress);
+                ArgumentNullException.ThrowIfNull(createClient);
 
                 bool sameOrigin =
                         browserOrigin.GetLeftPart(UriPartial.Authority)
@@ -61,8 +64,10 @@ public static class DependencyInjection
                                 paramName: nameof(allowedPath));
                 }
 
-                services.AddScoped<HttpClient>(
-                        implementationFactory: provider =>
+                // Isolate HTTP clients by type to avoid replacing other registrations.
+                services.AddKeyedScoped<HttpClient>(
+                        serviceKey: typeof(TClient),
+                        implementationFactory: (provider, _) =>
                                 new HttpClient(
                                         handler: new BearerTokenHandler(
                                                 session: provider.GetRequiredService<AuthSessionClient>(),
@@ -74,6 +79,12 @@ public static class DependencyInjection
                                 {
                                         BaseAddress = apiAddress
                                 });
+
+                services.AddScoped<TClient>(
+                        implementationFactory: provider =>
+                                createClient(
+                                        provider.GetRequiredKeyedService<HttpClient>(
+                                                typeof(TClient))));
 
                 return services;
         }

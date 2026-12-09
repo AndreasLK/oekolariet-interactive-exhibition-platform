@@ -5,79 +5,93 @@
 
 @if (this._initializing)
 {
-    <p role="status">Kontrollerer login...</p>
+    <LayoutView Layout="@this.LoginLayout">
+        <p role="status">Kontrollerer login...</p>
+    </LayoutView>
 }
 else if (!this.Session.IsAuthenticated)
 {
-    <section class="login-panel">
-        <Window Modifier="@(UIModifier.New.FillMaxWidth().Padding(24))">
+    <LayoutView Layout="@this.LoginLayout">
 
-            <Column Gap="1.25rem">
+        <section class="login-panel">
+            <Window Modifier="@(UIModifier.New.FillMaxWidth().Padding(24))">
 
-                <Text Value="Log ind"
-                      Variant="TypographyVariant.H1" />
+                <Column Gap="1.25rem">
 
-                <Text Value="Administration af Økolariets brugerkonti."
-                      Muted="true" />
+                    <Text Value="Log ind"
+                          Variant="TypographyVariant.H1" />
 
-                <form @onsubmit="this.LoginAsync"
-                      @onsubmit:preventDefault="true">
+                    <Text Value="@this.LoginDescription"
+                          Muted="true" />
 
-                    <Column Gap="1rem">
+                    <form @onsubmit="this.LoginAsync"
+                          @onsubmit:preventDefault="true">
 
-                        <label for="auth-username">Brugernavn</label>
+                        <Column Gap="1rem">
 
-                        <input id="auth-username"
-                               class="auth-input"
-                               type="text"
-                               autocomplete="username"
-                               @bind="this._username"
-                               @bind:event="oninput"
-                               disabled="@this._busy"
-                               required />
+                            <label for="auth-username">Brugernavn</label>
 
-                        <label for="auth-password">Adgangskode</label>
+                            <input id="auth-username"
+                                   class="auth-input"
+                                   type="text"
+                                   autocomplete="username"
+                                   @bind="this._username"
+                                   @bind:event="oninput"
+                                   disabled="@this._busy"
+                                   required />
 
-                        <input id="auth-password"
-                               class="auth-input"
-                               type="password"
-                               autocomplete="current-password"
-                               @bind="this._password"
-                               @bind:event="oninput"
-                               disabled="@this._busy"
-                               required />
+                            <label for="auth-password">Adgangskode</label>
 
-                        @if (!string.IsNullOrEmpty(this._message))
-                        {
-                            <p class="login-message" role="alert">
-                                @this._message
-                            </p>
-                        }
+                            <input id="auth-password"
+                                   class="auth-input"
+                                   type="password"
+                                   autocomplete="current-password"
+                                   @bind="this._password"
+                                   @bind:event="oninput"
+                                   disabled="@this._busy"
+                                   required />
 
-                        <ActionButton Text="Log ind"
-                                      Variant="ActionButton.ButtonVariant.Solid"
-                                      Type="ActionButton.ButtonType.Submit"
-                                      IsLoading="@this._busy"
-                                      IsDisabled="@this._busy"
-                                      Modifier="@UIModifier.New.FillMaxWidth()" />
+                            @if (!string.IsNullOrEmpty(this._message))
+                            {
+                                <p class="login-message" role="alert">
+                                    @this._message
+                                </p>
+                            }
 
-                    </Column>
+                            <ActionButton Text="Log ind"
+                                          Variant="ActionButton.ButtonVariant.Solid"
+                                          Type="ActionButton.ButtonType.Submit"
+                                          IsLoading="@this._busy"
+                                          IsDisabled="@this._busy"
+                                          Modifier="@UIModifier.New.FillMaxWidth()" />
 
-                </form>
+                        </Column>
 
-            </Column>
+                    </form>
 
-        </Window>
-    </section>
+                </Column>
+
+            </Window>
+        </section>
+
+    </LayoutView>
 }
 else
 {
     <div class="auth-toolbar">
-        <ActionButton Text="Log ud"
-                      Variant="ActionButton.ButtonVariant.Outline"
-                      IsLoading="@this._busy"
-                      IsDisabled="@this._busy"
-                      OnClick="@this.LogoutAsync" />
+        <Row Gap="1rem">
+
+            <Text Value="Logget ind"
+                  Muted="true" />
+
+            <ActionButton Text="Log ud"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          IsLoading="@this._busy"
+                          IsDisabled="@this._busy"
+                          OnClick="@this.LogoutAsync" />
+
+        </Row>
     </div>
 
     @this.ChildContent
@@ -86,6 +100,16 @@ else
 @code {
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    // Allow consuming applications to customize the login description.
+    [Parameter]
+    public string LoginDescription { get; set; }
+            = "Administration af Økolariets brugerkonti.";
+
+    // Keep application-specific layouts outside the shared component.
+    [Parameter]
+    public Type? LoginLayout { get; set; }
+
 
     private string _username = string.Empty;
     private string _password = string.Empty;
