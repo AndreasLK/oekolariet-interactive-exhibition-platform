@@ -62,6 +62,7 @@ namespace EditorService.Domain.Entities
                         if (this.EditLock is null || !this.EditLock.IsActive(now: now))
                         {
                                 this.EditLock = EditLockEntity.Create(holderName: holderName, deviceName: deviceName, now: now);
+                                this.RenewConcurrencyStamp();
                                 return this.EditLock.LockToken;
                         }
 

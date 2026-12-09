@@ -299,8 +299,7 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler();
 
 
-// Nginx Proxy Manager terminates public HTTPS in deployment.
-// Only disable redirection when explicitly configured behind the TLS proxy.
+// Nginx Proxy Manager terminates public HTTPS.
 const string TLS_PROXY_KEY = "Deployment:BehindTlsProxy";
 
 if (!app.Configuration.GetValue<bool>(key: TLS_PROXY_KEY))
@@ -309,13 +308,18 @@ if (!app.Configuration.GetValue<bool>(key: TLS_PROXY_KEY))
 }
 
 
+// Serve the Blazor frontend from the same origin as the API.
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
+
+
 // Authentication identifies the caller before authorization checks permissions.
 app.UseAuthentication();
 
 app.UseAuthorization();
 
 
-// Docker readiness check: verify database connectivity without exposing data.
+// Verify database connectivity without exposing data.
 app.MapGet(
         pattern: "/health",
         handler: async (
@@ -334,5 +338,13 @@ app.MapGet(
 
 
 app.MapControllers();
+
+// Unknown API routes must not return the Blazor HTML page.
+app.MapFallback(
+        pattern: "/api/{**path}",
+        handler: () => Results.NotFound());
+
+// Support client-side navigation in Blazor.
+app.MapFallbackToFile(filePath: "index.html");
 
 app.Run();

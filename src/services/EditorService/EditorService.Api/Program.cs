@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
+using EditorService.Api.Authentication;
 using EditorService.Api.ExceptionHandling;
 using EditorService.Api.Middleware;
 using EditorService.Application.DependencyInjection;
@@ -7,6 +8,9 @@ using EditorService.Infrastructure.DependencyInjection;
 using EditorService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 
 const string CORS_POLICY_NAME = "EditorUi";
 
@@ -16,9 +20,29 @@ var builder = WebApplication.CreateBuilder(args: args);
 string connectionString = builder.Configuration.GetConnectionString(name: "EditorDb")
         ?? throw new InvalidOperationException(message: "Connection string 'EditorDb' is missing.");
 
+// Resolve the current authenticated request for downstream API calls.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<ScreenManagerBearerHandler>();
+
 builder.Services
         .AddApplication()
-        .AddInfrastructure(connectionString: connectionString, configuration: builder.Configuration);
+        .AddInfrastructure(
+                connectionString: connectionString,
+                configuration: builder.Configuration,
+                configureScreenManagerClient: client => client
+                        .AddHttpMessageHandler<ScreenManagerBearerHandler>()
+                        .ConfigurePrimaryHttpMessageHandler(
+                                () => new HttpClientHandler
+                                {
+                                        AllowAutoRedirect = false,
+                                        UseCookies = false
+                                }));
+
+
+// FRA ERIK's AuthService: AddEditorAuthentication reads the JWT configuration from appsettings.json
+// or environment variables, and configures JWT authentication for the API.
+builder.Services.AddEditorAuthentication(configuration: builder.Configuration);
+
 
 builder.Services.AddControllers(configure: options =>
 {
@@ -65,6 +89,33 @@ builder.Services.AddProblemDetails();
 
 // Health check: lets Docker ask "are you alive?" on /health.
 builder.Services.AddHealthChecks();
+
+// OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
+// Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
+// The service name comes from OTEL_SERVICE_NAME.
+bool hasOtlpEndpoint = !string.IsNullOrWhiteSpace(value: builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+
+if (hasOtlpEndpoint)
+{
+        builder.Logging.AddOpenTelemetry(configure: logging =>
+        {
+                // Shows the finished log text, not only the template.
+                logging.IncludeFormattedMessage = true;
+                logging.IncludeScopes = true;
+        });
+
+        builder.Services.AddOpenTelemetry()
+                // Traces: one per incoming request, plus the calls we make to other services.
+                .WithTracing(configure: tracing => tracing
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation())
+                // Metrics: request counts, durations and so on.
+                .WithMetrics(configure: metrics => metrics
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation())
+                // Sends everything to the address in OTEL_EXPORTER_OTLP_ENDPOINT.
+                .UseOtlpExporter();
+}
 
 // Trust X-Forwarded-* headers from reverse proxies (e.g. Nginx Proxy Manager) on Docker networks.
 builder.Services.Configure<ForwardedHeadersOptions>(configureOptions: options =>
@@ -135,10 +186,14 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseBlazorFrameworkFiles();
+
 // Must run before UseStaticFiles so /appsettings.json resolves from server config or appsettings.{Environment}.json.
 app.UseMiddleware<BlazorClientSettingsMiddleware>();
 app.UseStaticFiles();
 
+
+// FRA ERIK's AuthService: UseAuthentication and UseAuthorization are required for JWT authentication to work.
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
@@ -214,4 +269,3 @@ static async Task ApplyMigrationsWithRetryAsync(WebApplication app)
                 }
         }
 }
-

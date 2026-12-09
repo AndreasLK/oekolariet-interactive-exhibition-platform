@@ -303,9 +303,23 @@ namespace EditorService.Sdk.Clients
                 /// Publishes the game and sends it to the chosen screens. POST api/v1/games/{gameId}/publish
                 /// Returns 200 even if some screens did not get it; the outcome for each screen is in the response.
                 /// </summary>
-                public async Task<PublishResultResponse> PublishGameAsync(Guid gameId, Guid lockToken, IReadOnlyList<Guid> screenIds, CancellationToken cancellationToken = default)
+                /// <param name="gameId">Identifier of the game to publish.</param>
+                /// <param name="lockToken">Active edit lock token held by the current editor session.</param>
+                /// <param name="screenIds">Target screen identifiers to receive the published package.</param>
+                /// <param name="force">
+                /// When <see langword="true"/>, instructs ScreenManager and the target screens to activate the new UI
+                /// immediately even if a guest session is active. Defaults to <see langword="false"/>.
+                /// </param>
+                /// <param name="cancellationToken">Token used to cancel the HTTP request.</param>
+                /// <returns>The updated game summary and per-screen delivery outcome.</returns>
+                public async Task<PublishResultResponse> PublishGameAsync(
+                        Guid gameId,
+                        Guid lockToken,
+                        IReadOnlyList<Guid> screenIds,
+                        bool force = false,
+                        CancellationToken cancellationToken = default)
                 {
-                        PublishGameRequest request = new(ScreenIds: screenIds);
+                        PublishGameRequest request = new(ScreenIds: screenIds, Force: force);
 
                         HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Post, requestUri: $"api/v1/games/{gameId}/publish", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);

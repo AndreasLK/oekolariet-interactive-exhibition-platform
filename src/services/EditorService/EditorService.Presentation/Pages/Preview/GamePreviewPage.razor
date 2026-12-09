@@ -21,7 +21,7 @@
     else
     {
         @* The same renderer and the same JSON as the screen. Only saving and the real highscore are left out. *@
-        <div class="preview-screen">
+        <div class="preview-screen" style="@this._aspectStyle">
             <JsonUiRenderer Json="@this._documentJson"
                             DataSources="@SAMPLE_DATA"
                             ImageResolver="@this.ResolveImage"

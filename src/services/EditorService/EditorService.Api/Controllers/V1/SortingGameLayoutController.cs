@@ -8,6 +8,8 @@ using EditorService.Sdk.SortingGames.Requests.CategoryItems;
 using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using EditorService.Api.Authentication;
+using Microsoft.AspNetCore.Authorization;
 
 namespace EditorService.Api.Controllers.V1
 {
@@ -19,6 +21,7 @@ namespace EditorService.Api.Controllers.V1
         /// All endpoints answer 204 when the change is saved, 400 when a value is not valid or the category/item does not exist,
         /// 404 when the game does not exist, and 409 when the lock token is wrong or someone else saved first.
         /// </remarks>
+        [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
         [ApiController]
         [ApiVersion(version: 1.0)]
         [Route(template: "api/v{version:apiVersion}/sorting-games/{gameId:guid}")]

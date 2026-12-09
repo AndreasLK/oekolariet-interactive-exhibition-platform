@@ -45,10 +45,18 @@ namespace EditorService.Api.Mapper
                         return new ChangeScreenFormatCommand(GameId: gameId, LockToken: lockToken, ScreenFormat: request.ScreenFormat, ActorId: actorId);
                 }
 
-                /// <summary>Turns a publish request into a command.</summary>
+                /// <summary>
+                /// Turns a publish request into a <see cref="PublishGameCommand"/>, forwarding the optional
+                /// <see cref="PublishGameRequest.Force"/> flag so forced updates bypass busy-screen queuing.
+                /// </summary>
                 public static PublishGameCommand ToCommand(PublishGameRequest request, Guid gameId, Guid lockToken, string actorId)
                 {
-                        return new PublishGameCommand(GameId: gameId, LockToken: lockToken, ActorId: actorId, ScreenIds: request.ScreenIds);
+                        return new PublishGameCommand(
+                                GameId: gameId,
+                                LockToken: lockToken,
+                                ActorId: actorId,
+                                ScreenIds: request.ScreenIds,
+                                Force: request.Force);
                 }
 
                 /// <summary>Turns the publish result from the handler into a response for the editor.</summary>

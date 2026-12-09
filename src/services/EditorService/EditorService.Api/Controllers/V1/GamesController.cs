@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 using Asp.Versioning;
 using EditorService.Application.Interfaces.Queries.Games;
 using EditorService.Facade.Commands.Games;
+using EditorService.Api.Authentication;
+using Microsoft.AspNetCore.Authorization;
 
 namespace EditorService.Api.Controllers.V1
 {
@@ -101,6 +103,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The request containing the sorting game's creation details.</param>
                 /// <param name="cancellationToken">The token that cancels the operation.</param>
                 /// <returns>The created sorting game.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_CREATE_GAME)]
                 [HttpPost(template: "sorting")]
                 [EndpointSummary(summary: "Opretter et nyt sorteringsspil som kladde")]
                 [ProducesResponseType(statusCode: StatusCodes.Status201Created)]
@@ -123,6 +126,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">De opdaterede oplysninger for spillet.</param>
                 /// <param name="cancellationToken">Token der annullerer operationen.</param>
                 /// <returns>Spillet med de opdaterede oplysninger eller en status, der angiver at spillet ikke blev fundet.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpPut(template: "{gameId:guid}/title")]
                 [EndpointSummary(summary: "Opdaterer et eksisterende spil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status200OK)]
@@ -153,6 +157,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The new template.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the template is changed.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpPut(template: "{gameId:guid}/template")]
                 [EndpointSummary(summary: "Opdaterer et eksisterende spil med en ny skabelon")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
@@ -182,6 +187,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The new screen format.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the format is changed.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpPut(template: "{gameId:guid}/screen-format")]
                 [EndpointSummary(summary: "Ændrer skærmformatet for et spil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
@@ -218,6 +224,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The screens to publish to.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>The published game and the result for each screen.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_PUBLISH_GAME)]
                 [HttpPost(template: "{gameId:guid}/publish")]
                 [EndpointSummary(summary: "Publicerer et spil og sender det til de valgte skærme")]
                 [ProducesResponseType(statusCode: StatusCodes.Status200OK)]
@@ -251,6 +258,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the game is deleted.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_DELETE_GAME)]
                 [HttpDelete(template: "{gameId:guid}")]
                 [EndpointSummary(summary: "Sletter et eksisterende spil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
