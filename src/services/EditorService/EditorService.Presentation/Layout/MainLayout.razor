@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
+@using AuthService.Components.Authentication
 
-@* The frame around every page: theme colors, top bar, and toast messages. *@
+@* The frame around every page: theme colors, top bar, auth gate, and toast messages. *@
 <Scaffold EnableToasts="true"
           Modifier="@(UIModifier.New.AlignItems(HorizontalAlignment.Center).Padding(24))">
     <TopBar>
@@ -8,7 +9,10 @@
     </TopBar>
     <ChildContent>
         <Column Modifier="@(UIModifier.New.FillMaxWidth().MaxWidth(1280))" Gap="1.5rem">
-            @Body
+            @* Keep AuthGate inside Scaffold so both the login view and the logged-in toolbar inherit the UI library theme. *@
+            <AuthGate LoginDescription="Log ind for at administrere Økolariets aktiviteter.">
+                @Body
+            </AuthGate>
         </Column>
     </ChildContent>
 </Scaffold>
