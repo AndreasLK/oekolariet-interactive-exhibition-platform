@@ -1,6 +1,8 @@
-@using EditorService.Presentation.Authentication
+@using AuthService.Components.Authentication
 
-<AuthGate>
+<AuthGate LoginDescription="Log ind for at administrere Økolariets aktiviteter."
+          LoginLayout="@typeof(MainLayout)">
+
     <Router AppAssembly="@typeof(App).Assembly"
             NotFoundPage="typeof(Pages.NotFound)">
 
@@ -13,4 +15,5 @@
         </Found>
 
     </Router>
+
 </AuthGate>

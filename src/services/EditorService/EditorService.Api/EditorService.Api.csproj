@@ -36,6 +36,7 @@
     <ProjectReference Include="..\EditorService.Infrastructure\EditorService.Infrastructure.csproj" />
     <ProjectReference Include="..\EditorService.Presentation\EditorService.Presentation.csproj" />
     <ProjectReference Include="..\EditorService.Sdk\EditorService.Sdk.csproj" />
+    <ProjectReference Include="..\..\AuthService\AuthService.AspNetCore\AuthService.AspNetCore.csproj" />
   </ItemGroup>
 
 </Project>

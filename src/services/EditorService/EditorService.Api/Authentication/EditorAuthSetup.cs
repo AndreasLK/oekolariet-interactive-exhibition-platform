@@ -1,11 +1,9 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
+using AuthService.AspNetCore;
 using EditorService.Application.Authorization;
 
 namespace EditorService.Api.Authentication;
 
-// Validates AuthService JWTs and maps effective permissions
-// to Editor endpoint authorization policies.
+// Reuses shared JWT authentication and registers Editor-specific policies.
 public static class EditorAuthSetup
 {
         public const string POLICY_CREATE_GAME = EditorPermissionNames.CREATE_GAME;
@@ -16,98 +14,16 @@ public static class EditorAuthSetup
         public const string POLICY_PUBLISH_GAME = EditorPermissionNames.PUBLISH_GAME;
         public const string POLICY_DELETE_GAME = EditorPermissionNames.DELETE_GAME;
 
-        private const int MIN_SIGNING_KEY_BYTES = 32;
-
 
         public static IServiceCollection AddEditorAuthentication(
                 this IServiceCollection services,
                 IConfiguration configuration)
         {
-                // Fail fast when the shared JWT configuration is missing.
-                IConfigurationSection jwt =
-                        configuration.GetRequiredSection(key: "Jwt");
+                // Delegate JWT validation to the shared server library.
+                services.AddAuthServiceJwtBearer(
+                        configuration: configuration);
 
-                string issuer = jwt["Issuer"]
-                        ?? throw new InvalidOperationException(
-                                message: "JWT issuer is missing.");
-
-                string audience = jwt["Audience"]
-                        ?? throw new InvalidOperationException(
-                                message: "JWT audience is missing.");
-
-                string signingKey = jwt["SigningKey"]
-                        ?? throw new InvalidOperationException(
-                                message: "JWT signing key is missing.");
-
-                byte[] signingKeyBytes =
-                        Convert.FromBase64String(s: signingKey);
-
-                // Reject invalid or insufficient signing configurations.
-                if (signingKeyBytes.Length < MIN_SIGNING_KEY_BYTES
-                        || string.IsNullOrWhiteSpace(issuer)
-                        || string.IsNullOrWhiteSpace(audience))
-                {
-                        throw new InvalidOperationException(
-                                message: "Invalid JWT configuration.");
-                }
-
-                services
-                        .AddAuthentication(
-                                defaultScheme: JwtBearerDefaults.AuthenticationScheme)
-                        .AddJwtBearer(options =>
-                        {
-                                // Preserve the AuthService claim contract.
-                                options.MapInboundClaims = false;
-
-                                // Validate token origin, audience, signature and lifetime.
-                                options.TokenValidationParameters = new()
-                                {
-                                        ValidateIssuer = true,
-                                        ValidIssuer = issuer,
-
-                                        ValidateAudience = true,
-                                        ValidAudience = audience,
-
-                                        ValidateIssuerSigningKey = true,
-                                        IssuerSigningKey = new SymmetricSecurityKey(
-                                                key: signingKeyBytes),
-
-                                        ValidAlgorithms =
-                                                [SecurityAlgorithms.HmacSha256],
-
-                                        ValidateLifetime = true,
-                                        RequireExpirationTime = true,
-                                        RequireSignedTokens = true,
-                                        ClockSkew = TimeSpan.Zero,
-
-                                        NameClaimType = "name",
-                                        RoleClaimType = "role"
-                                };
-
-                                options.Events = new JwtBearerEvents
-                                {
-                                        OnTokenValidated = context =>
-                                        {
-                                                // Require a stable account identity.
-                                                string[] subjects = context.Principal?
-                                                        .FindAll("sub")
-                                                        .Select(claim => claim.Value)
-                                                        .ToArray() ?? [];
-
-                                                if (subjects.Length != 1
-                                                        || !Guid.TryParse(subjects[0], out Guid id)
-                                                        || id == Guid.Empty)
-                                                {
-                                                        context.Fail(
-                                                                failureMessage: "Invalid account identity.");
-                                                }
-
-                                                return Task.CompletedTask;
-                                        }
-                                };
-                        });
-
-                RegisterPolicies(services);
+                RegisterPolicies(services: services);
 
                 return services;
         }
