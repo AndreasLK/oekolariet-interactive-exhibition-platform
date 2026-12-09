@@ -6,56 +6,44 @@
 @if (this._initializing)
 {
     <LayoutView Layout="@this.LoginLayout">
-        <p role="status">Kontrollerer login...</p>
+        <Column Modifier="@(UIModifier.New.FillMaxWidth().AlignItems(HorizontalAlignment.Center).Padding(48))"
+                Gap="1rem">
+            <SimpleSpinner />
+            <Text Value="Kontrollerer login..." Muted="true" />
+        </Column>
     </LayoutView>
 }
 else if (!this.Session.IsAuthenticated)
 {
     <LayoutView Layout="@this.LoginLayout">
+        <Column Modifier="@(UIModifier.New.FillMaxWidth().AlignItems(HorizontalAlignment.Center).Padding(24))">
+            <Window Modifier="@(UIModifier.New.FillMaxWidth().MaxWidth(440).Padding(24))">
+                <Column Gap="1.25rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                    <Text Value="Log ind" Variant="TypographyVariant.H1" />
 
-        <section class="login-panel">
-            <Window Modifier="@(UIModifier.New.FillMaxWidth().Padding(24))">
-
-                <Column Gap="1.25rem">
-
-                    <Text Value="Log ind"
-                          Variant="TypographyVariant.H1" />
-
-                    <Text Value="@this.LoginDescription"
-                          Muted="true" />
+                    <Text Value="@this.LoginDescription" Muted="true" />
 
                     <form @onsubmit="this.LoginAsync"
                           @onsubmit:preventDefault="true">
+                        <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                            <TextInput Label="Brugernavn"
+                                       Placeholder="Indtast brugernavn"
+                                       Value="@this._username"
+                                       ValueChanged="@(value => this._username = value)"
+                                       IsDisabled="@this._busy"
+                                       Modifier="@UIModifier.New.FillMaxWidth()" />
 
-                        <Column Gap="1rem">
-
-                            <label for="auth-username">Brugernavn</label>
-
-                            <input id="auth-username"
-                                   class="auth-input"
-                                   type="text"
-                                   autocomplete="username"
-                                   @bind="this._username"
-                                   @bind:event="oninput"
-                                   disabled="@this._busy"
-                                   required />
-
-                            <label for="auth-password">Adgangskode</label>
-
-                            <input id="auth-password"
-                                   class="auth-input"
-                                   type="password"
-                                   autocomplete="current-password"
-                                   @bind="this._password"
-                                   @bind:event="oninput"
-                                   disabled="@this._busy"
-                                   required />
+                            <TextInput Label="Adgangskode"
+                                       Placeholder="Indtast adgangskode"
+                                       IsPassword="true"
+                                       Value="@this._password"
+                                       ValueChanged="@(value => this._password = value)"
+                                       IsDisabled="@this._busy"
+                                       Modifier="@UIModifier.New.FillMaxWidth()" />
 
                             @if (!string.IsNullOrEmpty(this._message))
                             {
-                                <p class="login-message" role="alert">
-                                    @this._message
-                                </p>
+                                <Pill Text="@this._message" Variant="Pill.PillVariant.Danger" />
                             }
 
                             <ActionButton Text="Log ind"
@@ -64,25 +52,21 @@ else if (!this.Session.IsAuthenticated)
                                           IsLoading="@this._busy"
                                           IsDisabled="@this._busy"
                                           Modifier="@UIModifier.New.FillMaxWidth()" />
-
                         </Column>
-
                     </form>
-
                 </Column>
-
             </Window>
-        </section>
-
+        </Column>
     </LayoutView>
 }
 else
 {
-    <div class="auth-toolbar">
-        <Row Gap="1rem">
-
-            <Text Value="Logget ind"
-                  Muted="true" />
+    <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
+        <Row HorizontalArrangement="Arrangement.End"
+             VerticalAlignment="VerticalAlignment.Center"
+             Gap="1rem"
+             Modifier="@UIModifier.New.FillMaxWidth()">
+            <Text Value="Logget ind" Muted="true" />
 
             <ActionButton Text="Log ud"
                           Variant="ActionButton.ButtonVariant.Outline"
@@ -90,26 +74,27 @@ else
                           IsLoading="@this._busy"
                           IsDisabled="@this._busy"
                           OnClick="@this.LogoutAsync" />
-
         </Row>
-    </div>
 
-    @this.ChildContent
+        <Divider />
+
+        @this.ChildContent
+    </Column>
 }
 
 @code {
+    /// <summary>Gets or sets the protected content shown after authentication.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
-    // Allow consuming applications to customize the login description.
+    /// <summary>Gets or sets the subtitle shown on the login card.</summary>
     [Parameter]
     public string LoginDescription { get; set; }
             = "Administration af Økolariets brugerkonti.";
 
-    // Keep application-specific layouts outside the shared component.
+    /// <summary>Gets or sets an optional layout wrapping the login view when used outside a shared Scaffold.</summary>
     [Parameter]
     public Type? LoginLayout { get; set; }
-
 
     private string _username = string.Empty;
     private string _password = string.Empty;
@@ -118,14 +103,14 @@ else
     private bool _initializing = true;
     private bool _busy;
 
-
+    /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
         this.Session.Changed += this.OnSessionChanged;
 
         try
         {
-            // Restore the existing browser session.
+            // Restore the existing browser session from the HttpOnly refresh cookie.
             await this.Session.RestoreAsync();
         }
         catch (Exception)
@@ -138,11 +123,16 @@ else
         }
     }
 
-
     private async Task LoginAsync()
     {
         if (this._busy)
         {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(this._username) || string.IsNullOrWhiteSpace(this._password))
+        {
+            this._message = "Indtast både brugernavn og adgangskode.";
             return;
         }
 
@@ -172,7 +162,6 @@ else
         }
     }
 
-
     private async Task LogoutAsync()
     {
         if (this._busy)
@@ -198,13 +187,12 @@ else
         }
     }
 
-
     private void OnSessionChanged()
     {
         _ = this.InvokeAsync(this.StateHasChanged);
     }
 
-
+    /// <inheritdoc />
     public void Dispose()
     {
         this.Session.Changed -= this.OnSessionChanged;
