@@ -5,12 +5,20 @@
                 <ImplicitUsings>enable</ImplicitUsings>
                 <Nullable>enable</Nullable>
                 <GenerateDocumentationFile>true</GenerateDocumentationFile>
+                <UserSecretsId>9c57ae91-1a58-43c0-9a02-3c602b469d9d</UserSecretsId>
         </PropertyGroup>
 
         <ItemGroup>
                 <ProjectReference Include="..\HighscoreService.Application\HighscoreService.Application.csproj" />
                 <ProjectReference Include="..\HighscoreService.Screen.Infrastructure\HighscoreService.Screen.Infrastructure.csproj" />
                 <ProjectReference Include="..\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />
+        </ItemGroup>
+
+        <ItemGroup>
+          <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+          <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+          <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
+          <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
         </ItemGroup>
 
 </Project>
