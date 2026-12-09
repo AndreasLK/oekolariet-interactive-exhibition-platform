@@ -1,0 +1,212 @@
+@inject AuthSessionClient Session
+@implements IDisposable
+
+@* The UI reflects session state. The API enforces authorization. *@
+
+@if (this._initializing)
+{
+    <LayoutView Layout="@this.LoginLayout">
+        <p role="status">Kontrollerer login...</p>
+    </LayoutView>
+}
+else if (!this.Session.IsAuthenticated)
+{
+    <LayoutView Layout="@this.LoginLayout">
+
+        <section class="login-panel">
+            <Window Modifier="@(UIModifier.New.FillMaxWidth().Padding(24))">
+
+                <Column Gap="1.25rem">
+
+                    <Text Value="Log ind"
+                          Variant="TypographyVariant.H1" />
+
+                    <Text Value="@this.LoginDescription"
+                          Muted="true" />
+
+                    <form @onsubmit="this.LoginAsync"
+                          @onsubmit:preventDefault="true">
+
+                        <Column Gap="1rem">
+
+                            <label for="auth-username">Brugernavn</label>
+
+                            <input id="auth-username"
+                                   class="auth-input"
+                                   type="text"
+                                   autocomplete="username"
+                                   @bind="this._username"
+                                   @bind:event="oninput"
+                                   disabled="@this._busy"
+                                   required />
+
+                            <label for="auth-password">Adgangskode</label>
+
+                            <input id="auth-password"
+                                   class="auth-input"
+                                   type="password"
+                                   autocomplete="current-password"
+                                   @bind="this._password"
+                                   @bind:event="oninput"
+                                   disabled="@this._busy"
+                                   required />
+
+                            @if (!string.IsNullOrEmpty(this._message))
+                            {
+                                <p class="login-message" role="alert">
+                                    @this._message
+                                </p>
+                            }
+
+                            <ActionButton Text="Log ind"
+                                          Variant="ActionButton.ButtonVariant.Solid"
+                                          Type="ActionButton.ButtonType.Submit"
+                                          IsLoading="@this._busy"
+                                          IsDisabled="@this._busy"
+                                          Modifier="@UIModifier.New.FillMaxWidth()" />
+
+                        </Column>
+
+                    </form>
+
+                </Column>
+
+            </Window>
+        </section>
+
+    </LayoutView>
+}
+else
+{
+    <div class="auth-toolbar">
+        <Row Gap="1rem">
+
+            <Text Value="Logget ind"
+                  Muted="true" />
+
+            <ActionButton Text="Log ud"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          IsLoading="@this._busy"
+                          IsDisabled="@this._busy"
+                          OnClick="@this.LogoutAsync" />
+
+        </Row>
+    </div>
+
+    @this.ChildContent
+}
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    // Allow consuming applications to customize the login description.
+    [Parameter]
+    public string LoginDescription { get; set; }
+            = "Administration af Økolariets brugerkonti.";
+
+    // Keep application-specific layouts outside the shared component.
+    [Parameter]
+    public Type? LoginLayout { get; set; }
+
+
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private string? _message;
+
+    private bool _initializing = true;
+    private bool _busy;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        this.Session.Changed += this.OnSessionChanged;
+
+        try
+        {
+            // Restore the existing browser session.
+            await this.Session.RestoreAsync();
+        }
+        catch (Exception)
+        {
+            this._message = "Sessionen kunne ikke gendannes.";
+        }
+        finally
+        {
+            this._initializing = false;
+        }
+    }
+
+
+    private async Task LoginAsync()
+    {
+        if (this._busy)
+        {
+            return;
+        }
+
+        this._busy = true;
+        this._message = null;
+
+        try
+        {
+            bool authenticated = await this.Session.LoginAsync(
+                    username: this._username,
+                    password: this._password);
+
+            if (!authenticated)
+            {
+                this._message = "Forkert brugernavn eller adgangskode.";
+            }
+        }
+        catch (Exception)
+        {
+            this._message = "Login er midlertidigt utilgængeligt.";
+        }
+        finally
+        {
+            // Do not retain the password in component state.
+            this._password = string.Empty;
+            this._busy = false;
+        }
+    }
+
+
+    private async Task LogoutAsync()
+    {
+        if (this._busy)
+        {
+            return;
+        }
+
+        this._busy = true;
+        this._message = null;
+
+        try
+        {
+            await this.Session.LogoutAsync();
+        }
+        catch (Exception)
+        {
+            this._message = "Serverens logout kunne ikke bekræftes.";
+        }
+        finally
+        {
+            this._password = string.Empty;
+            this._busy = false;
+        }
+    }
+
+
+    private void OnSessionChanged()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+
+    public void Dispose()
+    {
+        this.Session.Changed -= this.OnSessionChanged;
+    }
+}
