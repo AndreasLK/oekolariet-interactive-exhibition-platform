@@ -79,7 +79,7 @@
                                             <Text Value="@account.Username" Variant="TypographyVariant.H3" />
                                             <Pill Text="@(account.IsActive ? "Aktiv" : "Inaktiv")"
                                                   Variant="@(account.IsActive ? Pill.PillVariant.Success : Pill.PillVariant.Danger)" />
-                                            <Pill Text="@account.Role" Variant="Pill.PillVariant.Neutral" />
+                                            <Pill Text="@FormatRoleLabel(account.Role)" Variant="Pill.PillVariant.Neutral" />
                                         </Row>
 
                                         <Text Value="@($"Effektive rettigheder: {account.EffectivePermissions.Count}")"
@@ -129,6 +129,14 @@
     {
         await this.LoadAccountsAsync();
     }
+
+    private static string FormatRoleLabel(string role) => role switch
+    {
+        "Administrator" => "Administrator",
+        "Staff" => "Medarbejder",
+        "LimitedStaff" => "Begrænset medarbejder",
+        _ => role
+    };
 
     private void CreateAccount()
     {
