@@ -59,7 +59,7 @@ else if (!this.Session.IsAuthenticated)
         </Column>
     </LayoutView>
 }
-else
+else if (this.ShowToolbar)
 {
     <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
         <Row HorizontalArrangement="Arrangement.End"
@@ -81,6 +81,10 @@ else
         @this.ChildContent
     </Column>
 }
+else
+{
+    @this.ChildContent
+}
 
 @code {
     /// <summary>Gets or sets the protected content shown after authentication.</summary>
@@ -95,6 +99,10 @@ else
     /// <summary>Gets or sets an optional layout wrapping the login view when used outside a shared Scaffold.</summary>
     [Parameter]
     public Type? LoginLayout { get; set; }
+
+    /// <summary>Gets or sets whether to render the built-in logout toolbar above protected content.</summary>
+    [Parameter]
+    public bool ShowToolbar { get; set; } = true;
 
     private string _username = string.Empty;
     private string _password = string.Empty;
