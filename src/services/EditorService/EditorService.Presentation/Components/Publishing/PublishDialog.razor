@@ -42,6 +42,7 @@
                         <ScreenOption @key="screen.Id"
                                       Screen="@screen"
                                       IsSelected="@this._selectedIds.Contains(screen.Id)"
+                                      PublicationText="@this.PublicationTextFor(screenId: screen.Id)"
                                       OnToggle="@(() => this.HandleToggle(screenId: screen.Id))" />
                     }
                 </div>
@@ -70,6 +71,16 @@
                                   Variant="ActionButton.ButtonVariant.Outline"
                                   OnClick="@this.LoadScreensAsync" />
                 }
+                @if (this.HasQueuedResults)
+                {
+                    <button type="button"
+                            class="force-text-button"
+                            disabled="@this.IsPublishing"
+                            title="Tving spillet igennem med det samme, selvom skærmen melder optaget"
+                            @onclick="@this.HandleForcePublishAsync">
+                        Force
+                    </button>
+                }
                 <ActionButton Text="Luk"
                               Variant="ActionButton.ButtonVariant.Solid"
                               IsDisabled="@this.IsPublishing"
@@ -80,6 +91,12 @@
 </Modal>
 
 @code {
+    // The outcomes EditorService.Api sends, see ScreenPublicationResponse.
+    private const string DELIVERED = "Delivered";
+    private const string QUEUED = "Queued";
+
+    // The game's status when it has not been changed since it was published.
+    private const string PUBLISHED = "Published";
     private IReadOnlyList<ScreenResponse> _screens = [];
     private readonly HashSet<Guid> _selectedIds = [];
     private bool _isLoadingScreens;
@@ -104,9 +121,28 @@
     [Parameter]
     public EventCallback<IReadOnlyList<Guid>> OnPublish { get; set; }
 
+    /// <summary>
+    /// "Force" was clicked next to "Luk" while one or more screens were queued.
+    /// Goes UP with the queued screen ids so the page can force-push them immediately.
+    /// </summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<Guid>> OnForcePublish { get; set; }
+
     /// <summary>The box should close. Goes UP.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    /// <summary>The screens the game has been sent to, with the version each one got. Comes DOWN from the page.</summary>
+    [Parameter]
+    public IReadOnlyList<ScreenPublicationResponse> Publications { get; set; } = [];
+
+    /// <summary>When the game was last published (the newest version), or null. Comes DOWN from the page.</summary>
+    [Parameter]
+    public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>The game's status, "Draft" or "Published". Comes DOWN from the page.</summary>
+    [Parameter]
+    public string GameStatus { get; set; } = string.Empty;
 
     /// <summary>Gets the screens from EditorService.Api.</summary>
     [Inject]
@@ -162,6 +198,7 @@
         {
             this._selectedIds.Clear();
             await this.LoadScreensAsync();
+            this.SelectScreensRunningTheGame();
         }
     }
 
@@ -206,10 +243,44 @@
         await this.OnPublish.InvokeAsync(this._selectedIds.ToList());
     }
 
+    /// <summary>
+    /// Returns <see langword="true"/> when at least one published screen is currently queued,
+    /// enabling the red text-only "Force" button next to "Luk".
+    /// </summary>
+    private bool HasQueuedResults
+    {
+        get
+        {
+            return this.Results is not null
+                && this.Results.Any(predicate: result => result.Outcome == QUEUED);
+        }
+    }
+
     // "Send igen" on one result: publish again, only to that screen.
     private async Task HandleRetryAsync(Guid screenId)
     {
         await this.OnPublish.InvokeAsync(new List<Guid> { screenId });
+    }
+
+    /// <summary>
+    /// Re-publishes every currently queued screen with <c>force: true</c> so the UI activates immediately.
+    /// </summary>
+    private async Task HandleForcePublishAsync()
+    {
+        if (this.Results is null)
+        {
+            return;
+        }
+
+        List<Guid> queuedScreenIds = this.Results
+            .Where(predicate: result => result.Outcome == QUEUED)
+            .Select(selector: result => result.ScreenId)
+            .ToList();
+
+        if (queuedScreenIds.Count > 0)
+        {
+            await this.OnForcePublish.InvokeAsync(queuedScreenIds);
+        }
     }
 
     // Results only have the screen id, so the name is looked up in the list we loaded.
@@ -233,5 +304,77 @@
         {
             await this.OnClose.InvokeAsync();
         }
+    }
+
+    // Ticks the screens that run the game now, so a new version reaches all of them.
+    // Screens where it failed last time are not ticked; Mette chooses those herself.
+    private void SelectScreensRunningTheGame()
+    {
+        foreach (ScreenPublicationResponse publication in this.Publications)
+        {
+            bool isInList = this._screens.Any(predicate: screen => screen.Id == publication.ScreenId);
+
+            if (RunsTheGame(publication: publication) && isInList)
+            {
+                this._selectedIds.Add(publication.ScreenId);
+            }
+        }
+    }
+
+    // The line under a screen about the version it has, or null if the game was never sent to it.
+    private string? PublicationTextFor(Guid screenId)
+    {
+        ScreenPublicationResponse? publication = this.Publications.FirstOrDefault(predicate: publication => publication.ScreenId == screenId);
+
+        if (publication is null)
+        {
+            return null;
+        }
+
+        if (!RunsTheGame(publication: publication))
+        {
+            return "Fik ikke spillet sidst";
+        }
+
+        bool isNewestVersion = this.IsNewestVersion(publication: publication);
+
+        // Queued publishes have not been confirmed as delivered on the screen yet, so avoid claiming it already runs the newest version.
+        if (publication.Outcome == QUEUED)
+        {
+            return isNewestVersion
+                ? "Nyeste version venter i kø"
+                : $"Ældre version venter i kø ({FormatVersion(version: publication.GameVersion)})";
+        }
+
+        if (isNewestVersion)
+        {
+            return "Har den nyeste version";
+        }
+
+        return $"Har en ældre version ({FormatVersion(version: publication.GameVersion)})";
+    }
+
+    // Delivered, or queued and shown after the round: the screen runs the game.
+    private static bool RunsTheGame(ScreenPublicationResponse publication)
+    {
+        return publication.Outcome == DELIVERED || publication.Outcome == QUEUED;
+    }
+
+    // Newest: the game has not been changed since it was published, and the screen got that publish.
+    private bool IsNewestVersion(ScreenPublicationResponse publication)
+    {
+        if (this.GameStatus != PUBLISHED)
+        {
+            return false;
+        }
+
+        return publication.GameVersion == this.PublishedAt;
+    }
+
+    // E.g. "5/12 kl. 14:20" in the employee's own time zone.
+    // The slash is quoted, so it stays a slash whatever the browser's language is.
+    private static string FormatVersion(DateTimeOffset version)
+    {
+        return version.ToLocalTime().ToString(format: "d'/'M 'kl.' HH:mm");
     }
 }

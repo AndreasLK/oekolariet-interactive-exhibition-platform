@@ -13,15 +13,16 @@ namespace ScreenManagerService.Api.Endpoints.Commands;
 public static class GetScreenCommandStatusEndpoint
 {
         /// <summary>
-        /// Maps the administrator-only command status polling endpoint onto <paramref name="group"/>.
+        /// Maps the command status polling endpoint onto <paramref name="group"/> under
+        /// <see cref="ScreenAuthPolicies.POLICY_PUBLISH"/>.
         /// </summary>
         /// <param name="group">The versioned <c>/api/v1/screens</c> route group.</param>
-        /// <returns>A <see cref="RouteHandlerBuilder"/> configured with admin authorization and OpenAPI metadata.</returns>
+        /// <returns>A <see cref="RouteHandlerBuilder"/> configured with publish authorization and OpenAPI metadata.</returns>
         public static RouteHandlerBuilder Map(RouteGroupBuilder group)
         {
                 // Pairs with the Location header emitted by ForwardScreenRequestEndpoint on 202 Accepted responses.
                 return group.MapGet(pattern: "/{id:guid}/commands/{commandId:guid}", handler: HandleAsync)
-                        .RequireAuthorization(policyNames: ScreenAuthSetup.POLICY_ADMIN)
+                        .RequireAuthorization(policyNames: ScreenAuthPolicies.POLICY_PUBLISH)
                         .Produces<ScreenCommandResponse>(statusCode: StatusCodes.Status200OK)
                         .Produces(statusCode: StatusCodes.Status404NotFound);
         }

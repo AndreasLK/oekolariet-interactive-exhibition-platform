@@ -1,9 +1,9 @@
 using System.Text;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
+using ScreenManagerService.Sdk;
 
 namespace HighscoreService.Hub.Api.Authentication
 {
@@ -40,12 +40,18 @@ namespace HighscoreService.Hub.Api.Authentication
                 public const string POLICY_HUB_ADMIN = "HubAdmin";
 
                 /// <summary>
-                /// Fixed-window rate limiter policy name protecting anonymous screen enrollment.
+                /// Authorization policy allowing EditorService (service account), authenticated users,
+                /// or approved screens to read single-game numeric statistics.
                 /// </summary>
-                public const string ENROLL_RATE_LIMIT_POLICY = "ScreenEnrollLimiter";
+                public const string POLICY_GAME_STATISTICS_READ = "GameStatisticsRead";
+
+                /// <summary>
+                /// Authorization policy allowing EditorService (service account), Hub admins, or Staff
+                /// to soft-delete all highscores for a deleted game.
+                /// </summary>
+                public const string POLICY_DELETE_GAME_HIGHSCORES = "DeleteGameHighscores";
 
                 private const int JWT_CLOCK_SKEW_SECONDS = 30;
-                private const int ENROLL_PERMIT_LIMIT_PER_MINUTE = 10;
                 private const int MIN_SIGNING_KEY_BYTES = 32;
 
                 /// <summary>
@@ -77,10 +83,16 @@ namespace HighscoreService.Hub.Api.Authentication
                                 throw new InvalidOperationException($"Jwt:SigningKey must decode to at least {MIN_SIGNING_KEY_BYTES} bytes.");
                         }
 
+                        services.AddHttpContextAccessor();
+                        services.AddScreenManagerClient(configuration: configuration);
+                        services.AddOptions<InternalServiceAuthOptions>()
+                                .BindConfiguration(InternalServiceAuthOptions.SECTION_NAME);
+                        services.AddSingleton<IAuthorizationHandler, EditorServiceAccessHandler>();
+
                         services.AddAuthentication(options =>
                         {
                                 // Route every request through HubBearerSelector so a single endpoint can accept
-                                // either an AuthService user JWT or an exhibition screen's opaque scr_ token.
+                                // an AuthService user JWT, a screen scr_ token, or an internal service API key.
                                 options.DefaultAuthenticateScheme = POLICY_SCHEME_NAME;
                                 options.DefaultChallengeScheme = POLICY_SCHEME_NAME;
                         })
@@ -88,9 +100,10 @@ namespace HighscoreService.Hub.Api.Authentication
                         {
                                 options.ForwardDefaultSelector = context =>
                                 {
-                                        // Inspect the Bearer prefix to pick the right validator without double-challenging:
-                                        // 'Bearer scr_<screenId>.<secret>' -> ScreenTokenAuthenticationHandler (SQL Server hash check)
-                                        // Any other 'Bearer <jwt>'         -> JwtBearer (AuthService HS256 signature check)
+                                        // Inspect Authorization first, then X-Internal-Api-Key, without double-challenging:
+                                        // 'Bearer scr_<screenId>.<secret>' -> ScreenTokenAuthenticationHandler
+                                        // Any other 'Bearer <jwt>'         -> JwtBearer
+                                        // 'X-Internal-Api-Key'             -> InternalApiKeyAuthenticationHandler
                                         string? authHeader = context.Request.Headers.Authorization.FirstOrDefault();
                                         if (!string.IsNullOrWhiteSpace(authHeader)
                                                 && authHeader.StartsWith($"Bearer {ScreenTokenAuthenticationHandler.TOKEN_PREFIX}", StringComparison.OrdinalIgnoreCase))
@@ -98,11 +111,20 @@ namespace HighscoreService.Hub.Api.Authentication
                                                 return ScreenTokenAuthenticationHandler.SCHEME_NAME;
                                         }
 
+                                        if (string.IsNullOrWhiteSpace(authHeader)
+                                                && context.Request.Headers.ContainsKey(InternalApiKeyAuthenticationHandler.HEADER_NAME))
+                                        {
+                                                return InternalApiKeyAuthenticationHandler.SCHEME_NAME;
+                                        }
+
                                         return JwtBearerDefaults.AuthenticationScheme;
                                 };
                         })
                         .AddScheme<AuthenticationSchemeOptions, ScreenTokenAuthenticationHandler>(
                                 ScreenTokenAuthenticationHandler.SCHEME_NAME,
+                                _ => { })
+                        .AddScheme<AuthenticationSchemeOptions, InternalApiKeyAuthenticationHandler>(
+                                InternalApiKeyAuthenticationHandler.SCHEME_NAME,
                                 _ => { })
                         .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
                         {
@@ -143,33 +165,22 @@ namespace HighscoreService.Hub.Api.Authentication
                                 .AddPolicy(POLICY_HUB_ADMIN, policy =>
                                         policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
                                               .RequireAuthenticatedUser()
-                                              .RequireAssertion(ctx => IsHubAdmin(ctx.User)));
-
-                        services.AddRateLimiter(options =>
-                        {
-                                // Protect the anonymous /api/v1/screens/enroll endpoint from flood/DoS attacks by limiting
-                                // each client IP to 10 enrollment attempts per minute (paired with the 50-row pending queue cap).
-                                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                                options.AddPolicy(ENROLL_RATE_LIMIT_POLICY, httpContext =>
-                                {
-                                        string partitionKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-                                        return RateLimitPartition.GetFixedWindowLimiter(
-                                                partitionKey: partitionKey,
-                                                factory: _ => new FixedWindowRateLimiterOptions
-                                                {
-                                                        PermitLimit = ENROLL_PERMIT_LIMIT_PER_MINUTE,
-                                                        Window = TimeSpan.FromMinutes(1),
-                                                        QueueLimit = 0
-                                                });
-                                });
-                        });
+                                              .RequireAssertion(ctx => IsHubAdmin(ctx.User)))
+                                .AddPolicy(POLICY_GAME_STATISTICS_READ, policy =>
+                                        policy.AddRequirements(new EditorServiceAccessRequirement(
+                                                allowScreenOrAnyUser: true,
+                                                requireDeletePrivilege: false)))
+                                .AddPolicy(POLICY_DELETE_GAME_HIGHSCORES, policy =>
+                                        policy.AddRequirements(new EditorServiceAccessRequirement(
+                                                allowScreenOrAnyUser: false,
+                                                requireDeletePrivilege: true)));
 
                         return services;
                 }
 
                 private static bool IsHubAdmin(System.Security.Claims.ClaimsPrincipal user)
                 {
-                        if (user.IsInRole("Admin"))
+                        if (user.IsInRole("Admin") || user.IsInRole("Administrator"))
                         {
                                 return true;
                         }

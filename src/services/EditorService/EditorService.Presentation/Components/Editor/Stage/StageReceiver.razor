@@ -3,19 +3,30 @@
 
 @* One category on the stage, placed by its middle. Pressing it starts a drag; the stage does the rest. *@
 <div class="@this.ReceiverClass" style="@this.PositionStyle" @onclick="@this.HandleClickAsync" @onpointerdown="@this.OnDragStart">
-    <svg viewBox="0 0 64 80" class="bin" role="img" aria-label="@this.Receiver.Name">
-        <rect x="0" y="0" width="64" height="10" rx="3" fill="@this.Color" />
-        <rect x="0" y="0" width="64" height="10" rx="3" fill="#000000" fill-opacity="0.2" />
-        <rect x="4" y="10" width="56" height="62" rx="4" fill="@this.Color" />
-        <circle cx="16" cy="74" r="6" fill="#1F2A24" />
-        <circle cx="48" cy="74" r="6" fill="#1F2A24" />
-    </svg>
+    @* The chosen picture instead of the drawn bin. No picture: the bin in the category's color. *@
+    @if (this.Receiver.ImageId is Guid imageId)
+    {
+        <div class="picture">
+            <StageImage ImageId="@imageId" AltText="@this.Receiver.Name" />
+        </div>
+    }
+    else
+    {
+        <svg viewBox="0 0 64 80" class="bin" role="img" aria-label="@this.Receiver.Name">
+            <rect x="0" y="0" width="64" height="10" rx="3" fill="@this.Color" />
+            <rect x="0" y="0" width="64" height="10" rx="3" fill="#000000" fill-opacity="0.2" />
+            <rect x="4" y="10" width="56" height="62" rx="4" fill="@this.Color" />
+            <circle cx="16" cy="74" r="6" fill="#1F2A24" />
+            <circle cx="48" cy="74" r="6" fill="#1F2A24" />
+        </svg>
+    }
     <div class="name">@this.Receiver.Name</div>
 </div>
 
 @code {
-    // A receiver at 100 % is 10 % of the stage's width.
-    private const double BASE_WIDTH_PERCENT = 10;
+    // A receiver at 100 % is 20 % of the play area's shorter side (20cqmin).
+    // On a 16:9 screen that is the same as 10 % of the width, so existing games look the same.
+    private const double BASE_SIZE_SHORTER_SIDE = 20;
     private const string DEFAULT_COLOR = "#6B7280";
 
     /// <summary>The category to show. Comes DOWN from the stage.</summary>
@@ -41,17 +52,17 @@
     // No color chosen → a grey default container.
     private string Color => this.Receiver.Color ?? DEFAULT_COLOR;
 
-    // Position is the MIDDLE of the receiver; the width follows the scale: 100 % = 10 % of the stage, 150 % = 15 %.
-    // This is data, so it stays in style.
+    // Position is the MIDDLE of the receiver, in percent of the play area.
+    // The width follows the scale and the play area's shorter side, so it fits any screen format. This is data, so it stays in style.
     private string PositionStyle
     {
         get
         {
-            double widthPercent = BASE_WIDTH_PERCENT * this.Receiver.ScalePercent / 100.0;
+            double width = BASE_SIZE_SHORTER_SIDE * this.Receiver.ScalePercent / 100.0;
 
             return $"left:{StageCss.Percent(this.Position.X)};"
                 + $"top:{StageCss.Percent(this.Position.Y)};"
-                + $"width:{StageCss.Percent(widthPercent)};";
+                + $"width:{StageCss.ShorterSide(width)};";
         }
     }
 

@@ -1,0 +1,259 @@
+@using AuthService.Sdk.Accounts
+@inject AccountApiClient AccountClient
+
+<Column Gap="1rem">
+
+    <Text Value="Individuelle rettigheder"
+          Variant="TypographyVariant.H2" />
+
+    @if (this._busy)
+    {
+        <p role="status">Opdaterer rettigheder...</p>
+    }
+    else if (this._account is not null)
+    {
+        <p>
+            Brugerkonto: <strong>@this._account.Username</strong>
+            – @this._account.Role
+        </p>
+
+        @if (this._account.Role == "Administrator")
+        {
+            <p>Administratorens rettigheder er faste.</p>
+        }
+        else
+        {
+            <p>
+                Ændringer gemmes med det samme og tilbagekalder
+                kontoens eksisterende refresh-sessioner.
+            </p>
+        }
+
+        @if (!this._account.IsActive)
+        {
+            <p>Inaktive konti har ingen effektive rettigheder.</p>
+        }
+
+        <div class="table-container">
+
+            <table class="permissions-table">
+
+                <thead>
+                    <tr>
+                        <th>Rettighed</th>
+                        <th>Individuel tilpasning</th>
+                        <th>Effektiv rettighed</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var permission in PERMISSIONS)
+                    {
+                        <tr @key="permission.Code">
+
+                            <td>@permission.Label</td>
+
+                            <td>
+                                <select class="permission-select"
+                                        aria-label="@permission.Label"
+                                        value="@this.GetOverride(permission.Code)"
+                                        disabled="@(this._account.Role == "Administrator")"
+                                        @onchange="@(args => this.ChangeAsync(permission.Code, args.Value?.ToString()))">
+
+                                    <option value="default">Rollens standard</option>
+                                    <option value="allow">Tillad</option>
+                                    <option value="deny">Afvis</option>
+
+                                </select>
+                            </td>
+
+                            <td>
+                                @if (this._account.EffectivePermissions.Contains(permission.Code))
+                                {
+                                    <span class="allowed">Tilladt</span>
+                                }
+                                else
+                                {
+                                    <span class="denied">Afvist</span>
+                                }
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+    }
+
+    @if (this._errorMessage is not null)
+    {
+        <p class="error-message" role="alert">
+            @this._errorMessage
+        </p>
+    }
+
+    <Row Gap="1rem">
+
+        <ActionButton Text="Tilbage"
+                      Variant="ActionButton.ButtonVariant.Outline"
+                      IsDisabled="@this._busy"
+                      OnClick="@this.CloseAsync" />
+
+        <ActionButton Text="Opdater"
+                      Variant="ActionButton.ButtonVariant.Outline"
+                      IsDisabled="@this._busy"
+                      OnClick="@this.LoadAsync" />
+
+    </Row>
+
+</Column>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid AccountId { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    // API permission identifiers and Danish presentation labels.
+    private static readonly (string Code, string Label)[] PERMISSIONS =
+    [
+        ("CreateGame", "Opret aktiviteter"),
+        ("EditOwnDraft", "Redigér egne kladder"),
+        ("EditAnyDraft", "Redigér alle aktiviteter"),
+        ("PublishGame", "Publicér aktiviteter"),
+        ("DeleteGame", "Slet aktiviteter"),
+        ("ManageAccounts", "Administrér brugerkonti"),
+        ("ManagePermissions", "Administrér rettigheder")
+    ];
+
+    private AccountResponse? _account;
+    private bool _busy;
+    private string? _errorMessage;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await this.LoadAsync();
+    }
+
+
+    private async Task LoadAsync()
+    {
+        if (this._busy)
+        {
+            return;
+        }
+
+        this._busy = true;
+        this._errorMessage = null;
+
+        try
+        {
+            this._account = await this.AccountClient.GetAsync(
+                    id: this.AccountId);
+        }
+        catch (HttpRequestException exception)
+        {
+            this._account = null;
+            this._errorMessage =
+                    AccountErrorMessages.FromException(exception);
+        }
+        catch (Exception)
+        {
+            this._account = null;
+            this._errorMessage = "Rettighederne kunne ikke hentes.";
+        }
+        finally
+        {
+            this._busy = false;
+        }
+    }
+
+
+    private string GetOverride(string permission)
+    {
+        PermissionOverrideResponse? permissionOverride =
+                this._account?.PermissionOverrides.FirstOrDefault(
+                        item => item.Permission == permission);
+
+        return permissionOverride?.IsAllowed switch
+        {
+            true => "allow",
+            false => "deny",
+            null => "default"
+        };
+    }
+
+
+    private async Task ChangeAsync(
+            string permission,
+            string? selection)
+    {
+        if (this._busy
+                || this._account is null
+                || this._account.Role == "Administrator")
+        {
+            return;
+        }
+
+        if (selection is not ("allow" or "deny" or "default"))
+        {
+            return;
+        }
+
+        if (selection == this.GetOverride(permission))
+        {
+            return;
+        }
+
+        bool? isAllowed = selection switch
+        {
+            "allow" => true,
+            "deny" => false,
+            _ => null
+        };
+
+        this._busy = true;
+        this._errorMessage = null;
+
+        try
+        {
+            // The domain validates and persists the requested override.
+            await this.AccountClient.ChangePermissionAsync(
+                    id: this.AccountId,
+                    permission: permission,
+                    isAllowed: isAllowed);
+
+            // Never calculate effective permissions in the UI.
+            this._account = await this.AccountClient.GetAsync(
+                    id: this.AccountId);
+        }
+        catch (HttpRequestException exception)
+        {
+            this._account = null;
+            this._errorMessage =
+                    AccountErrorMessages.FromException(exception);
+        }
+        catch (Exception)
+        {
+            this._account = null;
+            this._errorMessage =
+                    "Ændringen kunne ikke bekræftes. Tryk Opdater.";
+        }
+        finally
+        {
+            this._busy = false;
+        }
+    }
+
+
+    private Task CloseAsync()
+    {
+        return this.OnClose.InvokeAsync();
+    }
+}

@@ -97,6 +97,64 @@ namespace EditorService.Domain.Entities.SortingGames
                 }
 
                 /// <summary>
+                /// The highest score a player can get: every item that appears during the round, sorted right.
+                /// No new items appear in the last <see cref="DomainConstants.NO_SPAWN_SECONDS_AT_END"/> seconds,
+                /// so the last item can still be sorted. The screen uses the same rule.
+                /// </summary>
+                /// <returns>The maximum score in points.</returns>
+                public int CalculateMaxScore()
+                {
+                        // 1. Items only appear until a few seconds before the end.
+                        int spawnWindowSeconds = this.DurationSeconds - DomainConstants.NO_SPAWN_SECONDS_AT_END;
+
+                        // 2. Count every item that appears. An item appears after each interval, as long as it is inside the window.
+                        //    Integer division rounds down, so an interval that does not fit one more time is not counted.
+                        int itemCount = 0;
+                        foreach (CategoryItemEntity item in this._categoryItems)
+                        {
+                                int timesItAppears = spawnWindowSeconds / item.SpawnRate.IntervalSeconds;
+                                itemCount += timesItAppears * item.SpawnRate.Count;
+                        }
+
+                        // 3. Every item sorted right gives points.
+                        return itemCount * DomainConstants.POINTS_PER_CORRECT_ITEM;
+                }
+
+                /// <summary>
+                /// Judges how hard the game is, from how the visitors did compared to the max score.
+                /// </summary>
+                /// <param name="averageScore">The visitors' average score. May be below zero.</param>
+                /// <param name="maxScorePercent">How many percent of the plays reached the max score.</param>
+                /// <param name="playCount">How many times the game has been played.</param>
+                /// <returns>The difficulty, or <see cref="Difficulty.NotEnoughData"/> if it cannot be judged yet.</returns>
+                public Difficulty RateDifficulty(double averageScore, double maxScorePercent, int playCount)
+                {
+                        // 1. Too few plays, or a game without items, cannot be judged.
+                        int maxScore = this.CalculateMaxScore();
+                        if (playCount < DomainConstants.MIN_PLAYS_FOR_DIFFICULTY || maxScore <= 0)
+                        {
+                                return Difficulty.NotEnoughData;
+                        }
+
+                        // 2. Many players reach the max score: too easy, whatever the average says.
+                        if (maxScorePercent > DomainConstants.TOO_EASY_MAX_SCORE_ABOVE_PERCENT)
+                        {
+                                return Difficulty.TooEasy;
+                        }
+
+                        // 3. The average is far below the max score: too hard. Otherwise: fitting.
+                        double averagePercent = averageScore / maxScore * 100;
+                        if (averagePercent < DomainConstants.TOO_HARD_BELOW_PERCENT)
+                        {
+                                return Difficulty.TooHard;
+                        }
+                        else
+                        {
+                                return Difficulty.Fitting;
+                        }
+                }
+
+                /// <summary>
                 /// Adds a new category receiver, e.g. a bin, to the game.
                 /// </summary>
                 /// <param name="name">The name of the category receiver.</param>

@@ -1,0 +1,25 @@
+.groups {
+        width: 100%;
+        border-collapse: collapse;
+}
+
+th,
+td {
+        padding: 0.5rem 0.75rem;
+        text-align: left;
+        border-bottom: 1px solid var(--ui-border);
+}
+
+th {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--ui-text-muted);
+}
+
+td {
+        color: var(--ui-text);
+}
+
+.message {
+        color: var(--ui-text-muted);
+}

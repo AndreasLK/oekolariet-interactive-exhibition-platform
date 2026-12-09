@@ -7,6 +7,8 @@ using EditorService.Sdk.EditLocks.Responses;
 using EditorService.Sdk.EditLocks.Reuests;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using EditorService.Api.Authentication;
+using Microsoft.AspNetCore.Authorization;
 
 
 namespace EditorService.Api.Controllers.V1
@@ -52,6 +54,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The device the employee is using.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>The lock token and when the lock expires.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_ACQUIRE_LOCK)]
                 [HttpPost(template: "")]
                 [EndpointSummary(summary: "Låser et spil til redigering")]
                 [ProducesResponseType(statusCode: StatusCodes.Status200OK)]
@@ -77,6 +80,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the lock is renewed.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_RENEW_LOCK)]
                 [HttpPut(template: "")]
                 [EndpointSummary(summary: "Forlænger låsen på et spil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
@@ -101,6 +105,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_RELEASE_LOCK)]
                 [HttpDelete(template: "")]
                 [EndpointSummary(summary: "Frigiver låsen på et spil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]

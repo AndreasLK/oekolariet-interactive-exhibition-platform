@@ -32,9 +32,14 @@ namespace HighscoreService.Domain.Entities
                 public int? Age { get; private set; }
 
                 /// <summary>
-                /// Gets the non-negative score achieved in the round.
+                /// Gets the score achieved in the round (negative scores are permitted).
                 /// </summary>
                 public int Score { get; private set; }
+
+                /// <summary>
+                /// Gets the per-item throw counts recorded during this play.
+                /// </summary>
+                public IReadOnlyList<HighscoreItemThrow> ItemThrows { get; private set; } = [];
 
                 /// <summary>
                 /// Gets the normalized MAC address of the screen server that sent this score.
@@ -81,13 +86,14 @@ namespace HighscoreService.Domain.Entities
                 /// </summary>
                 /// <param name="id">Globally unique identifier (must not be <see cref="Guid.Empty"/>).</param>
                 /// <param name="name">Optional player name.</param>
-                /// <param name="age">Optional player age (0 to 200).</param>
-                /// <param name="score">Non-negative score.</param>
+                /// <param name="age">Optional player age (0 to 150).</param>
+                /// <param name="score">Achieved score (may be negative).</param>
                 /// <param name="senderMacAddress">MAC address of the sending screen server.</param>
                 /// <param name="gameId">Identifier of the game.</param>
                 /// <param name="playedAtUtc">UTC timestamp when the round was played.</param>
                 /// <param name="isTimedOut">Whether the round timed out / was abandoned.</param>
                 /// <param name="rankingAtTimeOfScoring">Optional pre-computed rank at time of scoring.</param>
+                /// <param name="itemThrows">Optional per-item throw counts recorded in the round.</param>
                 /// <returns>A validated <see cref="HighscoreEntity"/>.</returns>
                 public static HighscoreEntity Create(
                         Guid id,
@@ -98,18 +104,25 @@ namespace HighscoreService.Domain.Entities
                         Guid gameId,
                         DateTimeOffset playedAtUtc,
                         bool isTimedOut = false,
-                        int? rankingAtTimeOfScoring = null)
+                        int? rankingAtTimeOfScoring = null,
+                        IReadOnlyList<HighscoreItemThrow>? itemThrows = null)
                 {
-                        ValidateIdentity(id, gameId);
-                        string? normalizedName = NormalizeAndValidateName(name);
-                        ValidateScoreAndNameCombination(normalizedName, score);
-                        ValidateAge(age);
+                        ValidateIdentity(id: id, gameId: gameId);
+                        string? normalizedName = NormalizeAndValidateName(name: name);
+                        IReadOnlyList<HighscoreItemThrow> validatedThrows = NormalizeAndValidateItemThrows(itemThrows: itemThrows);
+                        ValidateScoreAndNameCombination(
+                                normalizedName: normalizedName,
+                                age: age,
+                                score: score,
+                                isTimedOut: isTimedOut,
+                                itemThrowCount: validatedThrows.Count);
+                        ValidateAge(age: age);
 
                         MacAddress validatedMac = MacAddress.Parse(senderMacAddress);
 
                         if (rankingAtTimeOfScoring.HasValue && rankingAtTimeOfScoring.Value < DomainConstants.MIN_RANK)
                         {
-                                throw new DomainValidationException("Ranking at time of scoring must be at least 1.");
+                                throw new DomainValidationException(message: "Ranking at time of scoring must be at least 1.");
                         }
 
                         return new HighscoreEntity
@@ -123,6 +136,7 @@ namespace HighscoreService.Domain.Entities
                                 PlayedAtUtc = playedAtUtc.ToUniversalTime(),
                                 IsTimedOut = isTimedOut,
                                 RankingAtTimeOfScoring = rankingAtTimeOfScoring,
+                                ItemThrows = validatedThrows,
                                 IsDeleted = false,
                                 DeletedAtUtc = null,
                                 SyncSequence = 0
@@ -203,18 +217,60 @@ namespace HighscoreService.Domain.Entities
                         return trimmed;
                 }
 
-                private static void ValidateScoreAndNameCombination(string? normalizedName, int score)
+                private static IReadOnlyList<HighscoreItemThrow> NormalizeAndValidateItemThrows(
+                        IReadOnlyList<HighscoreItemThrow>? itemThrows)
                 {
-                        if (score < DomainConstants.MIN_SCORE)
+                        if (itemThrows is null || itemThrows.Count == 0)
                         {
-                                throw new DomainValidationException("Score cannot be negative.");
+                                return [];
                         }
 
-                        // Half-played/anonymous entries must still have either a name or a positive score.
-                        if (normalizedName is null && score == 0)
+                        if (itemThrows.Count > DomainConstants.MAX_ITEM_THROWS_PER_PLAY)
                         {
                                 throw new DomainValidationException(
-                                        "Entry cannot have both an empty name and a score of 0.");
+                                        message: $"ItemThrows cannot exceed {DomainConstants.MAX_ITEM_THROWS_PER_PLAY} entries per play.");
+                        }
+
+                        // Reject duplicate ItemIds in the same round so per-item throw aggregates stay unambiguous.
+                        HashSet<Guid> seenItemIds = new(capacity: itemThrows.Count);
+                        HighscoreItemThrow[] validated = new HighscoreItemThrow[itemThrows.Count];
+                        for (int index = 0; index < itemThrows.Count; index++)
+                        {
+                                HighscoreItemThrow entry = itemThrows[index]
+                                        ?? throw new DomainValidationException(message: "ItemThrows entries cannot be null.");
+                                if (!seenItemIds.Add(item: entry.ItemId))
+                                {
+                                        throw new DomainValidationException(
+                                                message: $"Duplicate ItemId '{entry.ItemId}' in ItemThrows.");
+                                }
+
+                                validated[index] = HighscoreItemThrow.Create(
+                                        itemId: entry.ItemId,
+                                        correct: entry.Correct,
+                                        wrong: entry.Wrong);
+                        }
+
+                        return validated;
+                }
+
+                private static void ValidateScoreAndNameCombination(
+                        string? normalizedName,
+                        int? age,
+                        int score,
+                        bool isTimedOut,
+                        int itemThrowCount)
+                {
+                        if (score < DomainConstants.MIN_SCORE || score > DomainConstants.MAX_SCORE)
+                        {
+                                throw new DomainValidationException(
+                                        message: $"Score must be between {DomainConstants.MIN_SCORE} and {DomainConstants.MAX_SCORE}.");
+                        }
+
+                        // Reject completely empty placeholder records unless the round timed out, carries throw telemetry, or has an age ("Spil uden navn").
+                        if (normalizedName is null && !age.HasValue && score == 0 && !isTimedOut && itemThrowCount == 0)
+                        {
+                                throw new DomainValidationException(
+                                        message: "Entry cannot have both an empty name and a score of 0.");
                         }
                 }
 

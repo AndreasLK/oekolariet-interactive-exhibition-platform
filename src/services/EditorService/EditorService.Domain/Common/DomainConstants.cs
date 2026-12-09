@@ -100,5 +100,37 @@ namespace EditorService.Domain.Common
 
                 /// <summary>The longest allowed game duration in seconds.</summary>
                 public const int MAX_GAME_DURATION_SECONDS = 600;
+
+                /// <summary>
+                /// The last seconds of a round where no new items appear, so the last item can still be sorted.
+                /// </summary>
+                public const int NO_SPAWN_SECONDS_AT_END = 3;
+
+                /// <summary>Points for an item thrown in the right bin.</summary>
+                public const int POINTS_PER_CORRECT_ITEM = 10;
+
+                /// <summary>Points taken away for an item thrown in the wrong bin. The score may go below zero.</summary>
+                public const int POINTS_PER_WRONG_ITEM = 10;
+
+                /// <summary>The fewest plays needed before a game's difficulty is judged. Fewer plays say too little.</summary>
+                public const int MIN_PLAYS_FOR_DIFFICULTY = 10;
+
+                /// <summary>An average score below this percent of the max score means the game is too hard.</summary>
+                public const double TOO_HARD_BELOW_PERCENT = 40;
+
+                /// <summary>If more than this percent of the plays reach the max score, the game is too easy.</summary>
+                public const double TOO_EASY_MAX_SCORE_ABOVE_PERCENT = 40;
+
+                /// <summary>How many plays the highscore list shows.</summary>
+                public const int LEADERBOARD_SIZE = 10;
+
+                /// <summary>
+                /// The highscore list only shows plays from the last hours, so new players get a chance.
+                /// No highscores are deleted; it is only a filter.
+                /// </summary>
+                public const int LEADERBOARD_WINDOW_HOURS = 3;
+
+                /// <summary>Seconds without a touch before the screen resets and goes back to the start.</summary>
+                public const int IDLE_TIMEOUT_SECONDS = 120;
         }
 }

@@ -3,6 +3,9 @@
     <File Path=".editorconfig" />
   </Folder>
   <Folder Name="/src/" />
+  <Folder Name="/src/Aspire/">
+    <Project Path="src/Aspire/Oekolariet.AppHost/Oekolariet.AppHost.csproj" />
+  </Folder>
   <Folder Name="/src/Services/" />
   <Folder Name="/src/Services/ContentService/">
     <Project Path="src/services/ContentService/ContentService.Api/ContentService.Api.csproj" />
@@ -26,8 +29,12 @@
   <Folder Name="/src/Services/AuthService/">
     <Project Path="src/services/AuthService/AuthService.API/AuthService.API.csproj" />
     <Project Path="src/services/AuthService/AuthService.Application/AuthService.Application.csproj" />
+    <Project Path="src/services/AuthService/AuthService.AspNetCore/AuthService.AspNetCore.csproj" Id="6f94dcac-791e-4b2d-bc87-9d5d380434d3" />
+    <Project Path="src/services/AuthService/AuthService.Components/AuthService.Components.csproj" Id="35fc73fe-66d1-46e9-9505-9964fab20b0c" />
     <Project Path="src/services/AuthService/AuthService.Domain/AuthService.Domain.csproj" />
     <Project Path="src/services/AuthService/AuthService.Infrastructure/AuthService.Infrastructure.csproj" />
+    <Project Path="src/services/AuthService/AuthService.Presentation/AuthService.Presentation.csproj" Id="5dfd830f-8f54-49ee-a5ae-0025d54bdc55" />
+    <Project Path="src/services/AuthService/AuthService.Sdk/AuthService.Sdk.csproj" Id="f1139ab7-aefe-414e-9439-b8bb1f3d396a" />
   </Folder>
   <Folder Name="/src/Services/HighscoreService/">
     <Project Path="src/services/HighscoreService/HighscoreService.Application/HighscoreService.Application.csproj" />
@@ -46,6 +53,28 @@
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Facade/ScreenManagerService.Facade.csproj" />
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Infrastructure/ScreenManagerService.Infrastructure.csproj" />
     <Project Path="src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj" />
+    <Project Path="src/services/ScreenManagerService/ScreenManagerService.Web/ScreenManagerService.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/ScreenServer/">
+    <File Path="src/services/ScreenServer/.env.example" />
+    <File Path="src/services/ScreenServer/docker-compose.internal.yml" />
+    <File Path="src/services/ScreenServer/docker-compose.yml" />
+    <File Path="src/services/ScreenServer/Dockerfile" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Api/ScreenServer.Api.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Application/ScreenServer.Application.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Domain/ScreenServer.Domain.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Facade/ScreenServer.Facade.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Infrastructure/ScreenServer.Infrastructure.csproj" />
+    <Project Path="src/services/ScreenServer/ScreenServer.Kiosk/ScreenServer.Kiosk.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/ScreenServer/deploy/" />
+  <Folder Name="/src/Services/ScreenServer/deploy/ubuntu/">
+    <File Path="src/services/ScreenServer/deploy/ubuntu/oekolariet-kiosk.service" />
+    <File Path="src/services/ScreenServer/deploy/ubuntu/README.md" />
+    <File Path="src/services/ScreenServer/deploy/ubuntu/start-kiosk.sh" />
+  </Folder>
+  <Folder Name="/src/Services/ScreenServer/reverse-proxy/">
+    <File Path="src/services/ScreenServer/reverse-proxy/nginx.conf" />
   </Folder>
   <Folder Name="/src/tests/" />
   <Folder Name="/src/tests/ContentService/">
@@ -57,11 +86,16 @@
   <Folder Name="/src/tests/ScreenManagerService/">
     <Project Path="src/tests/ScreenManagerService/ScreenManagerService.Tests/ScreenManagerService.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/tests/ScreenServer/">
+    <Project Path="src/tests/ScreenServer/ScreenServer.Tests/ScreenServer.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/tests/EditorService/">
     <Project Path="src/tests/EditorService/EditorService.Application.Tests/EditorService.Application.Tests.csproj" />
     <Project Path="src/tests/EditorService/EditorService.Domain.Tests/EditorService.Domain.Tests.csproj" />
+    <Project Path="src/tests/EditorService/EditorService.Infrastructure.Tests/EditorService.Infrastructure.Tests.csproj" Id="f9d6fa78-9861-49fa-8dd7-6fdb07460323" />
   </Folder>
   <Folder Name="/src/tests/AuthService/">
+    <Project Path="src/tests/AuthService/AuthService.Application.Tests/AuthService.Application.Tests.csproj" />
     <Project Path="src/tests/AuthService/AuthService.Domain.Tests/AuthService.Domain.Tests.csproj" />
     <Project Path="src/tests/AuthService/AuthService.Infrastructure.Tests/AuthService.Infrastructure.Tests.csproj" />
   </Folder>

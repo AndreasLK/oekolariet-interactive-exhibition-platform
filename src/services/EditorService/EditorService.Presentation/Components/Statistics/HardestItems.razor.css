@@ -1,0 +1,42 @@
+.items {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+}
+
+/* Name, bar and numbers on one line. */
+.item {
+        display: grid;
+        grid-template-columns: 10rem 1fr 14rem;
+        align-items: center;
+        gap: 0.75rem;
+}
+
+.name {
+        font-weight: 600;
+        color: var(--ui-text);
+}
+
+.track {
+        height: 0.6rem;
+        border-radius: var(--ui-radius-pill);
+        background: var(--ui-bg-elevated);
+        overflow: hidden;
+}
+
+.bar {
+        height: 100%;
+        background: var(--ui-danger);
+}
+
+.numbers {
+        font-size: 0.85rem;
+        color: var(--ui-text-muted);
+}
+
+.message {
+        color: var(--ui-text-muted);
+}

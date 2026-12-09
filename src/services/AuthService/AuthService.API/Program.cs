@@ -8,8 +8,19 @@ using AuthService.Application.Authentication;
 using AuthService.Infrastructure.Authentication;
 using AuthService.Application.Sessions;
 using AuthService.Infrastructure.Persistence.Repositories;
+using AuthService.Application.Accounts;
+using AuthService.Infrastructure.Persistence.Transactions;
+using AuthService.API.ErrorHandling;
 
-var builder = WebApplication.CreateBuilder(args);
+
+// Keep the explicit bootstrap command separate from configuration arguments.
+const string BOOTSTRAP_COMMAND = "--bootstrap-admin";
+
+bool bootstrapRequested =
+        args.Length == 1 && args[0] == BOOTSTRAP_COMMAND;
+
+var builder = WebApplication.CreateBuilder(
+        bootstrapRequested ? Array.Empty<string>() : args);
 
 
 const string AUTH_CONNECTION_NAME = "AuthDatabase";
@@ -32,16 +43,67 @@ builder.Services.AddDbContext<AuthDbContext>(
 builder.Services.AddScoped<IAuthSessionRepository, AuthSessionRepository>();
 
 
-
-
 // Identity handles credential storage and password hashing.
 // JWT authentication will be configured separately.
 builder.Services.AddIdentityCore<AuthIdentityUser>()
         .AddEntityFrameworkStores<AuthDbContext>();
+
 builder.Services.AddScoped<InitialAdminBootstrapper>();
 
-// Add services to the container.
 
+// DIP: Identity verifies credentials without leaking into Application.
+builder.Services.AddScoped<IAccountCredentialsVerifier, IdentityAccountCredentialsVerifier>();
+
+// Read current account state when refreshing access tokens.
+builder.Services.AddScoped<IUserAccountReader, IdentityUserAccountReader>();
+
+// Administrative queries use a separate read contract.
+builder.Services.AddScoped<IUserAccountListReader, IdentityUserAccountReader>();
+builder.Services.AddScoped<AccountAdministrationAuthorizer>();
+builder.Services.AddScoped<ListAccountsUseCase>();
+builder.Services.AddScoped<GetAccountUseCase>();
+
+
+// Share the request's DbContext across administrative operations.
+builder.Services.AddScoped<IAccountAdministrationTransaction, AccountAdministrationTransaction>();
+builder.Services.AddScoped<ILoginTransaction, AccountAdministrationTransaction>();
+
+builder.Services.AddScoped<IUserAccountCreator, IdentityUserAccountCreator>();
+builder.Services.AddScoped<CreateAccountUseCase>();
+
+
+builder.Services.AddScoped<LastFullyAuthorizedAccountGuard>();
+
+builder.Services.AddScoped<IUserAccountUpdater, IdentityUserAccountUpdater>();
+
+builder.Services.AddScoped<IAccountSessionRevoker, AccountSessionRevoker>();
+
+builder.Services.AddScoped<UpdateAccountUseCase>();
+builder.Services.AddScoped<ChangeAccountPermissionUseCase>();
+
+builder.Services.AddScoped<IUserAccountDeleter, IdentityUserAccountDeleter>();
+builder.Services.AddScoped<DeleteAccountUseCase>();
+
+
+builder.Services.AddScoped<IUserAccountPasswordResetter, IdentityUserAccountPasswordResetter>();
+builder.Services.AddScoped<ResetAccountPasswordUseCase>();
+
+
+// Each login request gets its own scoped use case.
+// Scoped use cases share the request's persistence dependencies.
+builder.Services.AddScoped<LoginUseCase>();
+builder.Services.AddScoped<RefreshSessionUseCase>();
+builder.Services.AddScoped<LogoutSessionUseCase>();
+
+
+// Session lifetime rules shared across login requests.
+builder.Services.AddSingleton(
+        new LoginSessionSettings(
+                IdleTimeout: TimeSpan.FromMinutes(30),
+                AbsoluteTimeout: TimeSpan.FromHours(3)));
+
+
+// Add services to the container.
 const string JWT_SECTION = "Jwt";
 const string JWT_ISSUER = "Issuer";
 const string JWT_AUDIENCE = "Audience";
@@ -70,7 +132,7 @@ if (string.IsNullOrWhiteSpace(issuer)
                 message: INVALID_JWT_CONFIGURATION);
 }
 
-// Decode the cryptographically generated key stored in User Secrets.
+// Decode the cryptographically generated key from secure configuration.
 byte[] signingKeyBytes = Convert.FromBase64String(signingKey);
 
 if (signingKeyBytes.Length < MIN_SIGNING_KEY_BYTES)
@@ -142,33 +204,62 @@ builder.Services.AddSingleton<IAccessTokenIssuer>(
 builder.Services.AddSingleton<IRefreshTokenService, RefreshTokenService>();
 
 
-
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+
+// Centralized HTTP error handling.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DatabaseContentionExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
 
-const string BOOTSTRAP_COMMAND = "--bootstrap-admin";
+// ---------- Deployment configuration ----------
+
+const string AUTO_MIGRATE_KEY = "Database:AutoMigrate";
+
+const string BOOTSTRAP_ALLOW_KEY =
+        "BootstrapAdmin:AllowNonDevelopment";
+
 const string ADMIN_USERNAME_KEY = "BootstrapAdmin:Username";
 const string ADMIN_PASSWORD_KEY = "BootstrapAdmin:Password";
 
-const string DEVELOPMENT_ONLY =
-        "Administrator bootstrap is only allowed in Development.";
+const string BOOTSTRAP_NOT_ALLOWED =
+        "Administrator bootstrap is not enabled for this environment.";
 
 const string MISSING_CREDENTIALS =
         "Administrator bootstrap credentials are missing.";
 
-if (args.Length == 1 && args[0] == BOOTSTRAP_COMMAND)
-{
-        // Bootstrap is explicitly invoked, never part of normal API startup.
-        if (!app.Environment.IsDevelopment())
-        {
-                throw new InvalidOperationException(
-                        message: DEVELOPMENT_ONLY);
-        }
 
+// Security: Non-development bootstrap requires explicit permission.
+// Normal API startup never creates an administrator.
+if (bootstrapRequested
+        && !app.Environment.IsDevelopment()
+        && !app.Configuration.GetValue<bool>(key: BOOTSTRAP_ALLOW_KEY))
+{
+        throw new InvalidOperationException(
+                message: BOOTSTRAP_NOT_ALLOWED);
+}
+
+
+// Apply pending migrations before accepting HTTP requests.
+// Deployment uses a single AuthService instance with persistent SQLite storage.
+if (app.Configuration.GetValue<bool>(key: AUTO_MIGRATE_KEY))
+{
+        using IServiceScope migrationScope =
+                app.Services.CreateScope();
+
+        AuthDbContext dbContext = migrationScope.ServiceProvider
+                .GetRequiredService<AuthDbContext>();
+
+        await dbContext.Database.MigrateAsync();
+}
+
+
+// ---------- Initial administrator bootstrap ----------
+
+if (bootstrapRequested)
+{
         string? username = app.Configuration[ADMIN_USERNAME_KEY];
         string? password = app.Configuration[ADMIN_PASSWORD_KEY];
 
@@ -198,19 +289,62 @@ if (args.Length == 1 && args[0] == BOOTSTRAP_COMMAND)
 }
 
 
-// Configure the HTTP request pipeline.
+// ---------- HTTP request pipeline ----------
+
 if (app.Environment.IsDevelopment())
 {
         app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+app.UseExceptionHandler();
+
+
+// Nginx Proxy Manager terminates public HTTPS.
+const string TLS_PROXY_KEY = "Deployment:BehindTlsProxy";
+
+if (!app.Configuration.GetValue<bool>(key: TLS_PROXY_KEY))
+{
+        app.UseHttpsRedirection();
+}
+
+
+// Serve the Blazor frontend from the same origin as the API.
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
+
 
 // Authentication identifies the caller before authorization checks permissions.
 app.UseAuthentication();
 
 app.UseAuthorization();
 
+
+// Verify database connectivity without exposing data.
+app.MapGet(
+        pattern: "/health",
+        handler: async (
+                AuthDbContext dbContext,
+                CancellationToken cancellationToken) =>
+        {
+                bool reachable = await dbContext.Database.CanConnectAsync(
+                        cancellationToken: cancellationToken);
+
+                return Results.StatusCode(
+                        statusCode: reachable
+                                ? StatusCodes.Status200OK
+                                : StatusCodes.Status503ServiceUnavailable);
+        })
+        .AllowAnonymous();
+
+
 app.MapControllers();
+
+// Unknown API routes must not return the Blazor HTML page.
+app.MapFallback(
+        pattern: "/api/{**path}",
+        handler: () => Results.NotFound());
+
+// Support client-side navigation in Blazor.
+app.MapFallbackToFile(filePath: "index.html");
 
 app.Run();

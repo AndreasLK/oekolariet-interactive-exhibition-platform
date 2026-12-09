@@ -24,9 +24,10 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
         public class PublishGameCommandHandlerTests
         {
                 private const string SNAPSHOT_JSON = "{\"game\":\"snapshot\"}";
-
+                private const string PACKAGE_JSON = "{\"implementationJson\":\"packed\"}";
                 private readonly Mock<IGameRepository> _repository = new();
                 private readonly Mock<IGameSnapshotBuilder> _snapshotBuilder = new();
+                private readonly Mock<IPublishBundleResolver> _bundleResolver = new();
                 private readonly Mock<IScreenPublisher> _screenPublisher = new();
                 private readonly Mock<TimeProvider> _timeProvider = new();
                 private readonly PublishGameCommandHandler _handler;
@@ -43,8 +44,8 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
 
                         // The snapshot format is Infrastructure's job, so every game becomes the same JSON here.
                         this._snapshotBuilder
-                                .Setup(expression: builder => builder.Build(It.IsAny<GameEntity>()))
-                                .Returns(value: SNAPSHOT_JSON);
+                                .Setup(expression: builder => builder.BuildAsync(It.IsAny<GameEntity>(), It.IsAny<CancellationToken>()))
+                                .ReturnsAsync(value: SNAPSHOT_JSON);
 
                         // Every screen gets the game unless a test chooses something else for one screen.
                         this._screenPublisher
@@ -52,9 +53,15 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
                                         It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()))
                                 .ReturnsAsync(value: ScreenPublishOutcome.Delivered);
 
+                        // ContentService packs the snapshot. Here every snapshot becomes the same package.
+                        this._bundleResolver
+                                .Setup(expression: resolver => resolver.ResolveAsync(It.IsAny<Guid?>(), SNAPSHOT_JSON, It.IsAny<CancellationToken>()))
+                                .ReturnsAsync(value: PACKAGE_JSON);
+
                         this._handler = new PublishGameCommandHandler(
                                 gameRepository: this._repository.Object,
                                 snapshotBuilder: this._snapshotBuilder.Object,
+                                bundleResolver: this._bundleResolver.Object,
                                 screenPublisher: this._screenPublisher.Object,
                                 timeProvider: this._timeProvider.Object);
                 }
@@ -81,7 +88,7 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
 
                 /// <summary>Each chosen screen gets the snapshot JSON once.</summary>
                 [Fact]
-                public async Task HandleAsyncSendsSnapshotToEachScreen()
+                public async Task HandleAsyncSendsPackageToEachScreen()
                 {
                         // Arrange
                         GameWithLock ready = GameFactory.CreateReadyToPublish();
@@ -98,10 +105,10 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
 
                         // Assert
                         this._screenPublisher.Verify(
-                                expression: publisher => publisher.PublishAsync(screenA, SNAPSHOT_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
+                                expression: publisher => publisher.PublishAsync(screenA, PACKAGE_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
                                 times: Times.Once());
                         this._screenPublisher.Verify(
-                                expression: publisher => publisher.PublishAsync(screenB, SNAPSHOT_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
+                                expression: publisher => publisher.PublishAsync(screenB, PACKAGE_JSON, It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
                                 times: Times.Once());
                 }
 
@@ -272,6 +279,34 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
                                 times: Times.Never());
                         this._repository.Verify(
                                 expression: repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
+                                times: Times.Never());
+                }
+
+                /// <summary>
+                /// If ContentService cannot pack the game, nothing is saved and nothing is sent,
+                /// so the game is never marked as published without reaching a screen.
+                /// </summary>
+                [Fact]
+                public async Task HandleAsyncSavesAndSendsNothingWhenPackingFails()
+                {
+                        // Arrange
+                        GameWithLock ready = GameFactory.CreateReadyToPublish();
+                        this._repository
+                                .Setup(expression: repository => repository.GetByIdAsync(ready.Game.Id, It.IsAny<CancellationToken>()))
+                                .ReturnsAsync(value: ready.Game);
+
+                        this._bundleResolver
+                                .Setup(expression: resolver => resolver.ResolveAsync(It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                                .ThrowsAsync(exception: new HttpRequestException(message: "ContentService is down."));
+
+                        PublishGameCommand command = new(GameId: ready.Game.Id, LockToken: ready.LockToken, ActorId: GameFactory.ACTOR, ScreenIds: [Guid.NewGuid()]);
+
+                        // Act and Assert
+                        await Assert.ThrowsAsync<HttpRequestException>(testCode: () => this._handler.HandleAsync(command: command, cancellationToken: TestContext.Current.CancellationToken));
+
+                        this._repository.Verify(expression: repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), times: Times.Never());
+                        this._screenPublisher.Verify(
+                                expression: publisher => publisher.PublishAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
                                 times: Times.Never());
                 }
         }

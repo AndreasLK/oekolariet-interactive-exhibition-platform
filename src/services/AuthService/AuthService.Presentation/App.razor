@@ -1,0 +1,26 @@
+@using AuthService.Presentation.Accounts
+
+<Scaffold EnableToasts="true"
+          Modifier="@(UIModifier.New.AlignItems(HorizontalAlignment.Center).Padding(24))">
+
+    <TopBar>
+        <Navbar Title="Økolariet Administration"
+                BrandHref="/" />
+    </TopBar>
+
+    <ChildContent>
+
+        <Column Modifier="@(UIModifier.New.FillMaxWidth().MaxWidth(1280))"
+                Gap="1.5rem">
+
+            <AuthGate>
+
+                <AccountOverview />
+
+            </AuthGate>
+
+        </Column>
+
+    </ChildContent>
+
+</Scaffold>

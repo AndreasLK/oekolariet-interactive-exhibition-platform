@@ -69,6 +69,9 @@
     // True if ContentService could not be reached, e.g. when it is not running or CORS is not set up.
     private bool _loadFailed;
 
+    // Tracks which SuggestionsVersion was last fetched so uploads trigger a refresh.
+    private int _loadedSuggestionsVersion = -1;
+
     /// <summary>Reads images and builds their URLs. Only reading happens here.</summary>
     [Inject]
     private IContentServiceImageClient ImageClient { get; set; } = default!;
@@ -76,6 +79,10 @@
     /// <summary>The chosen image's id, or null. Comes DOWN from the settings.</summary>
     [Parameter]
     public Guid? ImageId { get; set; }
+
+    /// <summary>Incremented by the page when new images are uploaded so the quick choices reload.</summary>
+    [Parameter]
+    public int SuggestionsVersion { get; set; }
 
     /// <summary>A quick choice was clicked. Goes UP with the image's id.</summary>
     [Parameter]
@@ -93,14 +100,31 @@
     [Parameter]
     public EventCallback OnRemove { get; set; }
 
-    /// <summary>Loads the quick choices once, when the section is shown.</summary>
-    protected override async Task OnInitializedAsync()
+    /// <summary>Loads the quick choices initially and reloads whenever a new upload bumps SuggestionsVersion.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        // Guard against redundant ContentService fetches on unrelated parent re-renders (e.g. moving bins or renaming items).
+        if (this._loadedSuggestionsVersion == this.SuggestionsVersion)
+        {
+            return;
+        }
+
+        // Record the version before awaiting so concurrent parameter passes do not trigger duplicate requests.
+        this._loadedSuggestionsVersion = this.SuggestionsVersion;
+        await this.LoadSuggestionsAsync();
+    }
+
+    // Fetches the newest images in the sorting game album from ContentService.
+    private async Task LoadSuggestionsAsync()
     {
         ContentImageQuery query = new()
         {
             PageSize = SUGGESTION_COUNT,
             AlbumPath = ImageAlbums.SORTING_GAME
         };
+
+        // Clear any previous error banner before retrying.
+        this._loadFailed = false;
 
         try
         {

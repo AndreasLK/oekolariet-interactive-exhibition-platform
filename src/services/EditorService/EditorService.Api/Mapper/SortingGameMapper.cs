@@ -3,6 +3,7 @@ using EditorService.Facade.Commands.SortingGames.CategoryRecievers;
 using EditorService.Facade.DTOs.SortingGames;
 using EditorService.Facade.DTOs.SortingGames.CategoryItems;
 using EditorService.Facade.DTOs.SortingGames.CategoryRecievers;
+using EditorService.Sdk.Games.Responses;
 using EditorService.Sdk.SortingGames.Requests.CategoryItems;
 using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses;
@@ -114,8 +115,17 @@ namespace EditorService.Api.Mapper
                                 Title: dto.Title,
                                 Status: dto.Status,
                                 TemplateId: dto.TemplateId,
-                                ThemeId: dto.ThemeId,
+                                ScreenFormat: dto.ScreenFormat,
+                                PublishedAt: dto.PublishedAt,
+                                ScreenPublications: dto.ScreenPublications
+                                        .Select(selector: publication => new ScreenPublicationResponse(
+                                                ScreenId: publication.ScreenId,
+                                                Outcome: publication.Outcome,
+                                                GameVersion: publication.GameVersion,
+                                                SentAt: publication.SentAt))
+                                        .ToList(),
                                 DurationSeconds: dto.DurationSeconds,
+                                MaxScore: dto.MaxScore,
                                 // Each category and item uses the two ToResponse methods above.
                                 CategoryReceivers: dto.CategoryReceivers.Select(selector: ToResponse).ToList(),
                                 CategoryItems: dto.CategoryItems.Select(selector: ToResponse).ToList());

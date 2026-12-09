@@ -24,6 +24,15 @@ namespace EditorService.Presentation.Pages.Editor
                         this._isPublishOpen = true;
                 }
 
+                /// <summary>
+                /// Opens the preview: the game exactly as a screen will show it. The editor's changes are already saved,
+                /// so the preview always shows the latest version.
+                /// </summary>
+                private void OpenPreview()
+                {
+                        this.Navigation.NavigateTo(uri: $"/games/{this.GameId}/preview");
+                }
+
                 /// <summary>The dialog was closed with "Luk", "Annuller", Escape or the backdrop.</summary>
                 private void ClosePublish()
                 {
@@ -31,11 +40,32 @@ namespace EditorService.Presentation.Pages.Editor
                 }
 
                 /// <summary>
-                /// "Udgiv" or "Send igen" in the dialog: publish to the chosen screens.
+                /// "Udgiv" or "Send igen" in the dialog: publish to the chosen screens without interrupting active visitors.
                 /// Uses RunChangeAsync, so the lock, the errors and reloading the game work like every other change.
                 /// </summary>
                 /// <param name="screenIds">The chosen screens, or one screen for "Send igen".</param>
-                private async Task HandlePublishAsync(IReadOnlyList<Guid> screenIds)
+                private Task HandlePublishAsync(IReadOnlyList<Guid> screenIds)
+                {
+                        return this.PublishToScreensAsync(screenIds: screenIds, force: false);
+                }
+
+                /// <summary>
+                /// "Force" in the publish dialog: re-publishes queued screens with <c>force: true</c> so ScreenManager
+                /// and ScreenServer push the new UI immediately even if a screen reports an active guest session.
+                /// </summary>
+                /// <param name="screenIds">The queued screens to force-push.</param>
+                private Task HandleForcePublishAsync(IReadOnlyList<Guid> screenIds)
+                {
+                        return this.PublishToScreensAsync(screenIds: screenIds, force: true);
+                }
+
+                /// <summary>
+                /// Sends the game to <paramref name="screenIds"/> using the active edit lock and merges the per-screen
+                /// outcomes into <see cref="_publishResults"/> so the dialog shows live delivery feedback.
+                /// </summary>
+                /// <param name="screenIds">Target screens to receive the published game.</param>
+                /// <param name="force">True to bypass busy-screen queuing and activate immediately.</param>
+                private async Task PublishToScreensAsync(IReadOnlyList<Guid> screenIds, bool force)
                 {
                         this._isPublishing = true;
 
@@ -44,7 +74,10 @@ namespace EditorService.Presentation.Pages.Editor
                                 await this.RunChangeAsync(change: async lockToken =>
                                 {
                                         PublishResultResponse result = await this.Api.PublishGameAsync(
-                                                gameId: this.GameId, lockToken: lockToken, screenIds: screenIds);
+                                                gameId: this.GameId,
+                                                lockToken: lockToken,
+                                                screenIds: screenIds,
+                                                force: force);
 
                                         this.AddPublishResults(results: result.Screens);
                                 });

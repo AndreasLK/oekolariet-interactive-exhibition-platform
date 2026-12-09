@@ -19,6 +19,7 @@ namespace EditorService.Application.CommandHandlers.Games
         {
                 private readonly IGameRepository _gameRepository;
                 private readonly IGameSnapshotBuilder _snapshotBuilder;
+                private readonly IPublishBundleResolver _bundleResolver;
                 private readonly IScreenPublisher _screenPublisher;
                 private readonly TimeProvider _timeProvider;
 
@@ -27,16 +28,19 @@ namespace EditorService.Application.CommandHandlers.Games
                 /// </summary>
                 /// <param name="gameRepository">Gets and saves games.</param>
                 /// <param name="snapshotBuilder">Turns the game into the JSON the screen shows.</param>
+                /// <param name="bundleResolver">Resolves the publish bundle for each screen.</param>
                 /// <param name="screenPublisher">Sends the game to one screen.</param>
                 /// <param name="timeProvider">Gives the current server time.</param>
                 public PublishGameCommandHandler(
                         IGameRepository gameRepository,
                         IGameSnapshotBuilder snapshotBuilder,
+                        IPublishBundleResolver bundleResolver,
                         IScreenPublisher screenPublisher,
                         TimeProvider timeProvider)
                 {
                         this._gameRepository = gameRepository;
                         this._snapshotBuilder = snapshotBuilder;
+                        this._bundleResolver = bundleResolver;
                         this._screenPublisher = screenPublisher;
                         this._timeProvider = timeProvider;
                 }
@@ -54,12 +58,18 @@ namespace EditorService.Application.CommandHandlers.Games
                         // 3. Publish the game. The domain checks the lock, the template and the content.
                         game.Publish(lockToken: command.LockToken, actorId: command.ActorId, now: now);
 
-                        // 4. Save first, so the game is published even if a screen is down.
-                        await this._gameRepository.SaveChangesAsync(cancellationToken: cancellationToken);
-
-                        // 5. Build what the screens get: the game as JSON, and the images they may fetch.
-                        string payloadJson = this._snapshotBuilder.Build(game: game);
+                        // 4. Build what the screens get: the frame and the game as JSON, packed by ContentService
+                        //    with the template, the images and a checksum. Done before saving, so a failure here
+                        //    leaves the game unpublished instead of published but never sent.
+                        string documentJson = await this._snapshotBuilder.BuildAsync(game: game, cancellationToken: cancellationToken);
+                        string payloadJson = await this._bundleResolver.ResolveAsync(
+                                templateId: game.TemplateId,
+                                implementationJson: documentJson,
+                                cancellationToken: cancellationToken);
                         IReadOnlyList<Guid> imageIds = game.GetImageIds();
+
+                        // 5. Save, so the game is published even if a screen is down.
+                        await this._gameRepository.SaveChangesAsync(cancellationToken: cancellationToken);
 
                         // 6. Send to each chosen screen, one at a time. A failed screen does not stop the others.
                         //    Distinct: the same screen chosen twice only gets the game once.
@@ -70,7 +80,8 @@ namespace EditorService.Application.CommandHandlers.Games
                                         screenId: screenId,
                                         payloadJson: payloadJson,
                                         allowedImageIds: imageIds,
-                                        cancellationToken: cancellationToken);
+                                        cancellationToken: cancellationToken,
+                                        force: command.Force);
 
                                 // The game remembers where it was sent, so the editor can show it later.
                                 game.RecordScreenPublication(screenId: screenId, outcome: outcome, now: now);

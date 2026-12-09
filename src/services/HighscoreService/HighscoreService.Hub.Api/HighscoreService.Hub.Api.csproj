@@ -5,6 +5,7 @@
                 <ImplicitUsings>enable</ImplicitUsings>
                 <Nullable>enable</Nullable>
                 <GenerateDocumentationFile>true</GenerateDocumentationFile>
+                <UserSecretsId>11bdca80-b442-4077-81e8-00629b1871d9</UserSecretsId>
         </PropertyGroup>
 
         <ItemGroup>
@@ -14,6 +15,10 @@
                         <PrivateAssets>all</PrivateAssets>
                         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
                 </PackageReference>
+                <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+                <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+                <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
+                <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
                 <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
         </ItemGroup>
 
@@ -21,6 +26,7 @@
                 <ProjectReference Include="..\HighscoreService.Application\HighscoreService.Application.csproj" />
                 <ProjectReference Include="..\HighscoreService.Hub.Infrastructure\HighscoreService.Hub.Infrastructure.csproj" />
                 <ProjectReference Include="..\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />
+                <ProjectReference Include="..\..\ScreenManagerService\ScreenManagerService.Sdk\ScreenManagerService.Sdk.csproj" />
         </ItemGroup>
 
 </Project>

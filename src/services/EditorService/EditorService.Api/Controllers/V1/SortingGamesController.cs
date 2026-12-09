@@ -15,6 +15,8 @@ using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses;
+using EditorService.Api.Authentication;
+using Microsoft.AspNetCore.Authorization;
 
 namespace EditorService.Api.Controllers.V1
 {
@@ -109,6 +111,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The name, color and image of the new category.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>The new category with its id.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpPost(template: "receivers")]
                 [EndpointSummary(summary: "Tilføjer en kategori til et sorteringsspil")]
                 [ProducesResponseType(statusCode: StatusCodes.Status201Created)]
@@ -140,6 +143,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The new name, color and image.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the category is changed.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpPut(template: "receivers/{receiverId:guid}")]
                 [EndpointSummary(summary: "Opdaterer en kategori")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
@@ -165,6 +169,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the category is removed.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpDelete(template: "receivers/{receiverId:guid}")]
                 [EndpointSummary(summary: "Sletter en kategori og dens items")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
@@ -192,6 +197,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The name, explanation, image and category of the new item.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>The new item with its id.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpPost(template: "items")]
                 [EndpointSummary(summary: "Tilføjer et item til en kategori")]
                 [ProducesResponseType(statusCode: StatusCodes.Status201Created)]
@@ -223,6 +229,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="request">The new name, explanation and image.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the item is changed.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpPut(template: "items/{itemId:guid}")]
                 [EndpointSummary(summary: "Opdaterer et item")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
@@ -247,6 +254,7 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
                 /// <param name="cancellationToken">A token that cancels the operation.</param>
                 /// <returns>No content when the item is removed.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
                 [HttpDelete(template: "items/{itemId:guid}")]
                 [EndpointSummary(summary: "Sletter et item")]
                 [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]

@@ -251,16 +251,12 @@ namespace HighscoreService.Screen.Infrastructure.Repositories
                         try
                         {
                                 DateTimeOffset utc = cutoffUtc.ToUniversalTime();
-                                List<Guid> outboxIds = await this._dbContext.OutboxEntries
-                                        .AsNoTracking()
-                                        .Select(o => o.HighscoreId)
-                                        .ToListAsync(cancellationToken);
 
-                                // Never prune unsynced outbox items or soft-delete tombstones.
+                                // Never prune unsynced outbox items or soft-delete tombstones; use NOT EXISTS to avoid SQLite parameter limits.
                                 int deleted = await this._dbContext.Highscores
                                         .Where(e => !e.IsDeleted
                                                 && e.PlayedAtUtc < utc
-                                                && !outboxIds.Contains(e.Id))
+                                                && !this._dbContext.OutboxEntries.Any(o => o.HighscoreId == e.Id))
                                         .ExecuteDeleteAsync(cancellationToken);
 
                                 if (deleted > 0)

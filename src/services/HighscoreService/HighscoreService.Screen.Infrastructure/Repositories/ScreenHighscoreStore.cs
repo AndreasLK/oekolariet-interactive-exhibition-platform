@@ -182,7 +182,7 @@ namespace HighscoreService.Screen.Infrastructure.Repositories
                         int windowHours,
                         CancellationToken cancellationToken)
                 {
-                        // Count higher scores (or newer ties) within the rolling window for rank = betterCount + 1.
+                        // Count higher scores (or newer ties) within [PlayedAtUtc - windowHours, PlayedAtUtc] so rank reflects that exact moment.
                         DateTimeOffset windowStart = entity.PlayedAtUtc.AddHours(-windowHours);
                         int betterCount = await this._dbContext.Highscores
                                 .AsNoTracking()
@@ -191,6 +191,7 @@ namespace HighscoreService.Screen.Infrastructure.Repositories
                                         && !e.IsTimedOut
                                         && e.Name != null
                                         && e.PlayedAtUtc >= windowStart
+                                        && e.PlayedAtUtc <= entity.PlayedAtUtc
                                         && (e.Score > entity.Score
                                                 || (e.Score == entity.Score && e.PlayedAtUtc > entity.PlayedAtUtc)))
                                 .CountAsync(cancellationToken);

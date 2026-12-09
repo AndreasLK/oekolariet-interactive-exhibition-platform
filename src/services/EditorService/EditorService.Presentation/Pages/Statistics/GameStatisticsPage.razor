@@ -1,0 +1,128 @@
+@page "/games/{GameId:guid}"
+
+<PageTitle>Statistik · Økolariet Editor</PageTitle>
+
+@if (this._game is null)
+{
+    <OrbitalLoader LoadingText="Henter spillet..." />
+}
+else
+{
+    <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+
+        @* Top: back to the list on the left, what can be done with the game on the right. *@
+        <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+            <ActionButton Text="← Alle spil"
+                          Variant="ActionButton.ButtonVariant.Outline"
+                          Size="ActionButton.ButtonSize.Small"
+                          OnClick="@this.GoBack" />
+            <Row Gap="0.5rem" VerticalAlignment="VerticalAlignment.Center">
+                <ActionButton Text="Rediger spil"
+                              Variant="ActionButton.ButtonVariant.Solid"
+                              Size="ActionButton.ButtonSize.Small"
+                              IsDisabled="@this._isDeleting"
+                              OnClick="@this.OpenEditor" />
+            </Row>
+        </Row>
+
+        @* The title with the game's status, and which period the numbers are for. *@
+        <Column Gap="0.5rem">
+            <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center" Wrap="true">
+                <Text Value="@this._game.Title" Variant="TypographyVariant.H1" />
+                <GameStatusPill Status="@this._game.Status" />
+            </Row>
+            <Text Value="@this.PeriodText" Variant="TypographyVariant.Body" Muted="true" />
+        </Column>
+
+        @* Which period and which ages. The page loads the statistics again when they change. *@
+        <StatisticsFilter Values="@this._filter"
+                          PublishedAt="@this._game.PublishedAt"
+                          OnApply="@this.HandleFilterAppliedAsync" />
+
+        <Divider />
+
+        @if (this._isLoadingStatistics)
+        {
+            <OrbitalLoader LoadingText="Henter statistikken..." />
+        }
+        else if (this._statisticsError is not null)
+        {
+            @* HighscoreService is down. The rest of the page still works. *@
+            <Column Gap="0.75rem">
+                <span class="message">@this._statisticsError</span>
+                <Row>
+                    <ActionButton Text="Prøv igen"
+                                  Variant="ActionButton.ButtonVariant.Outline"
+                                  Size="ActionButton.ButtonSize.Small"
+                                  OnClick="@this.LoadStatisticsAsync" />
+                </Row>
+            </Column>
+        }
+        else if (this._statistics is not null && this._statistics.Plays.TotalPlays == 0)
+        {
+            <span class="message muted">Spillet er ikke blevet spillet i den valgte periode.</span>
+        }
+        else if (this._statistics is not null)
+        {
+            <Column Gap="2rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                <DifficultyCard Difficulty="@this._statistics.Difficulty" />
+
+                <div class="stat-cards">
+                    <StatCard Label="Antal spil"
+                              Value="@FormatNumber(value: this._statistics.Plays.TotalPlays)" />
+                    <StatCard Label="Gennemsnit"
+                              Value="@FormatNumber(value: this._statistics.Plays.AverageScore)"
+                              Hint="@($"af {this._statistics.MaxScore} mulige point")" />
+                    <StatCard Label="Fik maks. score"
+                              Value="@FormatPercent(percent: this._statistics.Plays.MaxScorePercent)"
+                              Hint="@($"{this._statistics.Plays.MaxScoreCount} spil")" />
+                    <StatCard Label="Kom i top 10"
+                              Value="@FormatPercent(percent: this._statistics.Plays.Top10Percent)"
+                              Hint="@($"{this._statistics.Plays.Top10Count} spil")" />
+                    <StatCard Label="Fik 1. pladsen"
+                              Value="@FormatPercent(percent: this._statistics.Plays.FirstPlacePercent)"
+                              Hint="@($"{this._statistics.Plays.FirstPlaceCount} spil")" />
+                </div>
+
+                <section class="section">
+                    <h2>Score-fordeling</h2>
+                    <ScoreDistribution Intervals="@this._statistics.Plays.ScoreDistribution" />
+                </section>
+
+                <section class="section">
+                    <h2>Sværeste affald</h2>
+                    <HardestItems Items="@this._statistics.Plays.Items" />
+                </section>
+
+                <section class="section">
+                    <h2>Aldersgrupper</h2>
+                    <AgeGroupList Groups="@this._statistics.Plays.AgeGroups" />
+                </section>
+            </Column>
+        }
+
+        <Divider />
+
+        @* Deleting is at the very bottom, away from "Rediger spil", so it is not clicked by mistake. *@
+        <section class="section">
+            <h2>Slet spillet</h2>
+            <span class="message muted">Spillet med kategorier, affald og alle highscores slettes. Billederne bliver i mediebiblioteket.</span>
+            <Row>
+                <ActionButton Text="Slet spil"
+                              Variant="ActionButton.ButtonVariant.Outline"
+                              Size="ActionButton.ButtonSize.Small"
+                              IsLoading="@this._isDeleting"
+                              IsDisabled="@this._isDeleting"
+                              OnClick="@this.OpenDelete" />
+            </Row>
+        </section>
+
+        @* "Are you sure?" before deleting. Also says what is NOT deleted (the images). *@
+        <ConfirmDialog IsOpen="@this._isDeleteOpen"
+                       Title="@($"Slet \"{this._game.Title}\"?")"
+                       Message="Spillet med kategorier, affald og alle highscores slettes. Billederne bliver i mediebiblioteket. Det kan ikke fortrydes."
+                       ConfirmText="Slet spil"
+                       OnConfirm="@this.DeleteGameAsync"
+                       OnCancel="@this.CloseDelete" />
+    </Column>
+}

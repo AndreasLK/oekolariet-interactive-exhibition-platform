@@ -4,11 +4,10 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="ALKsPersonalUI" Version="3.3.0" />
+          <PackageReference Include="ALKsPersonalUI" Version="3.4.4" />
           <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
           <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0" PrivateAssets="all" />
   </ItemGroup>
@@ -17,6 +16,8 @@
     <ProjectReference Include="..\EditorService.Sdk\EditorService.Sdk.csproj" />
     <ProjectReference Include="..\..\ContentService\ContentService.Components\ContentService.Components.csproj" />
     <ProjectReference Include="..\..\ContentService\ContentService.Sdk\ContentService.Sdk.csproj" />
+    <ProjectReference Include="..\..\AuthService\AuthService.Sdk\AuthService.Sdk.csproj" />
+    <ProjectReference Include="..\..\AuthService\AuthService.Components\AuthService.Components.csproj" />
   </ItemGroup>
 
 </Project>

@@ -205,41 +205,5 @@ namespace HighscoreService.Tests.Hub
                         Assert.Equal(1, report.TimedOutPlays);
                         Assert.Equal(50.0, report.AbandonmentRatePercent);
                 }
-
-                /// <summary>
-                /// Verifies <see cref="HubScreenRegistrationStore.EnrollIdempotentAsync"/> enforces the pending queue cap
-                /// while still allowing idempotent retries for already-enrolled screens.
-                /// </summary>
-                [Fact]
-                public async Task HubScreenRegistrationStore_EnforcesPendingQueueCap()
-                {
-                        // Arrange: Seed 2 pending screens with maxPendingCount = 2.
-                        await this._fixture.ResetDatabaseAsync();
-                        await using HubHighscoreDbContext dbContext = this._fixture.CreateDbContext();
-                        HubScreenRegistrationStore store = new(dbContext);
-                        CancellationToken ct = TestContext.Current.CancellationToken;
-
-                        ScreenRegistration first = ScreenRegistration.Enroll(
-                                Guid.CreateVersion7(), "kiosk-1", null, "secret-1-at-least-16-chars", DateTimeOffset.UtcNow);
-                        ScreenRegistration second = ScreenRegistration.Enroll(
-                                Guid.CreateVersion7(), "kiosk-2", null, "secret-2-at-least-16-chars", DateTimeOffset.UtcNow);
-                        ScreenRegistration third = ScreenRegistration.Enroll(
-                                Guid.CreateVersion7(), "kiosk-3", null, "secret-3-at-least-16-chars", DateTimeOffset.UtcNow);
-
-                        // Act
-                        HighscoreService.Application.Models.ScreenEnrollmentOutcome firstOutcome = await store.EnrollIdempotentAsync(first, maxPendingCount: 2, ct);
-                        HighscoreService.Application.Models.ScreenEnrollmentOutcome secondOutcome = await store.EnrollIdempotentAsync(second, maxPendingCount: 2, ct);
-                        HighscoreService.Application.Models.ScreenEnrollmentOutcome cappedOutcome = await store.EnrollIdempotentAsync(third, maxPendingCount: 2, ct);
-                        HighscoreService.Application.Models.ScreenEnrollmentOutcome retryOutcome = await store.EnrollIdempotentAsync(first, maxPendingCount: 2, ct);
-
-                        // Assert: New 3rd enrollment is rejected, while idempotent retry of 1st succeeds.
-                        Assert.True(firstOutcome.WasCreated);
-                        Assert.True(secondOutcome.WasCreated);
-                        Assert.True(cappedOutcome.PendingCapReached);
-                        Assert.Null(cappedOutcome.Registration);
-                        Assert.False(retryOutcome.WasCreated);
-                        Assert.False(retryOutcome.PendingCapReached);
-                        Assert.NotNull(retryOutcome.Registration);
-                }
         }
 }

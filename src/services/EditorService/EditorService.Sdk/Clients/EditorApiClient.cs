@@ -10,6 +10,7 @@ using EditorService.Sdk.SortingGames.Requests.CategoryRecievers;
 using EditorService.Sdk.SortingGames.Responses;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
+using EditorService.Sdk.Statistics.Responses;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -72,6 +73,26 @@ namespace EditorService.Sdk.Clients
                         UpdateGameTemplateRequest request = new(TemplateId: templateId);
 
                         HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/games/{gameId}/template", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>Changes the shape of the screen the game is made for. PUT api/v1/games/{gameId}/screen-format</summary>
+                public async Task ChangeScreenFormatAsync(Guid gameId, Guid lockToken, string screenFormat, CancellationToken cancellationToken = default)
+                {
+                        ChangeScreenFormatRequest request = new(ScreenFormat: screenFormat);
+
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/games/{gameId}/screen-format", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>
+                /// Deletes the game with all its content, and its highscores in HighscoreService. DELETE api/v1/games/{gameId}
+                /// Needs the edit lock. Throws EditorApiException with status 503 when HighscoreService cannot be reached;
+                /// then nothing is deleted.
+                /// </summary>
+                public async Task DeleteGameAsync(Guid gameId, Guid lockToken, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Delete, requestUri: $"api/v1/games/{gameId}", lockToken: lockToken, cancellationToken: cancellationToken);
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
 
@@ -282,14 +303,92 @@ namespace EditorService.Sdk.Clients
                 /// Publishes the game and sends it to the chosen screens. POST api/v1/games/{gameId}/publish
                 /// Returns 200 even if some screens did not get it; the outcome for each screen is in the response.
                 /// </summary>
-                public async Task<PublishResultResponse> PublishGameAsync(Guid gameId, Guid lockToken, IReadOnlyList<Guid> screenIds, CancellationToken cancellationToken = default)
+                /// <param name="gameId">Identifier of the game to publish.</param>
+                /// <param name="lockToken">Active edit lock token held by the current editor session.</param>
+                /// <param name="screenIds">Target screen identifiers to receive the published package.</param>
+                /// <param name="force">
+                /// When <see langword="true"/>, instructs ScreenManager and the target screens to activate the new UI
+                /// immediately even if a guest session is active. Defaults to <see langword="false"/>.
+                /// </param>
+                /// <param name="cancellationToken">Token used to cancel the HTTP request.</param>
+                /// <returns>The updated game summary and per-screen delivery outcome.</returns>
+                public async Task<PublishResultResponse> PublishGameAsync(
+                        Guid gameId,
+                        Guid lockToken,
+                        IReadOnlyList<Guid> screenIds,
+                        bool force = false,
+                        CancellationToken cancellationToken = default)
                 {
-                        PublishGameRequest request = new(ScreenIds: screenIds);
+                        PublishGameRequest request = new(ScreenIds: screenIds, Force: force);
 
                         HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Post, requestUri: $"api/v1/games/{gameId}/publish", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
 
                         return await ReadRequiredAsync<PublishResultResponse>(response: response, cancellationToken: cancellationToken);
+                }
+
+
+                // ---------- Statistics ----------
+
+                /// <summary>
+                /// Gets the statistics of one game. GET api/v1/games/{gameId}/statistics
+                /// Every filter is optional; leaving one out means "no limit".
+                /// Throws EditorApiException with status 503 when HighscoreService cannot be reached right now.
+                /// </summary>
+                public async Task<GameStatisticsResponse> GetGameStatisticsAsync(
+                        Guid gameId,
+                        DateTimeOffset? fromUtc = null,
+                        DateTimeOffset? toUtc = null,
+                        int? minAge = null,
+                        int? maxAge = null,
+                        CancellationToken cancellationToken = default)
+                {
+                        // 1. Only the filters that are set go into the address.
+                        //    Times are sent in ISO format and escaped, because "+01:00" would otherwise be read as a space.
+                        List<string> filters = [];
+                        if (fromUtc is not null)
+                        {
+                                filters.Add(item: $"fromUtc={Uri.EscapeDataString(stringToEscape: fromUtc.Value.ToString(format: "O"))}");
+                        }
+                        if (toUtc is not null)
+                        {
+                                filters.Add(item: $"toUtc={Uri.EscapeDataString(stringToEscape: toUtc.Value.ToString(format: "O"))}");
+                        }
+                        if (minAge is not null)
+                        {
+                                filters.Add(item: $"minAge={minAge.Value}");
+                        }
+                        if (maxAge is not null)
+                        {
+                                filters.Add(item: $"maxAge={maxAge.Value}");
+                        }
+
+                        // 2. Build the address, e.g. api/v1/games/{id}/statistics?minAge=10&maxAge=12
+                        string requestUri = $"api/v1/games/{gameId}/statistics";
+                        if (filters.Count > 0)
+                        {
+                                requestUri = requestUri + "?" + string.Join(separator: "&", values: filters);
+                        }
+
+                        // 3. Call the Api.
+                        HttpResponseMessage response = await this._httpClient.GetAsync(requestUri: requestUri, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        return await ReadRequiredAsync<GameStatisticsResponse>(response: response, cancellationToken: cancellationToken);
+                }
+
+                /// <summary>
+                /// Gets the screen document of a game, exactly as a screen would get it, for the editor's preview.
+                /// </summary>
+                /// <param name="gameId">The game.</param>
+                /// <param name="cancellationToken">A token that cancels the operation.</param>
+                /// <returns>The screen document as JSON.</returns>
+                public async Task<GamePreviewResponse> GetGamePreviewAsync(Guid gameId, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this._httpClient.GetAsync(requestUri: $"api/v1/games/{gameId}/preview", cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        return await ReadRequiredAsync<GamePreviewResponse>(response: response, cancellationToken: cancellationToken);
                 }
         }
 }

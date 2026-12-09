@@ -26,10 +26,13 @@
 
     <TemplateSetting TemplateId="@this.TemplateId" OnChooseTemplate="@this.OnChooseTemplate" />
 
+    <ScreenFormatSetting ScreenFormat="@this.ScreenFormat" OnScreenFormatChanged="@this.OnScreenFormatChanged" />
+
     @if (this.SelectedReceiver is CategoryReceiverResponse selectedReceiver)
     {
         <Divider />
         <ReceiverSettings Receiver="@selectedReceiver"
+                          ImageSuggestionsVersion="@this.ImageSuggestionsVersion"
                           OnColorChanged="@(color => this.OnReceiverColorChanged.InvokeAsync(arg: (selectedReceiver.Id, color)))"
                           OnScaleChanged="@(scale => this.OnReceiverScaleChanged.InvokeAsync(arg: (selectedReceiver.Id, scale)))"
                           OnNameChanged="@(name => this.OnRenameCategory.InvokeAsync(arg: (selectedReceiver.Id, name)))"
@@ -44,6 +47,7 @@
     {
         <Divider />
         <ItemSettings Item="@selectedItem"
+                      ImageSuggestionsVersion="@this.ImageSuggestionsVersion"
                       OnScaleChanged="@(scale => this.OnItemScaleChanged.InvokeAsync(arg: (selectedItem.Id, scale)))"
                       OnSpawnRateChanged="@(rate => this.OnItemSpawnRateChanged.InvokeAsync(arg: (selectedItem.Id, rate.Count, rate.IntervalSeconds)))"
                       OnNameChanged="@(name => this.OnRenameItem.InvokeAsync(arg: (selectedItem.Id, name)))"
@@ -92,10 +96,22 @@
     /// <summary>"Vælg skabelon…" was clicked. Goes UP; the page opens the picker.</summary>
     [Parameter]
     public EventCallback OnChooseTemplate { get; set; }
+
+    /// <summary>The game's screen format, e.g. "Landscape16x9". Comes DOWN from the page.</summary>
+    [Parameter]
+    public string ScreenFormat { get; set; } = string.Empty;
+
+    /// <summary>A new screen format was chosen. Goes UP with the format.</summary>
+    [Parameter]
+    public EventCallback<string> OnScreenFormatChanged { get; set; }
+
     [Parameter] public EventCallback<(Guid Id, string Color)> OnReceiverColorChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnReceiverScaleChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnItemScaleChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int Count, int IntervalSeconds)> OnItemSpawnRateChanged { get; set; }
+
+    /// <summary>Bumped by the page after an image upload completes so the inline quick-picker reloads its suggestions.</summary>
+    [Parameter] public int ImageSuggestionsVersion { get; set; }
 
     // Image events, passed UP to the page with the id of the category or item. The page knows which one it is.
     [Parameter] public EventCallback<(Guid TargetId, Guid ImageId)> OnImageChosen { get; set; }

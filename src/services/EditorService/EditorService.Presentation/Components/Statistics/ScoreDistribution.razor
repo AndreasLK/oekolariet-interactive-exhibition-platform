@@ -1,0 +1,52 @@
+@using System.Globalization
+
+@* The score distribution: one column per interval from 0 to the max score.
+   The tallest column fills the height; the others are in proportion to it. *@
+<div class="chart">
+    @foreach (ScoreIntervalResponse interval in this.Intervals)
+    {
+        <div class="column">
+            <span class="count">@interval.PlayCount</span>
+            <div class="bar-area">
+                <div class="bar" style="height: @this.HeightFor(interval: interval)"></div>
+            </div>
+            <span class="range">@StatisticsFormat.Number(value: interval.LowerBound)–@StatisticsFormat.Number(value: interval.UpperBound)</span>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The intervals from the API, lowest first. Comes DOWN from the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ScoreIntervalResponse> Intervals { get; set; } = [];
+
+    /// <summary>The highest number of plays in one interval. The other columns are measured against it.</summary>
+    private int HighestCount
+    {
+        get
+        {
+            if (this.Intervals.Count == 0)
+            {
+                return 0;
+            }
+            else
+            {
+                return this.Intervals.Max(selector: interval => interval.PlayCount);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The column's height in percent. Written with a dot, because "45,5%" (Danish) is not valid CSS.
+    /// </summary>
+    private string HeightFor(ScoreIntervalResponse interval)
+    {
+        if (this.HighestCount == 0)
+        {
+            return "0%";
+        }
+
+        double percent = (double)interval.PlayCount / this.HighestCount * 100;
+        return percent.ToString(format: "0.#", provider: CultureInfo.InvariantCulture) + "%";
+    }
+}

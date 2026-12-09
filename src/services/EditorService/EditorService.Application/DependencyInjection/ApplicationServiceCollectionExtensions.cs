@@ -8,6 +8,8 @@ using EditorService.Application.Interfaces.CommandHandlers.Games;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames.CategoryItems;
 using EditorService.Application.Interfaces.CommandHandlers.SortingGames.CategoryRecievers;
+using EditorService.Application.Interfaces.QueryHandlers.Games;
+using EditorService.Application.QueryHandlers.Games;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -35,7 +37,7 @@ namespace EditorService.Application.DependencyInjection
                         services.AddScoped<ICreateSortingGameCommandHandler, CreateSortingGameCommandHandler>();
                         services.AddScoped<IRenameGameCommandHandler, RenameGameCommandHandler>();
                         services.AddScoped<IUpdateGameTemplateCommandHandler, UpdateGameTemplateCommandHandler>();
-                        services.AddScoped<IUpdateGameThemeCommandHandler, UpdateGameThemeCommandHandler>();
+                        services.AddScoped<IChangeScreenFormatCommandHandler, ChangeScreenFormatCommandHandler>();
                         services.AddScoped<IPublishGameCommandHandler, PublishGameCommandHandler>();
                         services.AddScoped<IDeleteGameCommandHandler, DeleteGameCommandHandler>();
 
@@ -59,6 +61,10 @@ namespace EditorService.Application.DependencyInjection
                         services.AddScoped<IChangeSpawnAreaCommandHandler, ChangeSpawnAreaCommandHandler>();
                         services.AddScoped<IChangeSpawnRateCommandHandler, ChangeSpawnRateCommandHandler>();
                         services.AddScoped<IChangeDurationCommandHandler, ChangeDurationCommandHandler>();
+
+                        // Query handlers: read only, no lock.
+                        services.AddScoped<IGetGameStatisticsQueryHandler, GetGameStatisticsQueryHandler>();
+                        services.AddScoped<IGetGamePreviewQueryHandler, GetGamePreviewQueryHandler>();
 
                         return services;
                 }

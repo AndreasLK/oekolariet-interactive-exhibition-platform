@@ -224,6 +224,77 @@ namespace EditorService.Domain.Tests.Entities
                         Assert.Equal(expected: "Sortér affaldet", actual: game.Title);
                 }
 
+                /// <summary>A new game is made for a wide 16:9 screen.</summary>
+                [Fact]
+                public void CreateUsesLandscapeScreenFormat()
+                {
+                        // Act
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+
+                        // Assert
+                        Assert.Equal(expected: ScreenFormat.Landscape16x9, actual: game.ScreenFormat);
+                }
+
+                /// <summary>With a valid lock, the screen format is changed.</summary>
+                [Fact]
+                public void ChangeScreenFormatChangesFormatWithValidLock()
+                {
+                        // Arrange
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+                        Guid token = game.AcquireLock(holderName: "Lise", deviceName: "PC1", now: NOW);
+
+                        // Act
+                        game.ChangeScreenFormat(screenFormat: ScreenFormat.Portrait9x16, lockToken: token, actorId: ACTOR, now: NOW);
+
+                        // Assert
+                        Assert.Equal(expected: ScreenFormat.Portrait9x16, actual: game.ScreenFormat);
+                }
+
+                /// <summary>You cannot change the screen format without the lock.</summary>
+                [Fact]
+                public void ChangeScreenFormatThrowsWithoutLock()
+                {
+                        // Arrange
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+
+                        // Act
+                        Action act = () => game.ChangeScreenFormat(screenFormat: ScreenFormat.Square1x1, lockToken: Guid.NewGuid(), actorId: ACTOR, now: NOW);
+
+                        // Assert
+                        Assert.Throws<EditLockRequiredException>(testCode: act);
+                }
+
+                /// <summary>A number that is not one of the four formats is refused.</summary>
+                [Fact]
+                public void ChangeScreenFormatThrowsForUnknownFormat()
+                {
+                        // Arrange
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+                        Guid token = game.AcquireLock(holderName: "Lise", deviceName: "PC1", now: NOW);
+
+                        // Act
+                        Action act = () => game.ChangeScreenFormat(screenFormat: (ScreenFormat)99, lockToken: token, actorId: ACTOR, now: NOW);
+
+                        // Assert
+                        Assert.Throws<DomainValidationException>(testCode: act);
+                }
+
+                /// <summary>A new screen format is a change, so a published game becomes a draft again.</summary>
+                [Fact]
+                public void ChangeScreenFormatMakesPublishedGameDraft()
+                {
+                        // Arrange
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+                        Guid token = game.AcquireLock(holderName: "Lise", deviceName: "PC1", now: NOW);
+                        game.Publish(lockToken: token, actorId: ACTOR, now: NOW);
+
+                        // Act
+                        game.ChangeScreenFormat(screenFormat: ScreenFormat.Standard4x3, lockToken: token, actorId: ACTOR, now: NOW);
+
+                        // Assert
+                        Assert.Equal(expected: GameStatus.Draft, actual: game.Status);
+                }
+
                 // ---------- Publishing ----------
 
                 /// <summary>The template is optional: a game without one can be published.</summary>

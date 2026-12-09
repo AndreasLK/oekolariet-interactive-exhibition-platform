@@ -11,5 +11,14 @@ namespace EditorService.Facade.Commands.Games
         /// <param name="LockToken">The token of the lock held by the employee.</param>
         /// <param name="ActorId">Who publishes the game.</param>
         /// <param name="ScreenIds">The screens to send the game to.</param>
-        public sealed record PublishGameCommand(Guid GameId, Guid LockToken, string ActorId, IReadOnlyList<Guid> ScreenIds);
+        /// <param name="Force">
+        /// <see langword="true"/> to force immediate delivery even when a screen reports an active guest session;
+        /// <see langword="false"/> (default) to queue busy screens until the current round finishes.
+        /// </param>
+        public sealed record PublishGameCommand(
+                Guid GameId,
+                Guid LockToken,
+                string ActorId,
+                IReadOnlyList<Guid> ScreenIds,
+                bool Force = false);
 }

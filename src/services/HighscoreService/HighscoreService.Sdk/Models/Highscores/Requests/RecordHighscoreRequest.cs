@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HighscoreService.Sdk.Models.Highscores.Requests
 {
         /// <summary>
@@ -11,6 +13,10 @@ namespace HighscoreService.Sdk.Models.Highscores.Requests
                 string SenderMacAddress,
                 Guid GameId,
                 DateTimeOffset? PlayedAtUtc = null,
-                bool IsTimedOut = false);
+                bool IsTimedOut = false,
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+                IReadOnlyList<ItemThrowRequest>? ItemThrows = null,
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+                int? RollingWindowHours = null);
 }
 

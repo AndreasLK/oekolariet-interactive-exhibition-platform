@@ -28,7 +28,8 @@ namespace HighscoreService.Application.Common
                                 IsTimedOut: entity.IsTimedOut,
                                 IsDeleted: entity.IsDeleted,
                                 DeletedAtUtc: entity.DeletedAtUtc,
-                                SyncSequence: entity.SyncSequence);
+                                SyncSequence: entity.SyncSequence,
+                                ItemThrows: entity.ItemThrows ?? []);
                 }
         }
 }

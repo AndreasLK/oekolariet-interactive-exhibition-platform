@@ -4,21 +4,20 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
-using HighscoreService.Application.Options;
 using HighscoreService.Facade.Dtos;
 using HighscoreService.Hub.Api;
-using HighscoreService.Hub.Api.Endpoints.Screens;
-using HighscoreService.Screen.Infrastructure.Sync;
+using HighscoreService.Tests.TestDoubles;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
+using ScreenManagerService.Sdk.Clients;
 
 namespace HighscoreService.Tests.Hub
 {
         /// <summary>
-        /// End-to-end integration tests verifying Hub JWT auth, zero-touch Screen enrollment,
-        /// admin approval/revocation, least-privilege policies, and rate/pending-cap protections.
+        /// End-to-end integration tests verifying Hub JWT auth, delegated <c>ScreenManagerService</c> screen token auth,
+        /// and least-privilege endpoint policies.
         /// </summary>
         [Collection(MsSqlHighscoreDatabaseCollection.COLLECTION_NAME)]
         public sealed class HubAuthAndEnrollmentTests(MsSqlHighscoreDatabaseFixture fixture)
@@ -34,7 +33,8 @@ namespace HighscoreService.Tests.Hub
                 public async Task AnonymousRequests_AreBlockedOnProtectedEndpoints_WhilePublicLeaderboardAndHealthRemainOpen()
                 {
                         await this._fixture.ResetDatabaseAsync();
-                        using WebApplicationFactory<HubApiMarker> factory = this.CreateHubFactory();
+                        StubScreenManagerClient screenManager = new();
+                        using WebApplicationFactory<HubApiMarker> factory = this.CreateHubFactory(screenManager);
                         using HttpClient client = factory.CreateClient();
 
                         using HttpResponseMessage health = await client.GetAsync("/api/v1/health", TestContext.Current.CancellationToken);
@@ -46,7 +46,6 @@ namespace HighscoreService.Tests.Hub
                         using HttpResponseMessage delete = await client.DeleteAsync($"/api/v1/highscores/{Guid.CreateVersion7()}", TestContext.Current.CancellationToken);
                         using HttpResponseMessage stats = await client.GetAsync("/api/v1/highscores/statistics", TestContext.Current.CancellationToken);
                         using HttpResponseMessage sync = await client.PostAsJsonAsync("/api/v1/highscores/sync/batch", Array.Empty<HighscoreDto>(), TestContext.Current.CancellationToken);
-                        using HttpResponseMessage screens = await client.GetAsync("/api/v1/screens", TestContext.Current.CancellationToken);
 
                         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
                         Assert.Equal(HttpStatusCode.OK, leaderboard.StatusCode);
@@ -54,119 +53,68 @@ namespace HighscoreService.Tests.Hub
                         Assert.Equal(HttpStatusCode.Unauthorized, delete.StatusCode);
                         Assert.Equal(HttpStatusCode.Unauthorized, stats.StatusCode);
                         Assert.Equal(HttpStatusCode.Unauthorized, sync.StatusCode);
-                        Assert.Equal(HttpStatusCode.Unauthorized, screens.StatusCode);
                 }
 
                 [Fact]
-                public async Task ZeroTouchScreenEnrollment_RequiresAdminApproval_AndRevocationTakesEffectImmediately()
+                public async Task DelegatedScreenTokenAuth_AllowsApprovedScreens_AndRejectsRevokedScreensImmediately()
                 {
                         await this._fixture.ResetDatabaseAsync();
-                        using WebApplicationFactory<HubApiMarker> factory = this.CreateHubFactory();
+                        StubScreenManagerClient screenManager = new();
+                        using WebApplicationFactory<HubApiMarker> factory = this.CreateHubFactory(screenManager);
                         using HttpClient client = factory.CreateClient();
 
-                        string tempIdentityPath = Path.Combine(Path.GetTempPath(), $"screen-id-{Guid.NewGuid():N}.json");
-                        try
+                        Guid screenId = Guid.CreateVersion7();
+                        string token = $"scr_{screenId}.shared-screen-manager-secret-123456";
+
+                        // 1. Unapproved screen token is rejected on sync endpoints.
+                        using HttpRequestMessage pendingSyncReq = new(HttpMethod.Post, "/api/v1/highscores/sync/batch")
                         {
-                                ScreenIdentityStore identityStore = new(Options.Create(new ScreenSyncOptions
-                                {
-                                        IdentityFilePath = tempIdentityPath
-                                }));
+                                Content = JsonContent.Create(Array.Empty<HighscoreDto>())
+                        };
+                        pendingSyncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                        using HttpResponseMessage pendingSyncResp = await client.SendAsync(pendingSyncReq, TestContext.Current.CancellationToken);
+                        Assert.Equal(HttpStatusCode.Unauthorized, pendingSyncResp.StatusCode);
 
-                                ScreenIdentity identity = await identityStore.GetOrCreateAsync(TestContext.Current.CancellationToken);
-                                ScreenIdentity reloaded = await identityStore.GetOrCreateAsync(TestContext.Current.CancellationToken);
-                                Assert.Equal(identity.ScreenId, reloaded.ScreenId);
-                                Assert.Equal(identity.Secret, reloaded.Secret);
+                        // 2. Basic AuthService user can view statistics.
+                        string basicUserJwt = CreateAuthServiceJwt(role: "Viewer", permissions: []);
+                        using HttpRequestMessage userStatsReq = new(HttpMethod.Get, "/api/v1/highscores/statistics");
+                        userStatsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", basicUserJwt);
+                        using HttpResponseMessage userStatsResp = await client.SendAsync(userStatsReq, TestContext.Current.CancellationToken);
+                        Assert.Equal(HttpStatusCode.OK, userStatsResp.StatusCode);
 
-                                // 1. Screen enrolls anonymously (Pending).
-                                using HttpResponseMessage enrollResponse = await client.PostAsJsonAsync(
-                                        "/api/v1/screens/enroll",
-                                        new { identity.ScreenId, NodeId = "kiosk-01", MacAddress = "AA:BB:CC:DD:EE:11", identity.Secret },
-                                        TestContext.Current.CancellationToken);
+                        // 3. Once approved in ScreenManagerService, screen can sync and read statistics, but cannot delete Hub highscores.
+                        screenManager.AllowToken(token: token, screenId: screenId, nodeId: "kiosk-01");
 
-                                Assert.Equal(HttpStatusCode.Created, enrollResponse.StatusCode);
-
-                                // Re-enrolling idempotently returns 200 OK without overwriting existing registration.
-                                using HttpResponseMessage reEnroll = await client.PostAsJsonAsync(
-                                        "/api/v1/screens/enroll",
-                                        new { identity.ScreenId, NodeId = "kiosk-01", MacAddress = "AA:BB:CC:DD:EE:11", Secret = "attacker-different-secret-123456" },
-                                        TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.OK, reEnroll.StatusCode);
-
-                                // 2. Pending screen is rejected on sync endpoints.
-                                using HttpRequestMessage pendingSyncReq = new(HttpMethod.Post, "/api/v1/highscores/sync/batch")
-                                {
-                                        Content = JsonContent.Create(Array.Empty<HighscoreDto>())
-                                };
-                                pendingSyncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());
-                                using HttpResponseMessage pendingSyncResp = await client.SendAsync(pendingSyncReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.Unauthorized, pendingSyncResp.StatusCode);
-
-                                // 3. Basic AuthService user cannot approve screens or delete highscores, but can view statistics.
-                                string basicUserJwt = CreateAuthServiceJwt(role: "Viewer", permissions: []);
-                                using HttpRequestMessage userApproveReq = new(HttpMethod.Post, $"/api/v1/screens/{identity.ScreenId}/approve");
-                                userApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", basicUserJwt);
-                                using HttpResponseMessage userApproveResp = await client.SendAsync(userApproveReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.Forbidden, userApproveResp.StatusCode);
-
-                                using HttpRequestMessage userStatsReq = new(HttpMethod.Get, "/api/v1/highscores/statistics");
-                                userStatsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", basicUserJwt);
-                                using HttpResponseMessage userStatsResp = await client.SendAsync(userStatsReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.OK, userStatsResp.StatusCode);
-
-                                // 4. Admin AuthService user approves the screen.
-                                string adminJwt = CreateAuthServiceJwt(role: "Admin", permissions: ["DeleteGame"]);
-                                using HttpRequestMessage adminApproveReq = new(HttpMethod.Post, $"/api/v1/screens/{identity.ScreenId}/approve");
-                                adminApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminJwt);
-                                using HttpResponseMessage adminApproveResp = await client.SendAsync(adminApproveReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.OK, adminApproveResp.StatusCode);
-
-                                ScreenRegistrationDto? approvedDto =
-                                        await adminApproveResp.Content.ReadFromJsonAsync<ScreenRegistrationDto>(TestContext.Current.CancellationToken);
-                                Assert.Equal("Approved", approvedDto?.Status);
-
-                                // 5. Approved screen can now sync, query statistics, and record, but still cannot delete Hub highscores.
-                                using HttpRequestMessage approvedSyncReq = new(HttpMethod.Post, "/api/v1/highscores/sync/batch")
-                                {
-                                        Content = JsonContent.Create(Array.Empty<HighscoreDto>())
-                                };
-                                approvedSyncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());
-                                using HttpResponseMessage approvedSyncResp = await client.SendAsync(approvedSyncReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.OK, approvedSyncResp.StatusCode);
-
-                                using HttpRequestMessage screenStatsReq = new(HttpMethod.Get, "/api/v1/highscores/statistics");
-                                screenStatsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());
-                                using HttpResponseMessage screenStatsResp = await client.SendAsync(screenStatsReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.OK, screenStatsResp.StatusCode);
-
-                                using HttpRequestMessage screenDeleteReq = new(HttpMethod.Delete, $"/api/v1/highscores/{Guid.CreateVersion7()}");
-                                screenDeleteReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());
-                                using HttpResponseMessage screenDeleteResp = await client.SendAsync(screenDeleteReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.Unauthorized, screenDeleteResp.StatusCode);
-
-                                // 6. Admin revokes screen; next sync is immediately rejected.
-                                using HttpRequestMessage revokeReq = new(HttpMethod.Post, $"/api/v1/screens/{identity.ScreenId}/revoke");
-                                revokeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminJwt);
-                                using HttpResponseMessage revokeResp = await client.SendAsync(revokeReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.OK, revokeResp.StatusCode);
-
-                                using HttpRequestMessage revokedSyncReq = new(HttpMethod.Post, "/api/v1/highscores/sync/batch")
-                                {
-                                        Content = JsonContent.Create(Array.Empty<HighscoreDto>())
-                                };
-                                revokedSyncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", identity.ToBearerToken());
-                                using HttpResponseMessage revokedSyncResp = await client.SendAsync(revokedSyncReq, TestContext.Current.CancellationToken);
-                                Assert.Equal(HttpStatusCode.Unauthorized, revokedSyncResp.StatusCode);
-                        }
-                        finally
+                        using HttpRequestMessage approvedSyncReq = new(HttpMethod.Post, "/api/v1/highscores/sync/batch")
                         {
-                                if (File.Exists(tempIdentityPath))
-                                {
-                                        File.Delete(tempIdentityPath);
-                                }
-                        }
+                                Content = JsonContent.Create(Array.Empty<HighscoreDto>())
+                        };
+                        approvedSyncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                        using HttpResponseMessage approvedSyncResp = await client.SendAsync(approvedSyncReq, TestContext.Current.CancellationToken);
+                        Assert.Equal(HttpStatusCode.OK, approvedSyncResp.StatusCode);
+
+                        using HttpRequestMessage screenStatsReq = new(HttpMethod.Get, "/api/v1/highscores/statistics");
+                        screenStatsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                        using HttpResponseMessage screenStatsResp = await client.SendAsync(screenStatsReq, TestContext.Current.CancellationToken);
+                        Assert.Equal(HttpStatusCode.OK, screenStatsResp.StatusCode);
+
+                        using HttpRequestMessage screenDeleteReq = new(HttpMethod.Delete, $"/api/v1/highscores/{Guid.CreateVersion7()}");
+                        screenDeleteReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                        using HttpResponseMessage screenDeleteResp = await client.SendAsync(screenDeleteReq, TestContext.Current.CancellationToken);
+                        Assert.Equal(HttpStatusCode.Unauthorized, screenDeleteResp.StatusCode);
+
+                        // 4. Once revoked in ScreenManagerService, next sync is rejected immediately.
+                        screenManager.RevokeToken(token: token);
+                        using HttpRequestMessage revokedSyncReq = new(HttpMethod.Post, "/api/v1/highscores/sync/batch")
+                        {
+                                Content = JsonContent.Create(Array.Empty<HighscoreDto>())
+                        };
+                        revokedSyncReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                        using HttpResponseMessage revokedSyncResp = await client.SendAsync(revokedSyncReq, TestContext.Current.CancellationToken);
+                        Assert.Equal(HttpStatusCode.Unauthorized, revokedSyncResp.StatusCode);
                 }
 
-                private WebApplicationFactory<HubApiMarker> CreateHubFactory()
+                private WebApplicationFactory<HubApiMarker> CreateHubFactory(StubScreenManagerClient screenManagerClient)
                 {
                         return new WebApplicationFactory<HubApiMarker>()
                                 .WithWebHostBuilder(builder =>
@@ -175,6 +123,11 @@ namespace HighscoreService.Tests.Hub
                                         builder.UseSetting("Jwt:Issuer", JWT_ISSUER);
                                         builder.UseSetting("Jwt:Audience", JWT_AUDIENCE);
                                         builder.UseSetting("Jwt:SigningKey", TEST_SIGNING_KEY_BASE64);
+                                        builder.ConfigureServices(services =>
+                                        {
+                                                services.RemoveAll<IScreenManagerClient>();
+                                                services.AddSingleton<IScreenManagerClient>(screenManagerClient);
+                                        });
                                 });
                 }
 
@@ -207,4 +160,3 @@ namespace HighscoreService.Tests.Hub
                 }
         }
 }
-

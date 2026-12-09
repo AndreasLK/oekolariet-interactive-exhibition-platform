@@ -1,0 +1,78 @@
+@using EditorService.Sdk.Games
+
+@* "Skærmformat" for the game: the shape of the screen it is made for. Saved as soon as a pill is clicked.
+   Positions are in percent, so they stay in place; the employee may move things afterwards. *@
+<CollapsibleSection Title="Skærmformat">
+    <Summary>@this.SummaryText</Summary>
+    <ChildContent>
+        <Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+            <Row Gap="0.5rem" Wrap="true">
+                @foreach ((string format, string label) in FORMATS)
+                {
+                    <Pill Text="@label"
+                          Variant="@this.FormatVariant(format: format)"
+                          OnClick="@(() => this.HandleClickAsync(format: format))" />
+                }
+            </Row>
+            <span class="message">Placeringerne bliver, hvor de er. Ret dem til, hvis noget står for tæt.</span>
+        </Column>
+    </ChildContent>
+</CollapsibleSection>
+
+@code {
+    // The four formats with the Danish text on the pill. The values come from the Sdk, so there is no typing error.
+    private static readonly (string Format, string Label)[] FORMATS =
+    [
+        (ScreenFormats.LANDSCAPE_16X9, "Liggende 16:9"),
+        (ScreenFormats.PORTRAIT_9X16, "Stående 9:16"),
+        (ScreenFormats.STANDARD_4X3, "4:3"),
+        (ScreenFormats.SQUARE_1X1, "Kvadratisk 1:1")
+    ];
+
+    /// <summary>The game's current format, e.g. "Landscape16x9". Comes DOWN from the panel.</summary>
+    [Parameter]
+    public string ScreenFormat { get; set; } = ScreenFormats.LANDSCAPE_16X9;
+
+    /// <summary>A new format was chosen. Goes UP with the format.</summary>
+    [Parameter]
+    public EventCallback<string> OnScreenFormatChanged { get; set; }
+
+    // Shown in the closed section: the label of the current format.
+    private string SummaryText
+    {
+        get
+        {
+            foreach ((string format, string label) in FORMATS)
+            {
+                if (format == this.ScreenFormat)
+                {
+                    return label;
+                }
+            }
+
+            return this.ScreenFormat;
+        }
+    }
+
+    // The chosen format stands out, like the chosen duration.
+    private Pill.PillVariant FormatVariant(string format)
+    {
+        if (format == this.ScreenFormat)
+        {
+            return Pill.PillVariant.Accent;
+        }
+
+        return Pill.PillVariant.Neutral;
+    }
+
+    // Clicking the format the game already has does nothing, so there is no needless save.
+    private async Task HandleClickAsync(string format)
+    {
+        if (format == this.ScreenFormat)
+        {
+            return;
+        }
+
+        await this.OnScreenFormatChanged.InvokeAsync(arg: format);
+    }
+}

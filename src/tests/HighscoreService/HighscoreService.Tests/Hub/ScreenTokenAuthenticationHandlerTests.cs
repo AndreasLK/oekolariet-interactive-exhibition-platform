@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using HighscoreService.Domain.Entities;
 using HighscoreService.Hub.Api.Authentication;
 using HighscoreService.Tests.TestDoubles;
 using Microsoft.AspNetCore.Authentication;
@@ -11,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace HighscoreService.Tests.Hub
 {
         /// <summary>
-        /// Unit tests for <see cref="ScreenTokenAuthenticationHandler"/> token parsing, status checks, and scheme isolation.
+        /// Unit tests for <see cref="ScreenTokenAuthenticationHandler"/> delegation to <c>ScreenManagerService</c>.
         /// </summary>
         public sealed class ScreenTokenAuthenticationHandlerTests
         {
@@ -23,7 +22,7 @@ namespace HighscoreService.Tests.Hub
                 {
                         // Arrange
                         ScreenTokenAuthenticationHandler handler = await CreateHandlerAsync(
-                                new StubScreenRegistrationStore(),
+                                new StubScreenManagerClient(),
                                 authorizationHeader: "Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig");
 
                         // Act
@@ -34,53 +33,22 @@ namespace HighscoreService.Tests.Hub
                 }
 
                 /// <summary>
-                /// Verifies malformed <c>scr_</c> tokens and unapproved/wrong-secret screens fail authentication.
-                /// </summary>
-                /// <param name="tokenSuffix">Token suffix after <c>Bearer </c>.</param>
-                [Theory]
-                [InlineData("scr_not-a-guid.secret")]
-                [InlineData("scr_missing-dot-separator")]
-                [InlineData("scr_11111111-1111-1111-1111-111111111111.")]
-                public async Task HandleAuthenticateAsync_Fails_ForMalformedScreenTokens(string tokenSuffix)
-                {
-                        // Arrange
-                        ScreenTokenAuthenticationHandler handler = await CreateHandlerAsync(
-                                new StubScreenRegistrationStore(),
-                                authorizationHeader: $"Bearer {tokenSuffix}");
-
-                        // Act
-                        AuthenticateResult result = await handler.AuthenticateAsync();
-
-                        // Assert
-                        Assert.False(result.Succeeded);
-                        Assert.NotNull(result.Failure);
-                }
-
-                /// <summary>
-                /// Verifies an approved screen with a valid secret authenticates with the <c>Screen</c> role,
-                /// while wrong secrets and pending/revoked registrations fail.
+                /// Verifies an approved screen token authenticates with the <c>Screen</c> role,
+                /// while invalid, revoked, or unreachable-ScreenManager tokens fail cleanly.
                 /// </summary>
                 [Fact]
-                public async Task HandleAuthenticateAsync_ValidatesApprovalStatusAndSecret()
+                public async Task HandleAuthenticateAsync_DelegatesValidationAndRevocationToScreenManager()
                 {
                         // Arrange
                         Guid screenId = Guid.CreateVersion7();
-                        const string VALID_SECRET = "valid-screen-secret-123456";
-                        ScreenRegistration registration = ScreenRegistration.Enroll(
-                                screenId: screenId,
-                                nodeId: "kiosk-01",
-                                macAddress: null,
-                                rawSecret: VALID_SECRET,
-                                createdAtUtc: DateTimeOffset.UtcNow);
-                        registration.Approve(DateTimeOffset.UtcNow);
-
-                        StubScreenRegistrationStore store = new();
-                        store.Add(registration);
+                        string validToken = $"scr_{screenId}.valid-screen-secret-123456";
+                        StubScreenManagerClient screenManager = new();
+                        screenManager.AllowToken(token: validToken, screenId: screenId, nodeId: "kiosk-01");
 
                         // Act 1: Approved + valid secret -> Succeeds with Screen role.
                         ScreenTokenAuthenticationHandler validHandler = await CreateHandlerAsync(
-                                store,
-                                authorizationHeader: $"Bearer scr_{screenId}.{VALID_SECRET}");
+                                screenManager,
+                                authorizationHeader: $"Bearer {validToken}");
                         AuthenticateResult validResult = await validHandler.AuthenticateAsync();
 
                         Assert.True(validResult.Succeeded);
@@ -89,22 +57,31 @@ namespace HighscoreService.Tests.Hub
 
                         // Act 2: Wrong secret -> Fails.
                         ScreenTokenAuthenticationHandler wrongSecretHandler = await CreateHandlerAsync(
-                                store,
+                                screenManager,
                                 authorizationHeader: $"Bearer scr_{screenId}.wrong-secret-123456");
                         AuthenticateResult wrongSecretResult = await wrongSecretHandler.AuthenticateAsync();
                         Assert.False(wrongSecretResult.Succeeded);
 
                         // Act 3: Revoked screen -> Fails immediately.
-                        registration.Revoke(DateTimeOffset.UtcNow);
+                        screenManager.RevokeToken(token: validToken);
                         ScreenTokenAuthenticationHandler revokedHandler = await CreateHandlerAsync(
-                                store,
-                                authorizationHeader: $"Bearer scr_{screenId}.{VALID_SECRET}");
+                                screenManager,
+                                authorizationHeader: $"Bearer {validToken}");
                         AuthenticateResult revokedResult = await revokedHandler.AuthenticateAsync();
                         Assert.False(revokedResult.Succeeded);
+
+                        // Act 4: ScreenManager unreachable -> Fails cleanly without throwing.
+                        screenManager.SetValidationException(new HttpRequestException("ScreenManager unreachable"));
+                        ScreenTokenAuthenticationHandler outageHandler = await CreateHandlerAsync(
+                                screenManager,
+                                authorizationHeader: $"Bearer {validToken}");
+                        AuthenticateResult outageResult = await outageHandler.AuthenticateAsync();
+                        Assert.False(outageResult.Succeeded);
+                        Assert.NotNull(outageResult.Failure);
                 }
 
                 private static async Task<ScreenTokenAuthenticationHandler> CreateHandlerAsync(
-                        StubScreenRegistrationStore store,
+                        StubScreenManagerClient screenManagerClient,
                         string authorizationHeader)
                 {
                         // Initialize the ASP.NET Core AuthenticationHandler with a synthetic HttpContext.
@@ -113,7 +90,7 @@ namespace HighscoreService.Tests.Hub
                                 options: options,
                                 logger: NullLoggerFactory.Instance,
                                 encoder: UrlEncoder.Default,
-                                registrationStore: store);
+                                screenManagerClient: screenManagerClient);
 
                         DefaultHttpContext httpContext = new();
                         httpContext.Request.Headers.Authorization = authorizationHeader;

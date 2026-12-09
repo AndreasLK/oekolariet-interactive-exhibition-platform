@@ -2,6 +2,7 @@ using System.Net;
 using HighscoreService.Sdk.Exceptions;
 using HighscoreService.Sdk.Models.Highscores.Requests;
 using HighscoreService.Sdk.Models.Highscores.Responses;
+using HighscoreService.Sdk.Models.Statistics.Requests;
 using HighscoreService.Sdk.Models.Statistics.Responses;
 
 namespace HighscoreService.Sdk.Client
@@ -108,6 +109,32 @@ namespace HighscoreService.Sdk.Client
                 }
 
                 /// <inheritdoc />
+                public Task<GameAnalyticsResponse> GetGameAnalyticsAsync(
+                        Guid gameId,
+                        GameAnalyticsQueryRequest query,
+                        CancellationToken cancellationToken = default)
+                {
+                        return this._primaryClient.GetGameAnalyticsAsync(
+                                gameId: gameId,
+                                query: query,
+                                cancellationToken: cancellationToken);
+                }
+
+                /// <inheritdoc />
+                public Task<TopRankSummaryResponse> GetTopRankSummaryAsync(
+                        Guid gameId,
+                        int topN,
+                        TopRankSummaryQueryRequest? query = null,
+                        CancellationToken cancellationToken = default)
+                {
+                        return this._primaryClient.GetTopRankSummaryAsync(
+                                gameId: gameId,
+                                topN: topN,
+                                query: query ?? new TopRankSummaryQueryRequest(),
+                                cancellationToken: cancellationToken);
+                }
+
+                /// <inheritdoc />
                 public Task DeleteByIdAsync(
                         Guid id,
                         CancellationToken cancellationToken = default)
@@ -158,7 +185,11 @@ namespace HighscoreService.Sdk.Client
                         {
                                 HttpRequestException => true,
                                 TaskCanceledException => true,
-                                HighscoreServiceApiException apiEx => (int)apiEx.StatusCode >= (int)HttpStatusCode.InternalServerError,
+                                // Also fail over to the local SQLite outbox on 401/403 (e.g. screen pending approval or secret rotating)
+                                // so guest gameplay never breaks and scores sync once the screen is approved.
+                                HighscoreServiceApiException apiEx =>
+                                        apiEx.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                                        || (int)apiEx.StatusCode >= (int)HttpStatusCode.InternalServerError,
                                 _ => false
                         };
                 }
