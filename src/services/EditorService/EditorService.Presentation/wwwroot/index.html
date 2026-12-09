@@ -16,7 +16,7 @@
                         scrollbar-gutter: stable;
                 }
 
-                /* Remove default browser body margin/padding so the editor fills the viewport cleanly. */
+                /* Remove default browser body margin/padding and apply the theme background so the reserved scrollbar gutter is never white. */
                 html, body {
                         margin: 0;
                         padding: 0;
@@ -25,6 +25,9 @@
                         box-sizing: border-box;
                         overflow-x: hidden;
                         overscroll-behavior: auto;
+                        color-scheme: dark;
+                        background-color: var(--ui-bg-app);
+                        color: var(--ui-text);
                 }
         </style>
 </head>
