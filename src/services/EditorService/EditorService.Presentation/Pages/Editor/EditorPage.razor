@@ -10,19 +10,23 @@ else if (this._game is not null)
 {
         @* Every click, tap or key press inside the editor counts as activity, so the lock is kept. *@
         <div @onpointerdown="@this.HandleActivity" @onkeydown="@this.HandleActivity">
-                <Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                <Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
                         <Row HorizontalArrangement="Arrangement.SpaceBetween" VerticalAlignment="VerticalAlignment.Center" Wrap="true" Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
-                <ActionButton Text="← Tilbage til statistik"
-                                              Variant="ActionButton.ButtonVariant.Outline"
-                                              Size="ActionButton.ButtonSize.Small"
-                                              OnClick="@this.GoBack" />
+                                <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center" Wrap="true">
+                                        <ActionButton Text="← Tilbage til statistik"
+                                                      Variant="ActionButton.ButtonVariant.Outline"
+                                                      Size="ActionButton.ButtonSize.Small"
+                                                      OnClick="@this.GoBack" />
+                                        <Text Value="@this._game.Title" Variant="TypographyVariant.H2" />
+                                        <GameStatusPill Status="@this._game.Status" />
+                                </Row>
                                 @* Right side: who holds the lock, the preview and the publish button. *@
                                 <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
                                         <EditLockBanner />
-                                         <ActionButton Text="Forhåndsvis"
-                                                       Variant="ActionButton.ButtonVariant.Outline"
-                                                       Size="ActionButton.ButtonSize.Small"
-                                                       OnClick="@this.OpenPreview" />
+                                        <ActionButton Text="Forhåndsvis"
+                                                      Variant="ActionButton.ButtonVariant.Outline"
+                                                      Size="ActionButton.ButtonSize.Small"
+                                                      OnClick="@this.OpenPreview" />
                                         <ActionButton Text="Udgiv spil"
                                                       Variant="ActionButton.ButtonVariant.Solid"
                                                       Size="ActionButton.ButtonSize.Small"
@@ -30,14 +34,7 @@ else if (this._game is not null)
                                 </Row>
                         </Row>
 
-                        <Column Gap="0.5rem">
-                                @* The title with the game's status next to it. *@
-                                <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center" Wrap="true">
-                                        <Text Value="@this._game.Title" Variant="TypographyVariant.H1" />
-                                        <GameStatusPill Status="@this._game.Status" />
-                                </Row>
-                                <Text Value="@this.Summary" Variant="TypographyVariant.Body" Muted="true" />
-                        </Column>
+                        <Text Value="@this.Summary" Variant="TypographyVariant.Body" Muted="true" />
 
                         <Divider />
 

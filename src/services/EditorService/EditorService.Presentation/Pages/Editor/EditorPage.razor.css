@@ -9,7 +9,7 @@
 
 /* Use ::deep so Blazor CSS isolation reaches the child component roots (EditorSidePanel and EditorStage). */
 .editor-grid ::deep > :first-child {
-        max-height: calc(100vh - 200px);
+        max-height: calc(100vh - 205px);
         overflow-y: auto;
         scrollbar-gutter: stable;
         padding-right: 0.25rem;
