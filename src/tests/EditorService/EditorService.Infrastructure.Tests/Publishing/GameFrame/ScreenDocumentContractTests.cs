@@ -32,9 +32,11 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         JsonUiDocument? document = JsonUiDocument.FromJson(json: json);
 
                         // Assert
+                        // Three stateless views: highscore (start/post-game), player entry, and game.
+                        const int EXPECTED_VIEW_COUNT = 3;
                         Assert.NotNull(@object: document);
                         Assert.Equal(expected: GameFrameViews.HIGHSCORE, actual: document.InitialView);
-                        Assert.Equal(expected: 5, actual: document.Views!.Count);
+                        Assert.Equal(expected: EXPECTED_VIEW_COUNT, actual: document.Views!.Count);
                         Assert.Equal(expected: "KioskShell", actual: document.Shell!.Type);
                         Assert.Equal(expected: JsonUiActionType.ResetSession, actual: document.Shell.Events!["idleTimeout"][0].Type);
                 }

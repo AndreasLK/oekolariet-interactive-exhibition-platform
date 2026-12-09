@@ -7,23 +7,23 @@ using EditorService.Infrastructure.Tests.TestData;
 namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
 {
         /// <summary>
-        /// Tests that the frame follows the decisions: five views, start on highscore,
-        /// the leaderboard rules in the start state, reset after 2 minutes, and no half-built games.
-        /// The tests read the records from BuildDocument, not the JSON text.
+        /// Verifies the stateless 3-view kiosk frame contract: start/post-game highscore board with highlighted
+        /// player row and 11th fallback row, single-button player entry (no "Spil uden navn"), automatic return
+        /// to the start screen after each round (no "Spil igen"), idle timeout reset, and unsupported-game guard.
         /// </summary>
         public class GameFrameBuilderTests
         {
-                // The builder as it is set up in production, but with images looked up without ContentService.
+                // The builder as configured in production, with a fake image lookup to avoid ContentService HTTP calls.
                 private readonly GameFrameBuilder _builder = new(gameViewBuilders: [new SortingGameViewBuilder()], imageReferences: new FakeImageReferenceLookup());
 
-                // These tests are about the frame, not the images, so no image references are needed.
+                // These tests cover the frame structure rather than image assets, so an empty lookup map suffices.
                 private readonly Dictionary<Guid, string> _noPictures = [];
 
                 /// <summary>
-                /// A missing view would leave the screen stuck when a button navigates to it.
+                /// Verifies the document contains exactly the three stateless views: highscore, player, and game.
                 /// </summary>
                 [Fact]
-                public void BuildDocument_SortingGame_HasAllFiveViews()
+                public void BuildDocument_SortingGame_HasThreeStatelessViews()
                 {
                         // Arrange
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
@@ -32,14 +32,13 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
 
                         // Assert
-                        // Both lists are sorted, so the test checks which views exist, not their order.
-                        string[] expectedViews = [GameFrameViews.HIGHSCORE, GameFrameViews.PLAYER, GameFrameViews.GAME, GameFrameViews.RESULT, GameFrameViews.SAME_PLAYER];
+                        string[] expectedViews = [GameFrameViews.HIGHSCORE, GameFrameViews.PLAYER, GameFrameViews.GAME];
 
                         Assert.Equal(expected: expectedViews.Order(), actual: document.Views.Keys.Order());
                 }
 
                 /// <summary>
-                /// The frame always starts on the highscore view, and resetSession brings it back there.
+                /// Verifies the kiosk always boots onto the highscore start screen.
                 /// </summary>
                 [Fact]
                 public void BuildDocument_SortingGame_StartsOnHighscore()
@@ -55,11 +54,11 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// ScreenServer sends these values with FetchLeaderboard and SubmitScore,
-                /// so the list shows the top 10 of the last 3 hours for this game.
+                /// Verifies initial state carries the leaderboard window/size rules and explicitly initializes
+                /// <c>playerRank</c> to null so <c>resetSession</c> clears any previous player highlight.
                 /// </summary>
                 [Fact]
-                public void BuildDocument_SortingGame_StartStateHasFrameRules()
+                public void BuildDocument_SortingGame_StartStateHasFrameRulesAndNullPlayerRank()
                 {
                         // Arrange
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
@@ -71,11 +70,12 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         Assert.Equal(expected: game.Id.ToString(), actual: document.InitialState[GameFrameStateKeys.GAME_ID]);
                         Assert.Equal(expected: DomainConstants.LEADERBOARD_SIZE, actual: document.InitialState[GameFrameStateKeys.TOP_N]);
                         Assert.Equal(expected: DomainConstants.LEADERBOARD_WINDOW_HOURS, actual: document.InitialState[GameFrameStateKeys.ROLLING_WINDOW_HOURS]);
+                        Assert.True(condition: document.InitialState.ContainsKey(key: GameFrameStateKeys.PLAYER_RANK));
+                        Assert.Null(@object: document.InitialState[GameFrameStateKeys.PLAYER_RANK]);
                 }
 
                 /// <summary>
-                /// After 2 minutes without touch the screen starts over for the next visitor.
-                /// The timeout is text, because ALKsPersonalUI only takes text props.
+                /// Verifies the kiosk resets after 2 minutes without touch for the next visitor.
                 /// </summary>
                 [Fact]
                 public void BuildDocument_SortingGame_ShellResetsAfterIdleTimeout()
@@ -95,8 +95,7 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// A game type without a view builder fails at once, so a screen never gets a half-built game.
-                /// An empty list of view builders tests the rule without inventing a new game type.
+                /// Verifies an unsupported game type fails immediately instead of publishing a half-built document.
                 /// </summary>
                 [Fact]
                 public void BuildDocument_NoViewBuilderForGameType_Throws()
@@ -110,34 +109,75 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// Verifies that the Result view renders a Leaderboard configured to highlight the current player
-                /// and display an 11th fallback row when ranked outside the Top 10, and that "Spil igen" resets
-                /// the session before navigating back to the player name/age view.
+                /// Verifies the start/post-game Highscore view configures the Leaderboard to highlight the just-finished
+                /// player and append an 11th fallback row when ranked outside Top 10, and resets session state when
+                /// "Start spil" is clicked.
                 /// </summary>
                 [Fact]
-                public void BuildDocument_SortingGame_ResultViewShowsHighlightedLeaderboardAndResetsNameOnReplay()
+                public void BuildDocument_SortingGame_HighscoreViewHighlightsPlayerAndResetsOnStart()
                 {
                         // Arrange
                         SortingGameEntity game = GameFactory.CreateWithOneItem();
 
                         // Act
                         ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
-                        UiNode resultView = document.Views[GameFrameViews.RESULT];
+                        UiNode highscoreView = document.Views[GameFrameViews.HIGHSCORE];
 
                         // Assert
-                        UiNode leaderboard = Assert.Single(collection: resultView.Children!, predicate: child => child.Type == "Leaderboard");
+                        UiNode leaderboard = Assert.Single(collection: highscoreView.Children!, predicate: child => child.Type == "Leaderboard");
                         Assert.Equal(expected: "{{playerName}}", actual: leaderboard.Props!["HighlightValue"]);
                         Assert.Equal(expected: GameFrameStateKeys.PLAYER_RANK, actual: leaderboard.Props["FallbackRankStateKey"]);
                         Assert.Equal(expected: GameFrameStateKeys.PLAYER_NAME, actual: leaderboard.Props["FallbackNameStateKey"]);
                         Assert.Equal(expected: GameFrameStateKeys.SCORE, actual: leaderboard.Props["FallbackScoreStateKey"]);
                         Assert.Equal(expected: "...", actual: leaderboard.Props["SeparatorText"]);
 
-                        UiNode playAgainButton = Assert.Single(collection: resultView.Children!, predicate: child => child.Type == "ActionButton");
-                        IReadOnlyList<UiAction> actions = playAgainButton.Events!["click"];
+                        // Only "Start spil" exists (no "Spil igen" button), and it resets session before navigating to player entry.
+                        UiNode startButton = Assert.Single(collection: highscoreView.Children!, predicate: child => child.Type == "ActionButton");
+                        Assert.Equal(expected: GameFrameTexts.START_GAME, actual: startButton.Props!["Text"]);
+                        IReadOnlyList<UiAction> actions = startButton.Events!["click"];
                         Assert.Equal(expected: 2, actual: actions.Count);
                         Assert.Equal(expected: "resetSession", actual: actions[0].Type);
                         Assert.Equal(expected: "navigate", actual: actions[1].Type);
                         Assert.Equal(expected: GameFrameViews.PLAYER, actual: actions[1].Target);
+                }
+
+                /// <summary>
+                /// Verifies the Player view has only the single "Start" button (no "Spil uden navn" option).
+                /// </summary>
+                [Fact]
+                public void BuildDocument_SortingGame_PlayerViewHasNoPlayWithoutNameOption()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateWithOneItem();
+
+                        // Act
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
+                        UiNode playerView = document.Views[GameFrameViews.PLAYER];
+
+                        // Assert
+                        UiNode startButton = Assert.Single(collection: playerView.Children!, predicate: child => child.Type == "ActionButton");
+                        Assert.Equal(expected: GameFrameTexts.START, actual: startButton.Props!["Text"]);
+                }
+
+                /// <summary>
+                /// Verifies completing a game submits the score and navigates directly back to the Highscore start screen.
+                /// </summary>
+                [Fact]
+                public void BuildDocument_SortingGame_OnGameCompletedNavigatesBackToHighscore()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateWithOneItem();
+
+                        // Act
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
+                        UiNode gameView = document.Views[GameFrameViews.GAME];
+                        UiNode sortingGameNode = Assert.Single(collection: gameView.Children!);
+                        IReadOnlyList<UiAction> onCompleted = sortingGameNode.Events!["completed"];
+
+                        // Assert
+                        UiAction navigateAction = onCompleted.Last();
+                        Assert.Equal(expected: "navigate", actual: navigateAction.Type);
+                        Assert.Equal(expected: GameFrameViews.HIGHSCORE, actual: navigateAction.Target);
                 }
         }
 }
