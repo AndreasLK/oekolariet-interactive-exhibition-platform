@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace EditorService.Infrastructure.Publishing.GameFrame
 {
         /// <summary>
-        /// Layout and text sizes for the shared kiosk frame views (highscore, player setup, result, and same-player prompt).
+        /// Layout and text sizes for the shared kiosk frame views (highscore start/post-game screen and player setup).
         /// </summary>
         /// <remarks>
         /// Every measurement uses <c>cqmin</c> (1% of the enclosing <c>AspectRatioFrame</c>'s shortest side) rather than
@@ -39,14 +39,14 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         ["Gap"] = VIEW_GAP
                 };
 
-                /// <summary>A horizontal row of action buttons (e.g. "Start" and "Spil uden navn").</summary>
+                /// <summary>A horizontal row of action buttons centered below inputs.</summary>
                 public static readonly IReadOnlyDictionary<string, string> BUTTON_ROW = new Dictionary<string, string>
                 {
                         ["Gap"] = BUTTON_ROW_GAP,
                         ["JustifyContent"] = "center"
                 };
 
-                /// <summary>The primary display heading, e.g. the game's title or "Godt klaret, Sofie!".</summary>
+                /// <summary>The primary display heading, e.g. the game's title on the start screen.</summary>
                 public static readonly IReadOnlyDictionary<string, string> TITLE = new Dictionary<string, string>
                 {
                         ["FontSize"] = "4.8cqmin",
