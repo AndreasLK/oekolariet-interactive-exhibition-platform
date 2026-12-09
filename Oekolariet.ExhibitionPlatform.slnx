@@ -29,10 +29,11 @@
   <Folder Name="/src/Services/AuthService/">
     <Project Path="src/services/AuthService/AuthService.API/AuthService.API.csproj" />
     <Project Path="src/services/AuthService/AuthService.Application/AuthService.Application.csproj" />
-    <Project Path="src/services/AuthService/AuthService.Domain/AuthService.Domain.csproj" />
-    <Project Path="src/services/AuthService/AuthService.Infrastructure/AuthService.Infrastructure.csproj" />
     <Project Path="src/services/AuthService/AuthService.AspNetCore/AuthService.AspNetCore.csproj" Id="6f94dcac-791e-4b2d-bc87-9d5d380434d3" />
     <Project Path="src/services/AuthService/AuthService.Components/AuthService.Components.csproj" Id="35fc73fe-66d1-46e9-9505-9964fab20b0c" />
+    <Project Path="src/services/AuthService/AuthService.Domain/AuthService.Domain.csproj" />
+    <Project Path="src/services/AuthService/AuthService.Infrastructure/AuthService.Infrastructure.csproj" />
+    <Project Path="src/services/AuthService/AuthService.Presentation/AuthService.Presentation.csproj" Id="5dfd830f-8f54-49ee-a5ae-0025d54bdc55" />
     <Project Path="src/services/AuthService/AuthService.Sdk/AuthService.Sdk.csproj" Id="f1139ab7-aefe-414e-9439-b8bb1f3d396a" />
   </Folder>
   <Folder Name="/src/Services/HighscoreService/">
