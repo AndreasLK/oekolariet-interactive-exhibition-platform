@@ -65,15 +65,19 @@ public static class PackageEndpoints
         /// Synchronously verifies, stages, and deploys (or defers if a guest is active) an incoming UI bundle.
         /// </summary>
         /// <param name="package">Raw checksum-sealed UI bundle.</param>
-        /// <param name="force">True to interrupt an active guest and activate immediately.</param>
+        /// <param name="force">
+        /// Optional query flag (<c>?force=true</c>). Defaults to <see langword="false"/> so callers omitting the query
+        /// parameter do not receive a <c>400 Bad Request</c> from ASP.NET Core Minimal API parameter binding.
+        /// Set to <see langword="true"/> to interrupt an active guest and activate immediately.
+        /// </param>
         /// <param name="packageStore">Local package store.</param>
         /// <param name="cancellationToken">Request cancellation token.</param>
         /// <returns>Deployment result summary, or <c>400 Bad Request</c> ProblemDetails if integrity fails.</returns>
         private static async Task<IResult> HandleDeployPackageAsync(
                 [FromBody] ScreenBundlePackage package,
-                [FromQuery] bool force,
                 ILocalPackageStore packageStore,
-                CancellationToken cancellationToken)
+                CancellationToken cancellationToken,
+                [FromQuery] bool force = false)
         {
                 try
                 {
@@ -98,16 +102,20 @@ public static class PackageEndpoints
         /// </summary>
         /// <param name="httpContext">HTTP context carrying optional <c>X-Command-Id</c> for idempotency.</param>
         /// <param name="package">Raw checksum-sealed UI bundle.</param>
-        /// <param name="force">True to activate immediately even during an active guest session.</param>
         /// <param name="identityStore">Identity store providing the enrolled ScreenId for acknowledgement.</param>
         /// <param name="commandProcessor">Command processor handling deduplication and Screen Manager ack.</param>
+        /// <param name="force">
+        /// Optional query flag (<c>?force=true</c>). Defaults to <see langword="false"/> so normal direct pushes without a
+        /// query string succeed instead of failing Minimal API binding with <c>400 Bad Request</c>.
+        /// Set to <see langword="true"/> to activate immediately even during an active guest session.
+        /// </param>
         /// <returns><c>202 Accepted</c>.</returns>
         private static IResult HandleDirectPush(
                 HttpContext httpContext,
                 [FromBody] ScreenBundlePackage package,
-                [FromQuery] bool force,
                 IScreenIdentityStore identityStore,
-                IScreenCommandProcessor commandProcessor)
+                IScreenCommandProcessor commandProcessor,
+                [FromQuery] bool force = false)
         {
                 // Preserve ScreenManagerService's X-Command-Id so ScreenCommandProcessor deduplicates if the same command is also polled via heartbeat.
                 Guid commandId = Guid.TryParse(

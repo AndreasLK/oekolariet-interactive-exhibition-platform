@@ -108,5 +108,36 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         // Act and Assert
                         Assert.Throws<NotSupportedException>(testCode: () => builderWithoutGames.BuildDocument(game: game, pictureReferences: this._noPictures));
                 }
+
+                /// <summary>
+                /// Verifies that the Result view renders a Leaderboard configured to highlight the current player
+                /// and display an 11th fallback row when ranked outside the Top 10, and that "Spil igen" resets
+                /// the session before navigating back to the player name/age view.
+                /// </summary>
+                [Fact]
+                public void BuildDocument_SortingGame_ResultViewShowsHighlightedLeaderboardAndResetsNameOnReplay()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateWithOneItem();
+
+                        // Act
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
+                        UiNode resultView = document.Views[GameFrameViews.RESULT];
+
+                        // Assert
+                        UiNode leaderboard = Assert.Single(collection: resultView.Children!, predicate: child => child.Type == "Leaderboard");
+                        Assert.Equal(expected: "{{playerName}}", actual: leaderboard.Props!["HighlightValue"]);
+                        Assert.Equal(expected: GameFrameStateKeys.PLAYER_RANK, actual: leaderboard.Props["FallbackRankStateKey"]);
+                        Assert.Equal(expected: GameFrameStateKeys.PLAYER_NAME, actual: leaderboard.Props["FallbackNameStateKey"]);
+                        Assert.Equal(expected: GameFrameStateKeys.SCORE, actual: leaderboard.Props["FallbackScoreStateKey"]);
+                        Assert.Equal(expected: "...", actual: leaderboard.Props["SeparatorText"]);
+
+                        UiNode playAgainButton = Assert.Single(collection: resultView.Children!, predicate: child => child.Type == "ActionButton");
+                        IReadOnlyList<UiAction> actions = playAgainButton.Events!["click"];
+                        Assert.Equal(expected: 2, actual: actions.Count);
+                        Assert.Equal(expected: "resetSession", actual: actions[0].Type);
+                        Assert.Equal(expected: "navigate", actual: actions[1].Type);
+                        Assert.Equal(expected: GameFrameViews.PLAYER, actual: actions[1].Target);
+                }
         }
 }

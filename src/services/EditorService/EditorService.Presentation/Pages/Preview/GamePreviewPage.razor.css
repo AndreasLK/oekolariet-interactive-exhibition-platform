@@ -19,10 +19,18 @@
                 justify-content: center;
         }
 
-        /* Dynamically constrain any preview aspect-ratio frame to fit within the remaining viewport height. */
+        /*
+         * Dynamically constrain any preview aspect-ratio frame to fit within the remaining viewport height.
+         * ALKsPersonalUI 3.4.4 sets container-type: size and cqmin design tokens natively on .ui-aspect-frame,
+         * so keeping explicit aspect-ratio and max-height here guarantees every control scales with the frame.
+         */
         .preview-screen ::deep .ui-aspect-frame {
                 width: min(100%, calc((100vh - 180px) * var(--frame-w, 16) / var(--frame-h, 9)));
+                width: min(100%, calc((100dvh - 180px) * var(--frame-w, 16) / var(--frame-h, 9)));
+                aspect-ratio: var(--frame-w, 16) / var(--frame-h, 9);
                 max-height: calc(100vh - 180px);
+                max-height: calc(100dvh - 180px);
+                height: auto;
                 margin: auto;
         }
 

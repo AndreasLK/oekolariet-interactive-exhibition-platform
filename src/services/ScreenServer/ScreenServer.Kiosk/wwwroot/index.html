@@ -34,10 +34,17 @@
                         justify-content: center;
                 }
 
-                /* Dynamically fit any aspect-ratio game frame inside both 100vw and 100vh using --frame-w / --frame-h. */
+                /*
+                 * Dynamically fit any aspect-ratio game frame inside both 100vw and 100dvh using --frame-w / --frame-h.
+                 * ALKsPersonalUI 3.4.4 sets container-type: size and cqmin design tokens natively on .ui-aspect-frame.
+                 */
                 #app .ui-aspect-frame {
                         width: min(100vw, calc(100vh * var(--frame-w, 16) / var(--frame-h, 9)));
+                        width: min(100vw, calc(100dvh * var(--frame-w, 16) / var(--frame-h, 9)));
+                        aspect-ratio: var(--frame-w, 16) / var(--frame-h, 9);
                         max-height: 100vh;
+                        max-height: 100dvh;
+                        height: auto;
                         margin: auto;
                 }
         </style>
