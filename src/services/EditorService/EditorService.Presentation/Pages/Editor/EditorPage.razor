@@ -16,9 +16,13 @@ else if (this._game is not null)
                                               Variant="ActionButton.ButtonVariant.Outline"
                                               Size="ActionButton.ButtonSize.Small"
                                               OnClick="@this.GoBack" />
-                                @* Right side: who holds the lock, and the publish button. *@
+                                @* Right side: who holds the lock, the preview and the publish button. *@
                                 <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
                                         <EditLockBanner />
+                                         <ActionButton Text="Forhåndsvis"
+                                                       Variant="ActionButton.ButtonVariant.Outline"
+                                                       Size="ActionButton.ButtonSize.Small"
+                                                       OnClick="@this.OpenPreview" />
                                         <ActionButton Text="Udgiv spil"
                                                       Variant="ActionButton.ButtonVariant.Solid"
                                                       Size="ActionButton.ButtonSize.Small"
@@ -59,6 +63,7 @@ else if (this._game is not null)
                                                  OnReceiverScaleChanged="@this.HandleReceiverScaleChangedAsync"
                                                  OnItemScaleChanged="@this.HandleItemScaleChangedAsync"
                                                  OnItemSpawnRateChanged="@this.HandleItemSpawnRateChangedAsync"
+                                                 ImageSuggestionsVersion="@this._imageSuggestionsVersion"
                                                  OnImageChosen="@this.HandleImageChosenAsync"
                                                  OnImageRemoved="@this.HandleImageRemovedAsync"
                                                  OnBrowseImages="@this.OpenGallery"

@@ -64,6 +64,7 @@ namespace EditorService.Application.DependencyInjection
 
                         // Query handlers: read only, no lock.
                         services.AddScoped<IGetGameStatisticsQueryHandler, GetGameStatisticsQueryHandler>();
+                        services.AddScoped<IGetGamePreviewQueryHandler, GetGamePreviewQueryHandler>();
 
                         return services;
                 }

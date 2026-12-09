@@ -106,16 +106,24 @@ namespace HighscoreService.Tests.Screen
                                         Options.Create(options),
                                         NullLogger<UdpPeerDiscoveryService>.Instance);
 
+                                // Write a shared camelCase screen-manager-identity.json file as provisioned by ScreenServer.
+                                Guid screenId = Guid.CreateVersion7();
+                                const string SECRET = "shared-screen-manager-secret";
+                                await File.WriteAllTextAsync(
+                                        tempIdentityPath,
+                                        $$"""{"screenId":"{{screenId}}","nodeId":"screen-1","secret":"{{SECRET}}","registrationStatus":"Approved"}""",
+                                        TestContext.Current.CancellationToken);
+
+                                string? observedAuthHeader = null;
                                 bool enrollCalled = false;
                                 StubHttpClientFactory httpFactory = new(req =>
                                 {
-                                        // Simulate 401 on tombstone pull and 201 Created on /api/v1/screens/enroll.
                                         if (req.RequestUri!.AbsolutePath.EndsWith("/screens/enroll", StringComparison.Ordinal))
                                         {
                                                 enrollCalled = true;
-                                                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created));
                                         }
 
+                                        observedAuthHeader ??= req.Headers.Authorization?.ToString();
                                         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
                                 });
 
@@ -131,8 +139,9 @@ namespace HighscoreService.Tests.Screen
                                 // Act
                                 await sut.RunSyncCycleAsync(TestContext.Current.CancellationToken);
 
-                                // Assert
-                                Assert.True(enrollCalled);
+                                // Assert: Sends shared ScreenManager bearer token and never calls removed Hub /screens/enroll.
+                                Assert.Equal($"Bearer scr_{screenId}.{SECRET}", observedAuthHeader);
+                                Assert.False(enrollCalled);
                         }
                         finally
                         {
@@ -241,13 +250,13 @@ namespace HighscoreService.Tests.Screen
                 }
 
                 /// <summary>
-                /// Verifies repeated 401 responses apply exponential backoff to <c>/api/v1/screens/enroll</c>
-                /// instead of hammering the Hub rate limiter on every sync cycle.
+                /// Verifies the sync worker skips Hub calls cleanly without generating a separate identity file
+                /// when <c>screen-manager-identity.json</c> has not yet been provisioned by <c>ScreenServer</c>.
                 /// </summary>
                 [Fact]
-                public async Task RunSyncCycleAsync_AppliesExponentialBackoffToEnroll_OnRepeated401s()
+                public async Task RunSyncCycleAsync_SkipsHubCalls_WhenSharedIdentityFileIsMissing()
                 {
-                        string tempIdentityPath = Path.Combine(Path.GetTempPath(), $"worker-backoff-{Guid.NewGuid():N}.json");
+                        string tempIdentityPath = Path.Combine(Path.GetTempPath(), $"worker-missing-{Guid.NewGuid():N}.json");
                         try
                         {
                                 StubScreenSyncStore store = new();
@@ -257,7 +266,7 @@ namespace HighscoreService.Tests.Screen
 
                                 ScreenSyncOptions options = new()
                                 {
-                                        NodeId = "screen-backoff",
+                                        NodeId = "screen-missing-identity",
                                         CentralHubBaseUrl = "http://hub.local:8080",
                                         IdentityFilePath = tempIdentityPath,
                                         RetentionDays = 7,
@@ -269,19 +278,13 @@ namespace HighscoreService.Tests.Screen
                                         Options.Create(options),
                                         NullLogger<UdpPeerDiscoveryService>.Instance);
 
-                                int enrollCallCount = 0;
-                                StubHttpClientFactory httpFactory = new(req =>
+                                int hubCallCount = 0;
+                                StubHttpClientFactory httpFactory = new(_ =>
                                 {
-                                        if (req.RequestUri!.AbsolutePath.EndsWith("/screens/enroll", StringComparison.Ordinal))
-                                        {
-                                                enrollCallCount++;
-                                                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
-                                        }
-
-                                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+                                        hubCallCount++;
+                                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
                                 });
 
-                                FixedTimeProvider clock = new(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
                                 ScreenIdentityStore identityStore = new(Options.Create(options));
                                 HighscoreScreenSyncWorker sut = new(
                                         provider.GetRequiredService<IServiceScopeFactory>(),
@@ -289,27 +292,14 @@ namespace HighscoreService.Tests.Screen
                                         peerDiscovery,
                                         Options.Create(options),
                                         NullLogger<HighscoreScreenSyncWorker>.Instance,
-                                        identityStore,
-                                        clock);
+                                        identityStore);
 
-                                // 1st 401 -> enrolls once and sets 30s backoff.
+                                // Act
                                 await sut.RunSyncCycleAsync(TestContext.Current.CancellationToken);
-                                Assert.Equal(1, enrollCallCount);
 
-                                // 2nd 401 after 10s -> skipped due to 30s backoff.
-                                clock.Advance(TimeSpan.FromSeconds(10));
-                                await sut.RunSyncCycleAsync(TestContext.Current.CancellationToken);
-                                Assert.Equal(1, enrollCallCount);
-
-                                // 3rd 401 after +25s (total 35s >= 30s) -> enrolls a 2nd time and sets 60s backoff.
-                                clock.Advance(TimeSpan.FromSeconds(25));
-                                await sut.RunSyncCycleAsync(TestContext.Current.CancellationToken);
-                                Assert.Equal(2, enrollCallCount);
-
-                                // 4th 401 after +40s (< 60s) -> skipped due to 60s backoff.
-                                clock.Advance(TimeSpan.FromSeconds(40));
-                                await sut.RunSyncCycleAsync(TestContext.Current.CancellationToken);
-                                Assert.Equal(2, enrollCallCount);
+                                // Assert: No Hub calls made and no rogue local identity file generated.
+                                Assert.Equal(0, hubCallCount);
+                                Assert.False(File.Exists(tempIdentityPath));
                         }
                         finally
                         {

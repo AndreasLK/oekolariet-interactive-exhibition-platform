@@ -11,11 +11,13 @@ COPY src/services/HighscoreService/HighscoreService.Hub.Infrastructure/Highscore
 COPY src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj src/services/HighscoreService/HighscoreService.Hub.Api/
 COPY src/services/HighscoreService/HighscoreService.Screen.Infrastructure/HighscoreService.Screen.Infrastructure.csproj src/services/HighscoreService/HighscoreService.Screen.Infrastructure/
 COPY src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj src/services/HighscoreService/HighscoreService.Screen.Api/
+COPY src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj src/services/ScreenManagerService/ScreenManagerService.Sdk/
 RUN dotnet restore src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj \
     && dotnet restore src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj
 
 # Copy source and publish both Hub and Screen hosts into one image so CI/CD and Watchtower need no changes.
 COPY src/services/HighscoreService/ src/services/HighscoreService/
+COPY src/services/ScreenManagerService/ScreenManagerService.Sdk/ src/services/ScreenManagerService/ScreenManagerService.Sdk/
 RUN dotnet publish src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj --configuration Release --no-restore --output /app/publish/hub /p:UseAppHost=false \
     && dotnet publish src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj --configuration Release --no-restore --output /app/publish/screen /p:UseAppHost=false
 

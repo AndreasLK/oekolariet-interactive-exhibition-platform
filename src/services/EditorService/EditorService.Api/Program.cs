@@ -1,12 +1,16 @@
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
+using EditorService.Api.Authentication;
 using EditorService.Api.ExceptionHandling;
+using EditorService.Api.Middleware;
 using EditorService.Application.DependencyInjection;
 using EditorService.Infrastructure.DependencyInjection;
 using EditorService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
-using EditorService.Api.Authentication;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 
 const string CORS_POLICY_NAME = "EditorUi";
 
@@ -86,6 +90,33 @@ builder.Services.AddProblemDetails();
 // Health check: lets Docker ask "are you alive?" on /health.
 builder.Services.AddHealthChecks();
 
+// OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
+// Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
+// The service name comes from OTEL_SERVICE_NAME.
+bool hasOtlpEndpoint = !string.IsNullOrWhiteSpace(value: builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+
+if (hasOtlpEndpoint)
+{
+        builder.Logging.AddOpenTelemetry(configure: logging =>
+        {
+                // Shows the finished log text, not only the template.
+                logging.IncludeFormattedMessage = true;
+                logging.IncludeScopes = true;
+        });
+
+        builder.Services.AddOpenTelemetry()
+                // Traces: one per incoming request, plus the calls we make to other services.
+                .WithTracing(configure: tracing => tracing
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation())
+                // Metrics: request counts, durations and so on.
+                .WithMetrics(configure: metrics => metrics
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation())
+                // Sends everything to the address in OTEL_EXPORTER_OTLP_ENDPOINT.
+                .UseOtlpExporter();
+}
+
 // Trust X-Forwarded-* headers from reverse proxies (e.g. Nginx Proxy Manager) on Docker networks.
 builder.Services.Configure<ForwardedHeadersOptions>(configureOptions: options =>
 {
@@ -155,6 +186,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseBlazorFrameworkFiles();
+
+// Must run before UseStaticFiles so /appsettings.json resolves from server config or appsettings.{Environment}.json.
+app.UseMiddleware<BlazorClientSettingsMiddleware>();
 app.UseStaticFiles();
 
 
@@ -235,4 +269,3 @@ static async Task ApplyMigrationsWithRetryAsync(WebApplication app)
                 }
         }
 }
-

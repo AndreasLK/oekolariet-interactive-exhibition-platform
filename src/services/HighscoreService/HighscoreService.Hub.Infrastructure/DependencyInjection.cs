@@ -29,11 +29,10 @@ namespace HighscoreService.Hub.Infrastructure
                         services.AddDbContext<HubHighscoreDbContext>(db =>
                                 db.UseSqlServer(connectionString));
 
-                        // Register Hub-specific SQL Server repositories and screen enrollment store.
+                        // Register Hub-specific SQL Server repositories.
                         services.AddScoped<IHighscoreStore, HubHighscoreStore>();
                         services.AddScoped<IHubStatisticsStore, HubStatisticsStore>();
                         services.AddScoped<IHubSyncStore, HubSyncIngestStore>();
-                        services.AddScoped<IScreenRegistrationStore, HubScreenRegistrationStore>();
 
                         return services;
                 }

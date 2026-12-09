@@ -1,0 +1,24 @@
+# Build output must be generated inside the container.
+**/bin/
+**/obj/
+
+# Visual Studio and Git metadata.
+**/.vs/
+**/*.user
+.git/
+
+# Never include local secrets in the image.
+**/.env
+**/.env.*
+**/secrets.json
+**/*.pfx
+**/*.key
+**/.ssh/
+
+# Never include existing SQLite databases or temporary database files.
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite3
+**/*.sqlite3-*

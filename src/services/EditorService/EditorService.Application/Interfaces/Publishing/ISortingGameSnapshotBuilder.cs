@@ -12,10 +12,11 @@ namespace EditorService.Application.Interfaces.Publishing
         public interface IGameSnapshotBuilder
         {
                 /// <summary>
-                /// Builds the snapshot of the game as it is right now.
+                /// Builds what a screen shows for the game. Async, because the images' references are looked up in ContentService.
                 /// </summary>
                 /// <param name="game">The published game.</param>
-                /// <returns>The game as JSON, ready to send to a screen.</returns>
-                public string Build(GameEntity game);
+                /// <param name="cancellationToken">A token that cancels the operation.</param>
+                /// <returns>The screen document as JSON.</returns>
+                public Task<string> BuildAsync(GameEntity game, CancellationToken cancellationToken);
         }
 }

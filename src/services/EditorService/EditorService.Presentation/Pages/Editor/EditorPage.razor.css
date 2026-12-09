@@ -6,3 +6,17 @@
         align-items: start;
         width: 100%;
 }
+
+/* Use ::deep so Blazor CSS isolation reaches the child component roots (EditorSidePanel and EditorStage). */
+.editor-grid ::deep > :first-child {
+        max-height: calc(100vh - 200px);
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        padding-right: 0.25rem;
+}
+
+/* Keep the stage pinned in view while scrolling the settings sidebar. */
+.editor-grid ::deep > :last-child {
+        position: sticky;
+        top: 1.5rem;
+}

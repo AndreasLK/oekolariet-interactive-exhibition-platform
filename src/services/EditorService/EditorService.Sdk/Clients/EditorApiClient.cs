@@ -362,5 +362,19 @@ namespace EditorService.Sdk.Clients
 
                         return await ReadRequiredAsync<GameStatisticsResponse>(response: response, cancellationToken: cancellationToken);
                 }
+
+                /// <summary>
+                /// Gets the screen document of a game, exactly as a screen would get it, for the editor's preview.
+                /// </summary>
+                /// <param name="gameId">The game.</param>
+                /// <param name="cancellationToken">A token that cancels the operation.</param>
+                /// <returns>The screen document as JSON.</returns>
+                public async Task<GamePreviewResponse> GetGamePreviewAsync(Guid gameId, CancellationToken cancellationToken = default)
+                {
+                        HttpResponseMessage response = await this._httpClient.GetAsync(requestUri: $"api/v1/games/{gameId}/preview", cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+
+                        return await ReadRequiredAsync<GamePreviewResponse>(response: response, cancellationToken: cancellationToken);
+                }
         }
 }
