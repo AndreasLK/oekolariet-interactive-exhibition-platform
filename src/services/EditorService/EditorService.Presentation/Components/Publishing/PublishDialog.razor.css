@@ -14,3 +14,23 @@
         .message.muted {
                 color: var(--ui-text-muted);
         }
+
+/* Small red text-only button placed beside "Luk" to force-push queued screens immediately. */
+.force-text-button {
+        background: transparent;
+        border: none;
+        padding: 0.25rem 0.5rem;
+        color: var(--ui-danger, #ef4444);
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+}
+
+        .force-text-button:hover:not(:disabled) {
+                text-decoration: underline;
+        }
+
+        .force-text-button:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+        }

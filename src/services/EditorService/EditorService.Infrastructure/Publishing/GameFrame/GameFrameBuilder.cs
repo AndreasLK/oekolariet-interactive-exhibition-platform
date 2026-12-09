@@ -195,7 +195,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 onClick: [UiActionFactory.Navigate(view: GameFrameViews.PLAYER)],
                                 style: GameFrameStyles.BUTTON);
 
-                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
+                        return UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.SCREEN, children:
                         [
                                 UiNodeFactory.Text(text: game.Title, style: GameFrameStyles.TITLE),
                                 UiNodeFactory.Text(text: GameFrameTexts.HIGHSCORE_HEADING, style: GameFrameStyles.BODY),
@@ -252,44 +252,66 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 style: GameFrameStyles.BUTTON,
                                 disabledWhen: ageMissing);
 
-                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
+                        return UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.SCREEN, children:
                         [
                                 UiNodeFactory.Text(text: GameFrameTexts.NAME_HEADING, style: GameFrameStyles.HEADING),
                                 nameKeyboard,
                                 ageLabel,
                                 ageInput,
-                                UiNodeFactory.Row(gap: "1rem", style: GameFrameStyles.BUTTON_ROW, children: [startButton, withoutNameButton])
+                                UiNodeFactory.Row(gap: GameFrameStyles.BUTTON_ROW_GAP, style: GameFrameStyles.BUTTON_ROW, children: [startButton, withoutNameButton])
                         ]);
                 }
 
                 /// <summary>
-                /// View 4: the score and the place in the top 10 of the last 3 hours. ScreenServer writes playerRank after SubmitScore.
-                /// A visitor without a name gets a shorter heading and no place, because they are not on the list.
+                /// View 4: the score and the live Top 10 leaderboard with the current player's row highlighted.
                 /// </summary>
+                /// <remarks>
+                /// Uses <c>ALKsPersonalUI</c> 3.4.4's <c>Leaderboard</c> highlight and out-of-top-N fallback props:
+                /// when the visitor finished within Top 10, their row is highlighted in-place; when they finished below
+                /// Top 10 (e.g. rank 12), the table appends a separator row (<c>...</c>) and an 11th highlighted row with
+                /// their actual rank, name, and score from state. Clicking "Spil igen" resets the session and goes straight
+                /// to the name/age view so players must type their name fresh instead of replaying under the previous name.
+                /// </remarks>
                 private UiNode BuildResultView()
                 {
                         UiCondition hasName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isNotEmpty" };
                         UiCondition noName = new() { Key = GameFrameStateKeys.PLAYER_NAME, Operator = "isEmpty" };
 
-                        // The place only comes when ScreenServer has saved the score, so the label hides itself offline and in the preview.
-                        UiCondition hasRank = new() { Key = GameFrameStateKeys.PLAYER_RANK, Operator = "isNotEmpty" };
+                        // Highlight the visitor's row in the Top 10 list, or render an 11th fallback row when ranked below Top 10.
+                        UiNode resultLeaderboard = new()
+                        {
+                                Type = "Leaderboard",
+                                Props = new Dictionary<string, string>
+                                {
+                                        ["TopCount"] = DomainConstants.LEADERBOARD_SIZE.ToString(provider: CultureInfo.InvariantCulture),
+                                        ["Columns"] = "Navn:name,Point:score",
+                                        ["RankHeader"] = "#",
+                                        ["EmptyText"] = GameFrameTexts.HIGHSCORE_EMPTY,
+                                        ["SeparatorText"] = "...",
+                                        ["HighlightValue"] = $"{{{{{GameFrameStateKeys.PLAYER_NAME}}}}}",
+                                        ["FallbackRankStateKey"] = GameFrameStateKeys.PLAYER_RANK,
+                                        ["FallbackNameStateKey"] = GameFrameStateKeys.PLAYER_NAME,
+                                        ["FallbackScoreStateKey"] = GameFrameStateKeys.SCORE
+                                },
+                                Style = GameFrameStyles.LEADERBOARD
+                        };
 
-                        // With a name: ask if it is the same player. Without: go straight to name and age.
+                        // Always reset the session before navigating to the player view so the next round requires typing a name fresh.
                         UiNode playAgainButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.PLAY_AGAIN,
                                 onClick:
                                 [
-                                        UiActionFactory.Navigate(view: GameFrameViews.SAME_PLAYER, when: hasName),
-                                        UiActionFactory.Navigate(view: GameFrameViews.PLAYER, when: noName)
+                                        UiActionFactory.ResetSession(),
+                                        UiActionFactory.Navigate(view: GameFrameViews.PLAYER)
                                 ],
                                 style: GameFrameStyles.BUTTON);
 
-                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
+                        return UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.SCREEN, children:
                         [
                                 UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING, style: GameFrameStyles.TITLE, visibleWhen: hasName),
                                 UiNodeFactory.Text(text: GameFrameTexts.RESULT_HEADING_NO_NAME, style: GameFrameStyles.TITLE, visibleWhen: noName),
                                 UiNodeFactory.Text(text: GameFrameTexts.RESULT_SCORE, style: GameFrameStyles.HEADING),
-                                UiNodeFactory.Text(text: GameFrameTexts.RESULT_RANK, style: GameFrameStyles.BADGE, visibleWhen: hasRank),
+                                resultLeaderboard,
                                 playAgainButton
                         ]);
                 }
@@ -312,10 +334,10 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 variant: "Outline",
                                 style: GameFrameStyles.BUTTON);
 
-                        return UiNodeFactory.Column(gap: "1.5rem", style: GameFrameStyles.SCREEN, children:
+                        return UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.SCREEN, children:
                         [
                                 UiNodeFactory.Text(text: GameFrameTexts.SAME_PLAYER_QUESTION, style: GameFrameStyles.TITLE),
-                                UiNodeFactory.Row(gap: "1rem", style: GameFrameStyles.BUTTON_ROW, children: [yesButton, noButton])
+                                UiNodeFactory.Row(gap: GameFrameStyles.BUTTON_ROW_GAP, style: GameFrameStyles.BUTTON_ROW, children: [yesButton, noButton])
                         ]);
                 }
 

@@ -80,7 +80,8 @@ namespace EditorService.Application.CommandHandlers.Games
                                         screenId: screenId,
                                         payloadJson: payloadJson,
                                         allowedImageIds: imageIds,
-                                        cancellationToken: cancellationToken);
+                                        cancellationToken: cancellationToken,
+                                        force: command.Force);
 
                                 // The game remembers where it was sent, so the editor can show it later.
                                 game.RecordScreenPublication(screenId: screenId, outcome: outcome, now: now);
