@@ -27,6 +27,9 @@ namespace EditorService.Facade.DTOs.SortingGames
                 /// <summary>The shape of the screen the game is made for, e.g. "Landscape16x9".</summary>
                 public required string ScreenFormat { get; init; }
 
+                /// <summary>The optional ContentService image ID used as the game's background image.</summary>
+                public Guid? BackgroundImageId { get; init; }
+
                 /// <summary>When the game was last published (the newest version), or null if never.</summary>
                 public DateTimeOffset? PublishedAt { get; init; }
 

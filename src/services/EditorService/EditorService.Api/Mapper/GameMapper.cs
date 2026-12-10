@@ -45,6 +45,12 @@ namespace EditorService.Api.Mapper
                         return new ChangeScreenFormatCommand(GameId: gameId, LockToken: lockToken, ScreenFormat: request.ScreenFormat, ActorId: actorId);
                 }
 
+                /// <summary>Turns a background image request into a command.</summary>
+                public static ChangeBackgroundImageCommand ToCommand(ChangeBackgroundImageRequest request, Guid gameId, Guid lockToken, string actorId)
+                {
+                        return new ChangeBackgroundImageCommand(GameId: gameId, LockToken: lockToken, BackgroundImageId: request.BackgroundImageId, ActorId: actorId);
+                }
+
                 /// <summary>
                 /// Turns a publish request into a <see cref="PublishGameCommand"/>, forwarding the optional
                 /// <see cref="PublishGameRequest.Force"/> flag so forced updates bypass busy-screen queuing.
