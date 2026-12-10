@@ -69,8 +69,9 @@ public sealed class BearerTokenHandler : DelegatingHandler
 
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                        await this._session.InvalidateAsync(
-                                accessToken: token);
+                        await this._session.TryRefreshAfterUnauthorizedAsync(
+                                rejectedAccessToken: token,
+                                cancellationToken: cancellationToken);
                 }
 
                 // Never automatically replay failed write requests.
