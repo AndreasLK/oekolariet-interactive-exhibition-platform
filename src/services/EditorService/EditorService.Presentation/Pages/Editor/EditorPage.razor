@@ -18,7 +18,7 @@ else if (this._game is not null)
                                                       Size="ActionButton.ButtonSize.Small"
                                                       OnClick="@this.GoBack" />
                                         <Text Value="@this._game.Title" Variant="TypographyVariant.H2" />
-                                        <GameStatusPill Status="@this._game.Status" />
+                                        <GameStatusPill Status="@this._game.Status" PublishedAt="@this._game.PublishedAt" />
                                 </Row>
                                 @* Right side: who holds the lock, the preview and the publish button. *@
                                 <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
