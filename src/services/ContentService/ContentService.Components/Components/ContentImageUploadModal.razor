@@ -2,7 +2,7 @@
 <Modal IsOpen="@this.IsOpen"
        IsOpenChanged="@this.HandleModalVisibilityChangedAsync"
        Title="Upload billeder"
-       CloseOnBackdropClick="@(!this._isUploading)"
+       CloseOnBackdropClick="false"
        Modifier="@this.BuildModalModifier()">
         <ChildContent>
                 @if (this.IsOpen)

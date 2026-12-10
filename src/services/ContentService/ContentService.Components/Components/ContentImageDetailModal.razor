@@ -2,7 +2,7 @@
 <Modal IsOpen="@this.IsOpen"
        IsOpenChanged="@this.IsOpenChanged"
        Title="@this.ResolveModalTitle()"
-       CloseOnBackdropClick="@(!this.IsSavingMetadata && !this.IsDeleting)"
+       CloseOnBackdropClick="false"
        Modifier="@this.BuildModalModifier()">
         <ChildContent>
                 @if (this.Image is not null)
