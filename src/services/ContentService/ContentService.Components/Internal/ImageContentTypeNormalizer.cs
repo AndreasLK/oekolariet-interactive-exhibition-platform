@@ -8,6 +8,7 @@ internal static class ImageContentTypeNormalizer
         private const string MIME_PNG = "image/png";
         private const string MIME_JPEG = "image/jpeg";
         private const string MIME_WEBP = "image/webp";
+        private const string MIME_GIF = "image/gif";
         private const string MIME_SVG = "image/svg+xml";
         private const string LEGACY_JPG_MIME = "image/jpg";
         private const string LEGACY_SVG_MIME = "image/svg";
@@ -60,6 +61,7 @@ internal static class ImageContentTypeNormalizer
                         ".png" => MIME_PNG,
                         ".jpg" or ".jpeg" => MIME_JPEG,
                         ".webp" => MIME_WEBP,
+                        ".gif" => MIME_GIF,
                         _ => GENERIC_BINARY_MIME
                 };
         }
