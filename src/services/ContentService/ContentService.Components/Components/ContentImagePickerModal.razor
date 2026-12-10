@@ -7,7 +7,7 @@
         <ChildContent>
                 @if (this.IsOpen)
                 {
-                        <Box Modifier="@this.BuildBodyModifier()">
+                        <Box ContentAlignment="BoxAlignment.TopStart" Modifier="@this.BuildBodyModifier()">
                                 @* Use OnSelectionChanged so toggling the blue dot or preview updates pending selection without closing the modal. *@
                                 <ContentImageGallery SelectedImageId="@this._pendingSelectedImage?.Id"
                                                      OnSelectionChanged="@this.HandlePendingSelectionChanged"
