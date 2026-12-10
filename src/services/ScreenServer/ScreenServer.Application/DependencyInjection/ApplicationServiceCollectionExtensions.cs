@@ -8,6 +8,7 @@ using ScreenServer.Application.Common;
 using ScreenServer.Application.Interfaces.CommandHandlers.Kiosk;
 using ScreenServer.Application.Interfaces.CommandHandlers.ScreenManager;
 using ScreenServer.Application.Interfaces.Highscore;
+using ScreenServer.Application.Interfaces.Services;
 using ScreenServer.Application.Options;
 using ScreenServer.Application.Services;
 
@@ -29,9 +30,11 @@ public static class ApplicationServiceCollectionExtensions
                 services.AddSingleton<PackageIntegrityVerifier>();
                 services.AddSingleton<PackageDocumentRewriter>();
                 services.AddSingleton<DevSeedPackageLoader>();
+                services.AddSingleton<IApprovedPlayerNameValidator, ApprovedPlayerNameValidator>();
                 services.AddSingleton<PlayerNameSanitizer>();
 
                 services.AddScoped<ILeaderboardQueryService, LeaderboardQueryService>();
+                services.AddScoped<IKioskCommandHandler, ValidatePlayerNameCommandHandler>();
                 services.AddScoped<IKioskCommandHandler, SubmitScoreCommandHandler>();
                 services.AddScoped<IKioskCommandHandler, FetchLeaderboardCommandHandler>();
                 services.AddScoped<IKioskCommandHandler, FetchStatsCommandHandler>();
