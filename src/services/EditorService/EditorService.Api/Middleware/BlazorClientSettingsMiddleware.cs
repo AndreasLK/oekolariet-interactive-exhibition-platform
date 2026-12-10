@@ -20,6 +20,12 @@ namespace EditorService.Api.Middleware
                 private const string APPSETTINGS_REQUEST_PATH = "/appsettings.json";
 
                 /// <summary>
+                /// Browser-facing ContentService URL override (<c>ContentService__PublicBaseAddress</c>) for container networks
+                /// where server-to-server calls use an internal Docker hostname while the browser calls <c>localhost</c>.
+                /// </summary>
+                private const string CONTENT_SERVICE_PUBLIC_BASE_ADDRESS_KEY = "ContentService:PublicBaseAddress";
+
+                /// <summary>
                 /// Configuration key read from server settings or environment variables (<c>ContentService__BaseAddress</c>).
                 /// </summary>
                 private const string CONTENT_SERVICE_BASE_ADDRESS_KEY = "ContentService:BaseAddress";
@@ -68,8 +74,14 @@ namespace EditorService.Api.Middleware
                                 return;
                         }
 
-                        // Priority 1: Explicit server configuration override (e.g. ContentService__BaseAddress in Docker Compose).
-                        string? configuredBaseAddress = this._configuration[key: CONTENT_SERVICE_BASE_ADDRESS_KEY];
+                        // Priority 1: Explicit browser-facing override (e.g. ContentService__PublicBaseAddress=http://localhost:5101/ in local Docker Compose).
+                        // Priority 2: General server configuration override (e.g. ContentService__BaseAddress=https://content.vm2.maleneogandreas.dk/).
+                        string? configuredBaseAddress = this._configuration[key: CONTENT_SERVICE_PUBLIC_BASE_ADDRESS_KEY];
+                        if (string.IsNullOrWhiteSpace(value: configuredBaseAddress))
+                        {
+                                configuredBaseAddress = this._configuration[key: CONTENT_SERVICE_BASE_ADDRESS_KEY];
+                        }
+
                         if (!string.IsNullOrWhiteSpace(value: configuredBaseAddress))
                         {
                                 await this.WriteConfiguredSettingsAsync(context: context, contentServiceBaseAddress: configuredBaseAddress);
