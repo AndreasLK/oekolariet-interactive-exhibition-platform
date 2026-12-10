@@ -66,12 +66,12 @@ public sealed class ImageEntityTests
         }
 
         /// <summary>
-        /// Verifies that disallowed MIME types such as HTML or GIF are rejected.
+        /// Verifies that disallowed MIME types such as HTML or BMP are rejected.
         /// </summary>
         /// <param name="disallowedContentType">A disallowed MIME type.</param>
         [Theory]
         [InlineData("text/html")]
-        [InlineData("image/gif")]
+        [InlineData("image/bmp")]
         [InlineData("")]
         public void Create_WhenContentTypeDisallowed_ThrowsDomainValidationException(string disallowedContentType)
         {
@@ -83,6 +83,23 @@ public sealed class ImageEntityTests
                         fileSizeBytes: 1024,
                         sha256Hash: VALID_SHA256,
                         actorId: VALID_ACTOR_ID));
+        }
+
+        /// <summary>
+        /// Verifies that <c>image/gif</c> is accepted by <see cref="ImageEntity.Create"/>.
+        /// </summary>
+        [Fact]
+        public void Create_WhenContentTypeIsGif_Succeeds()
+        {
+                ImageEntity image = ImageEntity.Create(
+                        storageNodeId: VALID_NODE_ID,
+                        fileName: "animation.gif",
+                        contentType: DomainConstants.CONTENT_TYPE_GIF,
+                        fileSizeBytes: 1024,
+                        sha256Hash: VALID_SHA256,
+                        actorId: VALID_ACTOR_ID);
+
+                Assert.Equal(expected: DomainConstants.CONTENT_TYPE_GIF, actual: image.ContentType);
         }
 
         /// <summary>
