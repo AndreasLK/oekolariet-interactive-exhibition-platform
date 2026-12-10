@@ -21,6 +21,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
         {
                 // The commands ScreenServer handles. These names must match ScreenServer's IKioskCommandHandler.CommandName values exactly.
                 private const string FETCH_LEADERBOARD = "FetchLeaderboard";
+                private const string VALIDATE_PLAYER_NAME = "ValidatePlayerName";
                 private const string SUBMIT_SCORE = "SubmitScore";
                 private const string FETCH_STATS = "FetchStats";
                 private const string SET_GUEST_SESSION = "SetGuestSession";
@@ -115,7 +116,9 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 [GameFrameStateKeys.IS_TIMED_OUT] = false,
                                 [GameFrameStateKeys.IS_GUEST_ACTIVE] = false,
                                 [GameFrameStateKeys.BEST_AGE_GROUP] = string.Empty,
-                                [GameFrameStateKeys.IS_OFFLINE] = false
+                                [GameFrameStateKeys.IS_OFFLINE] = false,
+                                [GameFrameStateKeys.IS_PLAYER_NAME_VALID] = false,
+                                [GameFrameStateKeys.PLAYER_NAME_ERROR] = string.Empty
                         };
                 }
 
@@ -226,6 +229,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 private UiNode BuildPlayerView()
                 {
                         UiCondition ageMissing = new() { Key = GameFrameStateKeys.PLAYER_AGE, Operator = "isEmpty" };
+                        UiCondition hasNameError = new() { Key = GameFrameStateKeys.PLAYER_NAME_ERROR, Operator = "isNotEmpty" };
 
                         // Nordic layout includes Æ, Ø, and Å. Button labels use Danish text instead of the library's English defaults.
                         UiNode nameKeyboard = new()
@@ -241,6 +245,12 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 },
                                 Style = GameFrameStyles.KEYBOARD
                         };
+
+                        // Displays the Danish validation message returned by ValidatePlayerName when the name is not approved.
+                        UiNode nameError = UiNodeFactory.Text(
+                                text: $"{{{{{GameFrameStateKeys.PLAYER_NAME_ERROR}}}}}",
+                                style: GameFrameStyles.ERROR,
+                                visibleWhen: hasNameError);
 
                         // NumberInput does not render its own label, so the prompt is placed directly above it.
                         UiNode ageLabel = UiNodeFactory.Text(text: GameFrameTexts.AGE_LABEL, style: GameFrameStyles.HEADING);
@@ -262,6 +272,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         [
                                 UiNodeFactory.Text(text: GameFrameTexts.NAME_HEADING, style: GameFrameStyles.HEADING),
                                 nameKeyboard,
+                                nameError,
                                 ageLabel,
                                 ageInput,
                                 startButton
@@ -298,25 +309,36 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// Starts a round: notifies ScreenServer that a visitor is actively playing (deferring hot package swaps)
-                /// and navigates to the game view.
+                /// Starts a round: validates the player name against ScreenServer's approved-names list, and only activates
+                /// the guest session and navigates to the game view when <c>isPlayerNameValid</c> is true.
                 /// </summary>
                 private List<UiAction> BuildStartGame()
                 {
+                        UiCondition isPlayerNameValid = new()
+                        {
+                                Key = GameFrameStateKeys.IS_PLAYER_NAME_VALID,
+                                Operator = "equals",
+                                Value = true
+                        };
+
                         return
                         [
-                                UiActionFactory.SetState(key: GameFrameStateKeys.IS_GUEST_ACTIVE, value: true),
-                                this.BuildSendGuestSession(),
-                                UiActionFactory.Navigate(view: GameFrameViews.GAME)
+                                UiActionFactory.HostCommand(command: VALIDATE_PLAYER_NAME, payloadKeys: [GameFrameStateKeys.PLAYER_NAME]),
+                                UiActionFactory.SetState(key: GameFrameStateKeys.IS_GUEST_ACTIVE, value: true, when: isPlayerNameValid),
+                                this.BuildSendGuestSession(when: isPlayerNameValid),
+                                UiActionFactory.Navigate(view: GameFrameViews.GAME, when: isPlayerNameValid)
                         ];
                 }
 
                 /// <summary>
                 /// Sends <c>isGuestActive</c> to ScreenServer so pending UI updates wait until the active round ends.
                 /// </summary>
-                private UiAction BuildSendGuestSession()
+                private UiAction BuildSendGuestSession(UiCondition? when = null)
                 {
-                        return UiActionFactory.HostCommand(command: SET_GUEST_SESSION, payloadKeys: [GameFrameStateKeys.IS_GUEST_ACTIVE]);
+                        return UiActionFactory.HostCommand(
+                                command: SET_GUEST_SESSION,
+                                payloadKeys: [GameFrameStateKeys.IS_GUEST_ACTIVE],
+                                when: when);
                 }
 
                 /// <summary>
