@@ -47,6 +47,7 @@ namespace EditorService.Infrastructure.Queries.SortingGames
                                 Status = game.Status.ToString(),
                                 TemplateId = game.TemplateId,
                                 ScreenFormat = game.ScreenFormat.ToString(),
+                                BackgroundImageId = game.BackgroundImageId,
                                 PublishedAt = game.PublishedAt,
                                 ScreenPublications = game.ScreenPublications
                                         .Select(selector: publication => new ScreenPublicationDto

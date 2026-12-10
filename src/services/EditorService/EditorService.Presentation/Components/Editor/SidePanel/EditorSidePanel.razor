@@ -28,6 +28,14 @@
 
     <ScreenFormatSetting ScreenFormat="@this.ScreenFormat" OnScreenFormatChanged="@this.OnScreenFormatChanged" />
 
+    <ImageSetting Title="Baggrundsbillede"
+                  ImageId="@this.BackgroundImageId"
+                  SuggestionsVersion="@this.ImageSuggestionsVersion"
+                  OnImageChosen="@this.OnBackgroundImageChosen"
+                  OnBrowseGallery="@this.OnBrowseBackgroundImages"
+                  OnUploadFromComputer="@this.OnUploadBackgroundImage"
+                  OnRemove="@this.OnBackgroundImageRemoved" />
+
     @if (this.SelectedReceiver is CategoryReceiverResponse selectedReceiver)
     {
         <Divider />
@@ -104,6 +112,16 @@
     /// <summary>A new screen format was chosen. Goes UP with the format.</summary>
     [Parameter]
     public EventCallback<string> OnScreenFormatChanged { get; set; }
+
+    /// <summary>The game's optional background image id, or null. Comes DOWN from the page.</summary>
+    [Parameter]
+    public Guid? BackgroundImageId { get; set; }
+
+    /// <summary>Background image events, passed UP to the page.</summary>
+    [Parameter] public EventCallback<Guid> OnBackgroundImageChosen { get; set; }
+    [Parameter] public EventCallback OnBackgroundImageRemoved { get; set; }
+    [Parameter] public EventCallback OnBrowseBackgroundImages { get; set; }
+    [Parameter] public EventCallback OnUploadBackgroundImage { get; set; }
 
     [Parameter] public EventCallback<(Guid Id, string Color)> OnReceiverColorChanged { get; set; }
     [Parameter] public EventCallback<(Guid Id, int ScalePercent)> OnReceiverScaleChanged { get; set; }

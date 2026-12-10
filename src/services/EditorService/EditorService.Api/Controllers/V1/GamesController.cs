@@ -28,6 +28,7 @@ namespace EditorService.Api.Controllers.V1
                 private readonly IRenameGameCommandHandler _renameGame;
                 private readonly IUpdateGameTemplateCommandHandler _updateGameTemplate;
                 private readonly IChangeScreenFormatCommandHandler _changeScreenFormat;
+                private readonly IChangeBackgroundImageCommandHandler _changeBackgroundImage;
                 private readonly IPublishGameCommandHandler _publishGame;
                 private readonly IDeleteGameCommandHandler _deleteGame;
                 private readonly IGameQueries _gameQueries;
@@ -40,12 +41,14 @@ namespace EditorService.Api.Controllers.V1
                 /// <param name="renameGame">Renames games.</param>
                 /// <param name="updateGameTemplate">Updates game templates.</param>
                 /// <param name="changeScreenFormat">Changes the screen format of games.</param>
+                /// <param name="changeBackgroundImage">Sets or clears the optional background image of games.</param>
                 /// <param name="publishGame">Publishes games.</param>
                 /// <param name="deleteGame">Deletes games.</param>
                 /// <param name="gameQueries">Provides queries for retrieving game information.</param>
                 public GamesController(ICreateSortingGameCommandHandler createSortingGame,
                                        IRenameGameCommandHandler renameGame, IUpdateGameTemplateCommandHandler updateGameTemplate,
                                        IChangeScreenFormatCommandHandler changeScreenFormat,
+                                       IChangeBackgroundImageCommandHandler changeBackgroundImage,
                                        IPublishGameCommandHandler publishGame,
                                        IDeleteGameCommandHandler deleteGame, IGameQueries gameQueries)
                 {
@@ -53,6 +56,7 @@ namespace EditorService.Api.Controllers.V1
                         this._renameGame = renameGame;
                         this._updateGameTemplate = updateGameTemplate;
                         this._changeScreenFormat = changeScreenFormat;
+                        this._changeBackgroundImage = changeBackgroundImage;
                         this._publishGame = publishGame;
                         this._deleteGame = deleteGame;
                         this._gameQueries = gameQueries;
@@ -198,6 +202,28 @@ namespace EditorService.Api.Controllers.V1
                 public async Task<ActionResult> ChangeScreenFormatAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] ChangeScreenFormatRequest request, CancellationToken cancellationToken)
                 {
                         await this._changeScreenFormat.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
+                        return this.NoContent();
+                }
+
+                /// <summary>
+                /// Sets or clears the optional background image displayed behind the game playfield.
+                /// </summary>
+                /// <param name="gameId">The unique identifier of the game.</param>
+                /// <param name="lockToken">The edit lock token from the X-Lock-Token header.</param>
+                /// <param name="request">The new background image ID, or null to remove it.</param>
+                /// <param name="cancellationToken">A token that cancels the operation.</param>
+                /// <returns>No content when the background image is updated.</returns>
+                [Authorize(Policy = EditorAuthSetup.POLICY_EDIT_DRAFT)]
+                [HttpPut(template: "{gameId:guid}/background-image")]
+                [EndpointSummary(summary: "Ændrer baggrundsbilledet for et spil")]
+                [ProducesResponseType(statusCode: StatusCodes.Status204NoContent)]
+                [ProducesResponseType(statusCode: StatusCodes.Status400BadRequest)]
+                [ProducesResponseType(statusCode: StatusCodes.Status404NotFound)]
+                [ProducesResponseType(statusCode: StatusCodes.Status409Conflict)]
+                [ProducesResponseType(statusCode: StatusCodes.Status423Locked)]
+                public async Task<ActionResult> ChangeBackgroundImageAsync(Guid gameId, [FromHeader(Name = "X-Lock-Token")] Guid lockToken, [FromBody] ChangeBackgroundImageRequest request, CancellationToken cancellationToken)
+                {
+                        await this._changeBackgroundImage.HandleAsync(command: GameMapper.ToCommand(request: request, gameId: gameId, lockToken: lockToken, actorId: this.ActorId), cancellationToken: cancellationToken);
                         return this.NoContent();
                 }
 

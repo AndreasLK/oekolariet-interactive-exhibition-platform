@@ -30,7 +30,7 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
         private const int SINGLE_LINE_MAX_LINES = 1;
         private const int SUGGESTIONS_PAGE = 1;
         private const int SUGGESTIONS_PAGE_SIZE = 100;
-        private const string ACCEPTED_IMAGE_EXTENSIONS = ".png,.jpg,.jpeg,.webp,.svg";
+        private const string ACCEPTED_IMAGE_EXTENSIONS = ".png,.jpg,.jpeg,.webp,.gif,.svg";
         private const string FOLDER_PICKER_JS_PATH = "./_content/ContentService.Components/js/folderPicker.js";
         private const string MODAL_MAX_WIDTH = "min(820px, 92vw)";
         private const string MODAL_MAX_HEIGHT = "90vh";

@@ -77,6 +77,12 @@ namespace EditorService.Domain.Entities.SortingGames
                         // A HashSet only keeps each value once, so the same image on two items is not sent twice.
                         HashSet<Guid> imageIds = [];
 
+                        // Include the optional game background image so ContentService bundles it and ScreenServer caches it locally.
+                        if (this.BackgroundImageId is Guid backgroundImageId)
+                        {
+                                imageIds.Add(item: backgroundImageId);
+                        }
+
                         foreach (CategoryReceiverEntity receiver in this._categoryReceivers)
                         {
                                 if (receiver.ImageId is Guid imageId)

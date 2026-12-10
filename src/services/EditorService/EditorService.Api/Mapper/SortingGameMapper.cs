@@ -128,7 +128,8 @@ namespace EditorService.Api.Mapper
                                 MaxScore: dto.MaxScore,
                                 // Each category and item uses the two ToResponse methods above.
                                 CategoryReceivers: dto.CategoryReceivers.Select(selector: ToResponse).ToList(),
-                                CategoryItems: dto.CategoryItems.Select(selector: ToResponse).ToList());
+                                CategoryItems: dto.CategoryItems.Select(selector: ToResponse).ToList(),
+                                BackgroundImageId: dto.BackgroundImageId);
                 }
         }
 }
