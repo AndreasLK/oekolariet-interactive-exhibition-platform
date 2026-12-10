@@ -2,7 +2,7 @@
 @using AuthService.Sdk.Accounts
 @inject AccountApiClient AccountClient
 
-<Column Gap="1.5rem">
+<Column Gap="1.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
 
     <Text Value="Brugeradministration"
           Variant="TypographyVariant.H1" />
@@ -22,109 +22,89 @@
         }
         else
         {
-            <Column Gap="1rem">
+            <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
 
-                <Row Gap="1rem">
+                <Row Gap="1rem"
+                     HorizontalArrangement="Arrangement.SpaceBetween"
+                     VerticalAlignment="VerticalAlignment.Center"
+                     Modifier="@UIModifier.New.FillMaxWidth()">
 
                     <Text Value="Brugerkonti"
                           Variant="TypographyVariant.H2" />
 
-                    <ActionButton Text="Opdater"
-                                  Variant="ActionButton.ButtonVariant.Outline"
-                                  IsLoading="@this._loading"
-                                  IsDisabled="@this._loading"
-                                  OnClick="@this.LoadAccountsAsync" />
+                    <Row Gap="0.75rem">
+                        <ActionButton Text="Opdater"
+                                      Variant="ActionButton.ButtonVariant.Outline"
+                                      IsLoading="@this._loading"
+                                      IsDisabled="@this._loading"
+                                      OnClick="@this.LoadAccountsAsync" />
 
-                    <ActionButton Text="Opret bruger"
-                                  Variant="ActionButton.ButtonVariant.Solid"
-                                  IsDisabled="@(this._loading
-                                          || this._errorMessage is not null)"
-                                  OnClick="@this.CreateAccount" />
+                        <ActionButton Text="Opret bruger"
+                                      Variant="ActionButton.ButtonVariant.Solid"
+                                      IsDisabled="@(this._loading || this._errorMessage is not null)"
+                                      OnClick="@this.CreateAccount" />
+                    </Row>
 
                 </Row>
 
                 @if (this._loading)
                 {
-                    <p role="status">Henter brugerkonti...</p>
+                    <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
+                        <SimpleSpinner />
+                        <Text Value="Henter brugerkonti..." Muted="true" />
+                    </Row>
                 }
                 else if (this._errorMessage is not null)
                 {
-                    <p class="error-message" role="alert">
-                        @this._errorMessage
-                    </p>
+                    <Pill Text="@this._errorMessage" Variant="Pill.PillVariant.Danger" />
                 }
                 else if (this._accounts.Count == 0)
                 {
-                    <p>Ingen brugerkonti fundet.</p>
+                    <ALKsPersonalUI.Layout.Text Value="Ingen brugerkonti fundet." Muted="true" />
                 }
                 else
                 {
-                    <div class="table-container">
+                    <Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                        @foreach (AccountResponse account in this._accounts)
+                        {
+                            <Window @key="account.Id"
+                                    Modifier="@(UIModifier.New.FillMaxWidth().Padding(16))">
+                                <Row HorizontalArrangement="Arrangement.SpaceBetween"
+                                     VerticalAlignment="VerticalAlignment.Center"
+                                     Gap="1rem"
+                                     Modifier="@UIModifier.New.FillMaxWidth()">
 
-                        <table class="accounts-table">
+                                    <Column Gap="0.35rem">
+                                        <Row Gap="0.5rem" VerticalAlignment="VerticalAlignment.Center">
+                                            <Text Value="@account.Username" Variant="TypographyVariant.H3" />
+                                            <Pill Text="@(account.IsActive ? "Aktiv" : "Inaktiv")"
+                                                  Variant="@(account.IsActive ? Pill.PillVariant.Success : Pill.PillVariant.Danger)" />
+                                            <Pill Text="@FormatRoleLabel(account.Role)" Variant="Pill.PillVariant.Neutral" />
+                                        </Row>
 
-                            <thead>
-                                <tr>
-                                    <th>Brugernavn</th>
-                                    <th>Rolle</th>
-                                    <th>Status</th>
-                                    <th>Rettigheder</th>
-                                    <th>Handlinger</th>
-                                </tr>
-                            </thead>
+                                        <Text Value="@($"Effektive rettigheder: {account.EffectivePermissions.Count}")"
+                                              Muted="true" />
+                                    </Column>
 
-                            <tbody>
+                                    <Row Gap="0.5rem">
+                                        <ActionButton Text="Redigér"
+                                                      Variant="ActionButton.ButtonVariant.Outline"
+                                                      Size="ActionButton.ButtonSize.Small"
+                                                      OnClick="@(() => this.EditAccount(account))" />
 
-                                @foreach (AccountResponse account in this._accounts)
-                                {
-                                    <tr @key="account.Id">
+                                        <ActionButton Text="Rettigheder"
+                                                      Variant="ActionButton.ButtonVariant.Outline"
+                                                      Size="ActionButton.ButtonSize.Small"
+                                                      OnClick="@(() => this.ManagePermissions(account))" />
+                                    </Row>
 
-                                        <td>@account.Username</td>
+                                </Row>
+                            </Window>
+                        }
+                    </Column>
 
-                                        <td>@account.Role</td>
-
-                                        <td>
-                                            <span class="@(account.IsActive
-                                                    ? "status-active"
-                                                    : "status-inactive")">
-                                                @(account.IsActive
-                                                        ? "Aktiv"
-                                                        : "Inaktiv")
-                                            </span>
-                                        </td>
-
-                                        <td>
-                                            @account.EffectivePermissions.Count
-                                        </td>
-
-                                        <td>
-                                            <Row Gap="0.5rem">
-
-                                                <ActionButton Text="Redigér"
-                                                              Variant="ActionButton.ButtonVariant.Outline"
-                                                              Size="ActionButton.ButtonSize.Small"
-                                                              OnClick="@(() => this.EditAccount(account))" />
-
-                                                <ActionButton Text="Rettigheder"
-                                                              Variant="ActionButton.ButtonVariant.Outline"
-                                                              Size="ActionButton.ButtonSize.Small"
-                                                              OnClick="@(() => this.ManagePermissions(account))" />
-
-                                            </Row>
-                                        </td>
-
-                                    </tr>
-                                }
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                    <p class="account-count">
-                        Antal brugerkonti: @this._accounts.Count
-                    </p>
+                    <ALKsPersonalUI.Layout.Text Value="@($"Antal brugerkonti: {this._accounts.Count}")"
+                                                Muted="true" />
                 }
 
             </Column>
@@ -145,12 +125,18 @@
 
     private string? _errorMessage;
 
-
     protected override async Task OnInitializedAsync()
     {
         await this.LoadAccountsAsync();
     }
 
+    private static string FormatRoleLabel(string role) => role switch
+    {
+        "Administrator" => "Administrator",
+        "Staff" => "Medarbejder",
+        "LimitedStaff" => "Begrænset medarbejder",
+        _ => role
+    };
 
     private void CreateAccount()
     {
@@ -158,13 +144,11 @@
         this._editing = true;
     }
 
-
     private void EditAccount(AccountResponse account)
     {
         this._selectedAccount = account;
         this._editing = true;
     }
-
 
     private void ManagePermissions(AccountResponse account)
     {
@@ -173,14 +157,12 @@
         this._managingPermissions = true;
     }
 
-
     private void CloseEditor()
     {
         this._selectedAccount = null;
         this._editing = false;
         this._managingPermissions = false;
     }
-
 
     private async Task CompleteEditAsync()
     {
@@ -189,7 +171,6 @@
         // Reload authoritative account state from the API.
         await this.LoadAccountsAsync();
     }
-
 
     private async Task LoadAccountsAsync()
     {

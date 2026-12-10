@@ -1,0 +1,59 @@
+@inject AuthSessionClient Session
+@implements IDisposable
+
+@* Compact session status and logout action designed to live inside a top Navbar's RightActions slot. *@
+@if (this.Session.IsAuthenticated)
+{
+    <Row VerticalAlignment="VerticalAlignment.Center" Gap="0.75rem">
+        <Text Value="Logget ind" Muted="true" />
+
+        <ActionButton Text="Log ud"
+                      Variant="ActionButton.ButtonVariant.Outline"
+                      Size="ActionButton.ButtonSize.Small"
+                      IsLoading="@this._busy"
+                      IsDisabled="@this._busy"
+                      OnClick="@this.LogoutAsync" />
+    </Row>
+}
+
+@code {
+    private bool _busy;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        // Re-render when login or logout updates the shared session state.
+        this.Session.Changed += this.OnSessionChanged;
+    }
+
+    private async Task LogoutAsync()
+    {
+        if (this._busy)
+        {
+            return;
+        }
+
+        this._busy = true;
+
+        try
+        {
+            // Clear the browser session and revoke the refresh token on AuthService.
+            await this.Session.LogoutAsync();
+        }
+        finally
+        {
+            this._busy = false;
+        }
+    }
+
+    private void OnSessionChanged()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Session.Changed -= this.OnSessionChanged;
+    }
+}

@@ -1,19 +1,12 @@
-@using AuthService.Components.Authentication
+<Router AppAssembly="@typeof(App).Assembly"
+        NotFoundPage="typeof(Pages.NotFound)">
 
-<AuthGate LoginDescription="Log ind for at administrere Økolariets aktiviteter."
-          LoginLayout="@typeof(MainLayout)">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData"
+                   DefaultLayout="@typeof(MainLayout)" />
 
-    <Router AppAssembly="@typeof(App).Assembly"
-            NotFoundPage="typeof(Pages.NotFound)">
+        <FocusOnNavigate RouteData="@routeData"
+                         Selector="h1" />
+    </Found>
 
-        <Found Context="routeData">
-            <RouteView RouteData="@routeData"
-                       DefaultLayout="@typeof(MainLayout)" />
-
-            <FocusOnNavigate RouteData="@routeData"
-                             Selector="h1" />
-        </Found>
-
-    </Router>
-
-</AuthGate>
+</Router>

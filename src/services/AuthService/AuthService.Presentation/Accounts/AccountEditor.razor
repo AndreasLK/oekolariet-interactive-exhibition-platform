@@ -10,7 +10,7 @@
 }
 else
 {
-    <Column Gap="1rem">
+    <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
 
         <Text Value="@(this.Account is null
                 ? "Opret brugerkonto"
@@ -20,75 +20,63 @@ else
         <form @onsubmit="this.SaveAsync"
               @onsubmit:preventDefault="true">
 
-            <Column Gap="1rem">
+            <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
 
-                <label for="account-username">Brugernavn</label>
+                <TextInput Label="Brugernavn"
+                           Placeholder="Indtast brugernavn"
+                           Value="@this._username"
+                           ValueChanged="@(value => this._username = value)"
+                           IsDisabled="@this._busy"
+                           Modifier="@UIModifier.New.FillMaxWidth()" />
 
-                <small>
-                    Brug bogstaver (A-Z, a-z), tal eller tegnene
-                    bindestreg, punktum, underscore, @@ og +.
-                    Undgå mellemrum, æ, ø og å.
-                </small>
+                <Text Value="Brug bogstaver (A-Z, a-z), tal eller tegnene bindestreg, punktum, underscore, @@ og +. Undgå mellemrum, æ, ø og å."
+                      Muted="true" />
 
-                <input id="account-username"
-                       class="account-input"
-                       @bind="this._username"
-                       disabled="@this._busy"
-                       required />
+                <Column Gap="0.5rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                    <Text Value="Rolle" Variant="TypographyVariant.Body" />
 
-                <label for="account-role">Rolle</label>
-
-                <select id="account-role"
-                        class="account-input"
-                        @bind="this._role"
-                        disabled="@this._busy">
-
-                    <option value="Administrator">Administrator</option>
-                    <option value="Staff">Medarbejder</option>
-                    <option value="LimitedStaff">Begrænset medarbejder</option>
-
-                </select>
+                    <Row Gap="0.5rem">
+                        @foreach ((string value, string label) in ROLES)
+                        {
+                            <ActionButton @key="value"
+                                          Text="@label"
+                                          Variant="@(this._role == value ? ActionButton.ButtonVariant.Solid : ActionButton.ButtonVariant.Outline)"
+                                          Size="ActionButton.ButtonSize.Small"
+                                          IsDisabled="@this._busy"
+                                          OnClick="@(() => this._role = value)" />
+                        }
+                    </Row>
+                </Column>
 
                 @if (this.Account is null)
                 {
-                    <label for="account-password">Adgangskode</label>
-
-                    <input id="account-password"
-                           class="account-input"
-                           type="password"
-                           autocomplete="new-password"
-                           @bind="this._password"
-                           disabled="@this._busy"
-                           required />
+                    <TextInput Label="Adgangskode"
+                               Placeholder="Indtast adgangskode"
+                               IsPassword="true"
+                               Value="@this._password"
+                               ValueChanged="@(value => this._password = value)"
+                               IsDisabled="@this._busy"
+                               Modifier="@UIModifier.New.FillMaxWidth()" />
 
                     <PasswordRequirements />
 
-                    <label for="confirm-password">
-                        Gentag adgangskode
-                    </label>
-
-                    <input id="confirm-password"
-                           class="account-input"
-                           type="password"
-                           autocomplete="new-password"
-                           @bind="this._confirmation"
-                           disabled="@this._busy"
-                           required />
+                    <TextInput Label="Gentag adgangskode"
+                               Placeholder="Gentag adgangskode"
+                               IsPassword="true"
+                               Value="@this._confirmation"
+                               ValueChanged="@(value => this._confirmation = value)"
+                               IsDisabled="@this._busy"
+                               Modifier="@UIModifier.New.FillMaxWidth()" />
                 }
                 else
                 {
-                    <label>
-                        <input type="checkbox"
-                               @bind="this._isActive"
-                               disabled="@this._busy" />
+                    <Checkbox Label="Aktiv brugerkonto"
+                              Checked="@this._isActive"
+                              CheckedChanged="@(value => this._isActive = value)"
+                              IsDisabled="@this._busy" />
 
-                        Aktiv brugerkonto
-                    </label>
-
-                    <p>
-                        En ændring af rollen nulstiller individuelle
-                        rettighedstilpasninger.
-                    </p>
+                    <ALKsPersonalUI.Layout.Text Value="En ændring af rollen nulstiller individuelle rettighedstilpasninger."
+                                                Muted="true" />
                 }
 
                 <ActionButton Text="Gem"
@@ -103,10 +91,10 @@ else
 
         @if (this._errorMessage is not null)
         {
-            <p class="error-message" role="alert">
-                @this._errorMessage
-            </p>
+            <Pill Text="@this._errorMessage" Variant="Pill.PillVariant.Danger" />
         }
+
+        <Divider />
 
         <Row Gap="1rem">
 
@@ -132,20 +120,29 @@ else
 
         @if (this._confirmDelete && this.Account is not null)
         {
-            <p class="error-message">
-                Er du sikker på, at du vil slette @this.Account.Username?
-            </p>
+            <Column Gap="0.75rem">
+                <Pill Text="@($"Er du sikker på, at du vil slette {this.Account.Username}?")"
+                      Variant="Pill.PillVariant.Danger" />
 
-            <ActionButton Text="Bekræft sletning"
-                          IsDisabled="@this._busy"
-                          IsLoading="@this._busy"
-                          OnClick="@this.DeleteAsync" />
+                <ActionButton Text="Bekræft sletning"
+                              Variant="ActionButton.ButtonVariant.Solid"
+                              IsDisabled="@this._busy"
+                              IsLoading="@this._busy"
+                              OnClick="@this.DeleteAsync" />
+            </Column>
         }
 
     </Column>
 }
 
 @code {
+    private static readonly (string Value, string Label)[] ROLES =
+    [
+        ("Administrator", "Administrator"),
+        ("Staff", "Medarbejder"),
+        ("LimitedStaff", "Begrænset medarbejder")
+    ];
+
     [Parameter]
     public AccountResponse? Account { get; set; }
 
@@ -154,7 +151,6 @@ else
 
     [Parameter]
     public EventCallback OnCancel { get; set; }
-
 
     private string _username = string.Empty;
 
@@ -171,7 +167,6 @@ else
 
     private string? _errorMessage;
 
-
     protected override void OnInitialized()
     {
         if (this.Account is not null)
@@ -182,7 +177,6 @@ else
         }
     }
 
-
     private async Task SaveAsync()
     {
         if (this._busy)
@@ -191,6 +185,18 @@ else
         }
 
         this._errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(this._username))
+        {
+            this._errorMessage = "Brugernavn skal udfyldes.";
+            return;
+        }
+
+        if (this.Account is null && string.IsNullOrWhiteSpace(this._password))
+        {
+            this._errorMessage = "Adgangskode skal udfyldes.";
+            return;
+        }
 
         if (this.Account is null
                 && this._password != this._confirmation)
@@ -239,7 +245,6 @@ else
         }
     }
 
-
     private void OpenPasswordReset()
     {
         // Password reset is handled by a dedicated component.
@@ -248,19 +253,16 @@ else
         this._resettingPassword = true;
     }
 
-
     private void ClosePasswordReset()
     {
         this._resettingPassword = false;
     }
-
 
     private void RequestDelete()
     {
         this._confirmDelete = true;
         this._errorMessage = null;
     }
-
 
     private async Task DeleteAsync()
     {
@@ -296,12 +298,10 @@ else
         }
     }
 
-
     private Task CancelAsync()
     {
         return this.OnCancel.InvokeAsync();
     }
-
 
     private static string GetErrorMessage(
             HttpRequestException exception)

@@ -100,10 +100,12 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
                 }
                 catch (Exception ex) when (ex is HighscoreServiceApiException or HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
                 {
-                        // Never throw an unhandled 500 back to the kiosk at 0 s; degrade gracefully so the player still reaches the result screen.
+                        // Never throw an unhandled 500 back to the kiosk at 0 s; degrade gracefully so the player still reaches the highscore screen.
+                        string fallbackName = sanitizedName ?? string.Empty;
                         Dictionary<string, object?> fallbackState = new(comparer: StringComparer.Ordinal)
                         {
-                                ["sanitizedPlayerName"] = sanitizedName ?? string.Empty,
+                                ["playerName"] = fallbackName,
+                                ["sanitizedPlayerName"] = fallbackName,
                                 ["playerRank"] = null,
                                 ["lastSubmitStatus"] = "Score could not be saved",
                                 ["isOffline"] = true
@@ -124,10 +126,13 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
                         pageSize: leaderboardSize,
                         cancellationToken: cancellationToken);
 
-                // Report whether the score went to the central Hub or fell back to the co-located local SQLite node.
+                // Sync both playerName and sanitizedPlayerName so the kiosk Leaderboard's HighlightValue ("{{playerName}}")
+                // matches the exact trimmed/sanitized name stored in DataSources["leaderboard"].
+                string resolvedPlayerName = recorded.Name ?? sanitizedName ?? string.Empty;
                 Dictionary<string, object?> stateUpdates = new(comparer: StringComparer.Ordinal)
                 {
-                        ["sanitizedPlayerName"] = recorded.Name ?? sanitizedName ?? string.Empty,
+                        ["playerName"] = resolvedPlayerName,
+                        ["sanitizedPlayerName"] = resolvedPlayerName,
                         ["playerRank"] = recorded.RankingAtTimeOfScoring,
                         ["lastSubmitStatus"] = this._connectivityState.IsOffline ? "Saved locally (Offline)" : "Saved to Hub",
                         ["isOffline"] = this._connectivityState.IsOffline

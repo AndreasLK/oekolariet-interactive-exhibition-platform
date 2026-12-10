@@ -1,38 +1,36 @@
 /* The stage is the visitor's screen, so it keeps its own colors. */
 
 /* The whole screen in the game's screen format. 16:9 is the default; the classes below change the shape.
+   Each format caps its width from the remaining viewport height so the stage never forces outer page scrolling.
    container-type lets the top bar size itself in cqmin (percent of the screen's shorter side). */
 .frame {
         display: flex;
         flex-direction: column;
-        width: 100%;
+        box-sizing: border-box;
+        width: min(100%, calc((100vh - 210px) * 16 / 9));
+        max-height: calc(100vh - 210px);
         overflow: hidden;
         border-radius: 12px;
         border: 4px solid #1E4634;
         container-type: size;
         aspect-ratio: 16 / 9;
+        justify-self: center;
 }
 
-        /* 4:3 still fills the width, it is just a bit taller. */
+        /* 4:3 scales proportionally to fit the remaining viewport height. */
         .frame.standard {
+                width: min(100%, calc((100vh - 210px) * 4 / 3));
                 aspect-ratio: 4 / 3;
         }
 
-        /* Standing and square screens get a fixed height instead, so they are not taller than the window.
-   The width follows from the shape, and the frame is centered in its column. */
-        .frame.portrait,
-        .frame.square {
-                width: auto;
-                height: 75vh;
-                max-width: 100%;
-                justify-self: center;
-        }
-
+        /* Standing and square screens scale proportionally to fit the remaining viewport height. */
         .frame.portrait {
+                width: min(100%, calc((100vh - 210px) * 9 / 16));
                 aspect-ratio: 9 / 16;
         }
 
         .frame.square {
+                width: min(100%, calc(100vh - 210px));
                 aspect-ratio: 1 / 1;
         }
 

@@ -1,99 +1,81 @@
 @using AuthService.Sdk.Accounts
 @inject AccountApiClient AccountClient
 
-<Column Gap="1rem">
+<Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
 
     <Text Value="Individuelle rettigheder"
           Variant="TypographyVariant.H2" />
 
     @if (this._busy)
     {
-        <p role="status">Opdaterer rettigheder...</p>
+        <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
+            <SimpleSpinner />
+            <Text Value="Opdaterer rettigheder..." Muted="true" />
+        </Row>
     }
     else if (this._account is not null)
     {
-        <p>
-            Brugerkonto: <strong>@this._account.Username</strong>
-            – @this._account.Role
-        </p>
+        <Row Gap="0.5rem" VerticalAlignment="VerticalAlignment.Center">
+            <Text Value="@($"Brugerkonto: {this._account.Username}")" Variant="TypographyVariant.H3" />
+            <Pill Text="@this._account.Role" Variant="Pill.PillVariant.Neutral" />
+        </Row>
 
         @if (this._account.Role == "Administrator")
         {
-            <p>Administratorens rettigheder er faste.</p>
+            <ALKsPersonalUI.Layout.Text Value="Administratorens rettigheder er faste." Muted="true" />
         }
         else
         {
-            <p>
-                Ændringer gemmes med det samme og tilbagekalder
-                kontoens eksisterende refresh-sessioner.
-            </p>
+            <ALKsPersonalUI.Layout.Text Value="Ændringer gemmes med det samme og tilbagekalder kontoens eksisterende refresh-sessioner."
+                                        Muted="true" />
         }
 
         @if (!this._account.IsActive)
         {
-            <p>Inaktive konti har ingen effektive rettigheder.</p>
+            <Pill Text="Inaktive konti har ingen effektive rettigheder." Variant="Pill.PillVariant.Warning" />
         }
 
-        <div class="table-container">
+        <Column Gap="0.75rem" Modifier="@UIModifier.New.FillMaxWidth()">
+            @foreach ((string code, string label) in PERMISSIONS)
+            {
+                string currentOverride = this.GetOverride(code);
+                bool isEffective = this._account.EffectivePermissions.Contains(code);
+                bool isAdmin = this._account.Role == "Administrator";
 
-            <table class="permissions-table">
+                <Window @key="code"
+                        Modifier="@(UIModifier.New.FillMaxWidth().Padding(16))">
+                    <Row HorizontalArrangement="Arrangement.SpaceBetween"
+                         VerticalAlignment="VerticalAlignment.Center"
+                         Gap="1rem"
+                         Modifier="@UIModifier.New.FillMaxWidth()">
 
-                <thead>
-                    <tr>
-                        <th>Rettighed</th>
-                        <th>Individuel tilpasning</th>
-                        <th>Effektiv rettighed</th>
-                    </tr>
-                </thead>
+                        <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
+                            <Text Value="@label" />
+                            <Pill Text="@(isEffective ? "Tilladt" : "Afvist")"
+                                  Variant="@(isEffective ? Pill.PillVariant.Success : Pill.PillVariant.Danger)" />
+                        </Row>
 
-                <tbody>
+                        <Row Gap="0.5rem">
+                            @foreach ((string selection, string optionLabel) in OVERRIDE_OPTIONS)
+                            {
+                                <ActionButton @key="selection"
+                                              Text="@optionLabel"
+                                              Variant="@(currentOverride == selection ? ActionButton.ButtonVariant.Solid : ActionButton.ButtonVariant.Outline)"
+                                              Size="ActionButton.ButtonSize.Small"
+                                              IsDisabled="@(isAdmin || this._busy)"
+                                              OnClick="@(() => this.ChangeAsync(code, selection))" />
+                            }
+                        </Row>
 
-                    @foreach (var permission in PERMISSIONS)
-                    {
-                        <tr @key="permission.Code">
-
-                            <td>@permission.Label</td>
-
-                            <td>
-                                <select class="permission-select"
-                                        aria-label="@permission.Label"
-                                        value="@this.GetOverride(permission.Code)"
-                                        disabled="@(this._account.Role == "Administrator")"
-                                        @onchange="@(args => this.ChangeAsync(permission.Code, args.Value?.ToString()))">
-
-                                    <option value="default">Rollens standard</option>
-                                    <option value="allow">Tillad</option>
-                                    <option value="deny">Afvis</option>
-
-                                </select>
-                            </td>
-
-                            <td>
-                                @if (this._account.EffectivePermissions.Contains(permission.Code))
-                                {
-                                    <span class="allowed">Tilladt</span>
-                                }
-                                else
-                                {
-                                    <span class="denied">Afvist</span>
-                                }
-                            </td>
-
-                        </tr>
-                    }
-
-                </tbody>
-
-            </table>
-
-        </div>
+                    </Row>
+                </Window>
+            }
+        </Column>
     }
 
     @if (this._errorMessage is not null)
     {
-        <p class="error-message" role="alert">
-            @this._errorMessage
-        </p>
+        <Pill Text="@this._errorMessage" Variant="Pill.PillVariant.Danger" />
     }
 
     <Row Gap="1rem">
@@ -131,16 +113,21 @@
         ("ManagePermissions", "Administrér rettigheder")
     ];
 
+    private static readonly (string Selection, string Label)[] OVERRIDE_OPTIONS =
+    [
+        ("default", "Rollens standard"),
+        ("allow", "Tillad"),
+        ("deny", "Afvis")
+    ];
+
     private AccountResponse? _account;
     private bool _busy;
     private string? _errorMessage;
-
 
     protected override async Task OnInitializedAsync()
     {
         await this.LoadAsync();
     }
-
 
     private async Task LoadAsync()
     {
@@ -174,7 +161,6 @@
         }
     }
 
-
     private string GetOverride(string permission)
     {
         PermissionOverrideResponse? permissionOverride =
@@ -188,7 +174,6 @@
             null => "default"
         };
     }
-
 
     private async Task ChangeAsync(
             string permission,
@@ -250,7 +235,6 @@
             this._busy = false;
         }
     }
-
 
     private Task CloseAsync()
     {

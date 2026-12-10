@@ -1,14 +1,23 @@
 @inherits LayoutComponentBase
+@using AuthService.Components.Authentication
 
-@* The frame around every page: theme colors, top bar, and toast messages. *@
+@* The frame around every page: theme colors, top bar with session actions, auth gate, and toast messages. *@
 <Scaffold EnableToasts="true"
-          Modifier="@(UIModifier.New.AlignItems(HorizontalAlignment.Center).Padding(24))">
+          Modifier="@(UIModifier.New.AlignItems(HorizontalAlignment.Center).Padding(16))">
     <TopBar>
-        <Navbar Title="Økolariet Editor" BrandHref="/" />
+        <Navbar Title="Økolariet Editor" BrandHref="/">
+            <RightActions>
+                <AuthSessionActions />
+            </RightActions>
+        </Navbar>
     </TopBar>
     <ChildContent>
-        <Column Modifier="@(UIModifier.New.FillMaxWidth().MaxWidth(1280))" Gap="1.5rem">
-            @Body
+        <Column Modifier="@(UIModifier.New.FillMaxWidth().MaxWidth(1280))" Gap="1rem">
+            @* Keep AuthGate inside Scaffold without a duplicate toolbar so the editor avoids unnecessary vertical scrolling. *@
+            <AuthGate ShowToolbar="false"
+                      LoginDescription="Log ind for at administrere Økolariets aktiviteter.">
+                @Body
+            </AuthGate>
         </Column>
     </ChildContent>
 </Scaffold>
