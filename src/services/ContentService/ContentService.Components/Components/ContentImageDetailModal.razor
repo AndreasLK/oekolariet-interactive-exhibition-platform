@@ -2,12 +2,13 @@
 <Modal IsOpen="@this.IsOpen"
        IsOpenChanged="@this.IsOpenChanged"
        Title="@this.ResolveModalTitle()"
-       CloseOnBackdropClick="@(!this.IsSavingMetadata && !this.IsDeleting)"
+       CloseOnBackdropClick="false"
        Modifier="@this.BuildModalModifier()">
         <ChildContent>
                 @if (this.Image is not null)
                 {
-                        <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                        <Box ContentAlignment="BoxAlignment.TopStart" Modifier="@this.BuildBodyModifier()">
+                                <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
                                 @* Render full image via ContentService's immutable content URI rather than buffering raw bytes into WASM memory. *@
                                 <Box ContentAlignment="BoxAlignment.Center"
                                      Modifier="@this.BuildPreviewContainerModifier()">
@@ -73,7 +74,8 @@
                                                 }
                                         </Row>
                                 }
-                        </Column>
+                                </Column>
+                        </Box>
                 }
         </ChildContent>
         <FooterContent>

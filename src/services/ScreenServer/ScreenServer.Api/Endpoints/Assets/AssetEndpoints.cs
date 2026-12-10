@@ -7,6 +7,8 @@ using ScreenServer.Application.Interfaces.Packages;
 /// </summary>
 public static class AssetEndpoints
 {
+        private const string IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
         /// <summary>
         /// Registers <c>GET /api/screen/assets/{imageId:guid}</c>.
         /// </summary>
@@ -31,6 +33,7 @@ public static class AssetEndpoints
         /// <returns>The cached image file stream, or <c>404 Not Found</c> if absent.</returns>
         private static IResult HandleGetAsset(
                 Guid imageId,
+                HttpContext httpContext,
                 ILocalPackageStore packageStore)
         {
                 (string FilePath, string ContentType)? resolved = packageStore.TryGetActiveAssetFile(imageId: imageId);
@@ -39,6 +42,9 @@ public static class AssetEndpoints
                 {
                         return Results.NotFound();
                 }
+
+                // Assets are immutable per imageId GUID; allow Chromium to cache them permanently across rounds.
+                httpContext.Response.Headers.CacheControl = IMMUTABLE_CACHE_CONTROL;
 
                 // Disable HTTP byte-range processing; exhibition assets are small local images served in one shot.
                 return Results.File(

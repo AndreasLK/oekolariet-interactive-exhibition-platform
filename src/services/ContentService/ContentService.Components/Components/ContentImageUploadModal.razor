@@ -2,12 +2,13 @@
 <Modal IsOpen="@this.IsOpen"
        IsOpenChanged="@this.HandleModalVisibilityChangedAsync"
        Title="Upload billeder"
-       CloseOnBackdropClick="@(!this._isUploading)"
+       CloseOnBackdropClick="false"
        Modifier="@this.BuildModalModifier()">
         <ChildContent>
                 @if (this.IsOpen)
                 {
-                        <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                        <Box ContentAlignment="BoxAlignment.TopStart" Modifier="@this.BuildBodyModifier()">
+                                <Column Gap="1rem" Modifier="@UIModifier.New.FillMaxWidth()">
                                 @* Inner window locking the dropzone and Mappe button together without previews stretching the button. *@
                                 <Box Modifier="@UIModifier.New.FillMaxWidth()">
                                         <Row HorizontalArrangement="Arrangement.SpaceBetween"
@@ -95,48 +96,50 @@
                                                         }
                                                 </Row>
 
-                                                @* Render previews outside the inner upload window with a per-image remove button. *@
-                                                <Row Gap="0.75rem" Wrap="true" Modifier="@UIModifier.New.FillMaxWidth()">
-                                                        @foreach (SelectedImageFile item in this._pendingFiles)
-                                                        {
-                                                                <Box @key="item" Modifier="@this.BuildPreviewCardModifier()">
-                                                                        <Column Gap="0.4rem" Modifier="@UIModifier.New.FillMaxWidth()">
-                                                                                @if (!string.IsNullOrWhiteSpace(value: item.PreviewDataUrl))
-                                                                                {
-                                                                                        <Image Source="@item.PreviewDataUrl"
-                                                                                               Alt="@item.File.Name"
-                                                                                               Fit="ImageFit.Cover"
-                                                                                               FallbackText="@item.File.Name"
-                                                                                               Modifier="@this.BuildPreviewImageModifier()" />
-                                                                                }
-
-                                                                                <Text Value="@item.File.Name"
-                                                                                      Variant="TypographyVariant.Caption"
-                                                                                      MaxLines="@SINGLE_LINE_MAX_LINES" />
-
-                                                                                <Row HorizontalArrangement="Arrangement.SpaceBetween"
-                                                                                     VerticalAlignment="VerticalAlignment.Center"
-                                                                                     Gap="0.25rem"
-                                                                                     Modifier="@UIModifier.New.FillMaxWidth()">
-                                                                                        <Text Value="@ContentImageDisplayFormatter.FormatByteSize(sizeBytes: item.File.Size)"
-                                                                                              Variant="TypographyVariant.Caption"
-                                                                                              Muted="true" />
-                                                                                        @if (this.ResolveTargetAlbumPath(selectedFile: item) is string targetAlbum)
+                                                @* Render previews outside the inner upload window with a bounded scroll area and per-image remove button. *@
+                                                <Box ContentAlignment="BoxAlignment.TopStart" Modifier="@this.BuildPreviewListModifier()">
+                                                        <Row Gap="0.75rem" Wrap="true" Modifier="@UIModifier.New.FillMaxWidth()">
+                                                                @foreach (SelectedImageFile item in this._pendingFiles)
+                                                                {
+                                                                        <Box @key="item" Modifier="@this.BuildPreviewCardModifier()">
+                                                                                <Column Gap="0.4rem" Modifier="@UIModifier.New.FillMaxWidth()">
+                                                                                        @if (!string.IsNullOrWhiteSpace(value: item.PreviewDataUrl))
                                                                                         {
-                                                                                                <Pill Text="@targetAlbum" Variant="Pill.PillVariant.Neutral" />
+                                                                                                <Image Source="@item.PreviewDataUrl"
+                                                                                                       Alt="@item.File.Name"
+                                                                                                       Fit="ImageFit.Cover"
+                                                                                                       FallbackText="@item.File.Name"
+                                                                                                       Modifier="@this.BuildPreviewImageModifier()" />
                                                                                         }
-                                                                                </Row>
 
-                                                                                <ActionButton Text="Fjern"
-                                                                                              Variant="ActionButton.ButtonVariant.Outline"
-                                                                                              Size="ActionButton.ButtonSize.Small"
-                                                                                              IsDisabled="@this._isUploading"
-                                                                                              OnClick="@(() => this.HandleRemovePendingFile(selectedFile: item))"
-                                                                                              Modifier="@UIModifier.New.FillMaxWidth()" />
-                                                                        </Column>
-                                                                </Box>
-                                                        }
-                                                </Row>
+                                                                                        <Text Value="@item.File.Name"
+                                                                                              Variant="TypographyVariant.Caption"
+                                                                                              MaxLines="@SINGLE_LINE_MAX_LINES" />
+
+                                                                                        <Row HorizontalArrangement="Arrangement.SpaceBetween"
+                                                                                             VerticalAlignment="VerticalAlignment.Center"
+                                                                                             Gap="0.25rem"
+                                                                                             Modifier="@UIModifier.New.FillMaxWidth()">
+                                                                                                <Text Value="@ContentImageDisplayFormatter.FormatByteSize(sizeBytes: item.File.Size)"
+                                                                                                      Variant="TypographyVariant.Caption"
+                                                                                                      Muted="true" />
+                                                                                                @if (this.ResolveTargetAlbumPath(selectedFile: item) is string targetAlbum)
+                                                                                                {
+                                                                                                        <Pill Text="@targetAlbum" Variant="Pill.PillVariant.Neutral" />
+                                                                                                }
+                                                                                        </Row>
+
+                                                                                        <ActionButton Text="Fjern"
+                                                                                                      Variant="ActionButton.ButtonVariant.Outline"
+                                                                                                      Size="ActionButton.ButtonSize.Small"
+                                                                                                      IsDisabled="@this._isUploading"
+                                                                                                      OnClick="@(() => this.HandleRemovePendingFile(selectedFile: item))"
+                                                                                                      Modifier="@UIModifier.New.FillMaxWidth()" />
+                                                                                </Column>
+                                                                        </Box>
+                                                                }
+                                                        </Row>
+                                                </Box>
                                         </Column>
                                 }
 
@@ -210,6 +213,7 @@
                                                 </Column>
                                         </Column>
                                 </Column>
+                        </Box>
                 }
         </ChildContent>
         <FooterContent>
