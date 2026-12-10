@@ -179,5 +179,42 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         Assert.Equal(expected: "navigate", actual: navigateAction.Type);
                         Assert.Equal(expected: GameFrameViews.HIGHSCORE, actual: navigateAction.Target);
                 }
+
+                /// <summary>
+                /// Verifies clicking Start validates the player name via <c>ValidatePlayerName</c> before conditionally
+                /// navigating to the game view, and that the player view renders a conditional validation error node.
+                /// </summary>
+                [Fact]
+                public void BuildDocument_SortingGame_StartValidatesPlayerNameBeforeNavigatingToGame()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateWithOneItem();
+
+                        // Act
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
+                        UiNode playerView = document.Views[GameFrameViews.PLAYER];
+                        UiNode startButton = Assert.Single(collection: playerView.Children!, predicate: child => child.Type == "ActionButton");
+                        IReadOnlyList<UiAction> onClick = startButton.Events!["click"];
+
+                        // Assert: first action calls ValidatePlayerName with playerName, and navigation is gated on isPlayerNameValid == true.
+                        Assert.Equal(expected: "hostCommand", actual: onClick[0].Type);
+                        Assert.Equal(expected: "ValidatePlayerName", actual: onClick[0].Target);
+                        Assert.Contains(expected: GameFrameStateKeys.PLAYER_NAME, collection: onClick[0].PayloadKeys!);
+
+                        UiAction navigateAction = onClick.Last();
+                        Assert.Equal(expected: "navigate", actual: navigateAction.Type);
+                        Assert.Equal(expected: GameFrameViews.GAME, actual: navigateAction.Target);
+                        Assert.NotNull(@object: navigateAction.When);
+                        Assert.Equal(expected: GameFrameStateKeys.IS_PLAYER_NAME_VALID, actual: navigateAction.When.Key);
+                        Assert.Equal(expected: "equals", actual: navigateAction.When.Operator);
+                        Assert.Equal(expected: true, actual: navigateAction.When.Value);
+
+                        // Assert: player view includes an error text node bound to playerNameError.
+                        Assert.Contains(
+                                collection: playerView.Children!,
+                                filter: child => child.Type == "Text"
+                                        && child.VisibleWhen?.Key == GameFrameStateKeys.PLAYER_NAME_ERROR
+                                        && child.VisibleWhen.Operator == "isNotEmpty");
+                }
         }
 }

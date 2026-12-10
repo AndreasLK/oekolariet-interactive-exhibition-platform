@@ -9,6 +9,7 @@ using ScreenServer.Application.Common;
 using ScreenServer.Application.Interfaces.CommandHandlers.Kiosk;
 using ScreenServer.Application.Interfaces.Highscore;
 using ScreenServer.Application.Interfaces.Packages;
+using ScreenServer.Application.Interfaces.Services;
 using ScreenServer.Application.Options;
 using ScreenServer.Application.Services;
 using ScreenServer.Facade.Dtos;
@@ -28,6 +29,7 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
         private readonly IHubConnectivityState _connectivityState;
         private readonly ILocalPackageStore _packageStore;
         private readonly PlayerNameSanitizer _nameSanitizer;
+        private readonly IApprovedPlayerNameValidator? _approvedNameValidator;
         private readonly IOptions<ScreenServerOptions> _options;
 
         /// <summary>
@@ -39,13 +41,15 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
         /// <param name="packageStore">Local package store used to resolve active package <c>initialState</c> defaults.</param>
         /// <param name="nameSanitizer">Host-boundary player-name sanitizer.</param>
         /// <param name="options">Screen Server configuration options.</param>
+        /// <param name="approvedNameValidator">Optional allowlist validator enforcing approved Danish first names on score submission.</param>
         public SubmitScoreCommandHandler(
                 IHighscoreServiceClient highscoreClient,
                 ILeaderboardQueryService leaderboardService,
                 IHubConnectivityState connectivityState,
                 ILocalPackageStore packageStore,
                 PlayerNameSanitizer nameSanitizer,
-                IOptions<ScreenServerOptions> options)
+                IOptions<ScreenServerOptions> options,
+                IApprovedPlayerNameValidator? approvedNameValidator = null)
         {
                 ArgumentNullException.ThrowIfNull(argument: highscoreClient);
                 ArgumentNullException.ThrowIfNull(argument: leaderboardService);
@@ -60,6 +64,7 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
                 this._packageStore = packageStore;
                 this._nameSanitizer = nameSanitizer;
                 this._options = options;
+                this._approvedNameValidator = approvedNameValidator;
         }
 
         /// <inheritdoc />
@@ -80,9 +85,7 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
                 Guid gameId = CommandPayloadReader.ResolveGameId(payload: effectivePayload, defaultGameId: this._options.Value.DefaultGameId);
                 bool isTimedOut = CommandPayloadReader.ReadBool(payload: payload, key: "isTimedOut", fallback: false);
                 string? rawName = CommandPayloadReader.ReadString(payload: payload, key: "playerName");
-                string? sanitizedName = string.IsNullOrWhiteSpace(value: rawName)
-                        ? null
-                        : this._nameSanitizer.Sanitize(rawName: rawName);
+                string? sanitizedName = this.ResolveApprovedPlayerName(rawName: rawName);
                 int? rawAge = CommandPayloadReader.ReadNullableInt(payload: payload, key: "playerAge");
                 int? age = rawAge.HasValue ? Math.Clamp(value: rawAge.Value, min: 1, max: 120) : null;
                 int score = CommandPayloadReader.ReadInt(payload: payload, key: "score", fallback: 0);
@@ -160,6 +163,33 @@ public sealed class SubmitScoreCommandHandler : IKioskCommandHandler
                         IsOffline: this._connectivityState.IsOffline,
                         StateUpdates: stateUpdates,
                         DataSources: dataSources);
+        }
+
+        /// <summary>
+        /// Normalizes and validates the submitted player name against the approved-names list (when configured),
+        /// returning <c>null</c> for blank or unapproved names so slurs can never be persisted to the leaderboard.
+        /// </summary>
+        /// <param name="rawName">Raw player name from the kiosk payload.</param>
+        /// <returns>Sanitized approved name, or <c>null</c> when blank or unapproved.</returns>
+        private string? ResolveApprovedPlayerName(string? rawName)
+        {
+                if (string.IsNullOrWhiteSpace(value: rawName))
+                {
+                        return null;
+                }
+
+                if (this._approvedNameValidator is null)
+                {
+                        return this._nameSanitizer.Sanitize(rawName: rawName);
+                }
+
+                // Defense-in-depth: drop unapproved names at the host boundary even if a client bypasses ValidatePlayerName.
+                if (!this._approvedNameValidator.TryMatchApprovedName(rawName: rawName, canonicalName: out string canonicalName))
+                {
+                        return null;
+                }
+
+                return this._nameSanitizer.Sanitize(rawName: canonicalName);
         }
 }
 
