@@ -83,6 +83,10 @@ public sealed class ScreenServerApiIntegrationTests : IDisposable
                         cancellationToken: ct);
                 Assert.Equal(expected: HttpStatusCode.OK, actual: assetResponse.StatusCode);
                 Assert.Equal(expected: "image/png", actual: assetResponse.Content.Headers.ContentType?.MediaType);
+                Assert.NotNull(@object: assetResponse.Headers.CacheControl);
+                Assert.True(condition: assetResponse.Headers.CacheControl!.Public);
+                Assert.Equal(expected: TimeSpan.FromDays(days: 365), actual: assetResponse.Headers.CacheControl.MaxAge);
+                Assert.Contains(expectedSubstring: "immutable", actualString: assetResponse.Headers.CacheControl.ToString());
 
                 ScreenRuntimeStatus? status = await client.GetFromJsonAsync<ScreenRuntimeStatus>(
                         requestUri: "/api/screen/status",

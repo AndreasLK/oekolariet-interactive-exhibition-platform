@@ -19,6 +19,17 @@ else
                         ImageResolver="KioskImageReferenceResolver.Resolve"
                         OnHostCommand="this.HandleHostCommandAsync" />
         </div>
+
+        @if (this._preloadAssetUrls.Count > 0)
+        {
+                @* Pre-fetch and decode all game images while the guest is still on the start/name screen. *@
+                <div aria-hidden="true" style="position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;">
+                        @foreach (string assetUrl in this._preloadAssetUrls)
+                        {
+                                <img @key="assetUrl" src="@assetUrl" alt="" loading="eager" decoding="async" />
+                        }
+                </div>
+        }
 }
 
 @code {
@@ -46,6 +57,7 @@ else
 
         private JsonUiRenderer? _renderer;
         private string? _activeJson;
+        private IReadOnlyList<string> _preloadAssetUrls = [];
         private string _aspectStyle = KioskAspectRatioReader.BuildCssVariables(documentJson: null);
         private long _activeVersion;
         private long _hydratedVersion;
@@ -106,8 +118,9 @@ else
                         this._dataSources.Clear();
                 }
 
-                // Store the rewritten JSON (with /api/screen/assets/* URLs), its aspect-ratio CSS variables, and its monotonic SequenceVersion.
+                // Store the rewritten JSON (with /api/screen/assets/* URLs), its preload asset list, its aspect-ratio CSS variables, and its monotonic SequenceVersion.
                 this._activeJson = snapshot.ResolvedImplementationJson;
+                this._preloadAssetUrls = KioskAssetPreloader.ExtractAssetUrls(documentJson: this._activeJson);
                 this._aspectStyle = KioskAspectRatioReader.BuildCssVariables(documentJson: this._activeJson);
                 this._activeVersion = snapshot.Package.SequenceVersion;
         }
