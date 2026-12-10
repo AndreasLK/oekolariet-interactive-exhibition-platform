@@ -71,15 +71,25 @@ Wait-HttpReady -Name "ScreenManagerService" -Url "http://localhost:5290/api/v1/h
 Wait-HttpReady -Name "HighscoreService Hub" -Url "http://localhost:5280/api/v1/health" | Out-Null
 Wait-HttpReady -Name "EditorService (UI)"   -Url "http://localhost:5187/health"  | Out-Null
 Wait-HttpReady -Name "Kiosk 01"             -Url "http://localhost:5295/api/screen/status" | Out-Null
+Wait-HttpReady -Name "Kiosk 02"             -Url "http://localhost:5296/api/screen/status" | Out-Null
 
-# Auto-approve any newly enrolled local kiosk screens so publishing works immediately without manual admin clicks.
+# Ensure the default local admin user exists in AuthService (idempotent: ignore "already exist" on subsequent runs).
+Write-Host "Ensuring local admin account exists..." -ForegroundColor Cyan
+$prevErrorPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+docker exec oekolariet-local-auth dotnet AuthService.API.dll --bootstrap-admin *> $null
+$ErrorActionPreference = $prevErrorPref
+Write-Host "  [READY] Local admin login: admin / LocalAdmin123!" -ForegroundColor Green
+
+# Auto-approve all enrolled local kiosk screens (Kiosk 01 & Kiosk 02) so publishing works immediately without manual admin clicks.
 Write-Host "Checking kiosk screen approval..." -ForegroundColor Cyan
+$expectedScreenCount = 2
 $approveDeadline = (Get-Date).AddSeconds(30)
-$approvedAny = $false
 while ((Get-Date) -lt $approveDeadline) {
     try {
         $screens = Invoke-RestMethod -Uri "http://localhost:5290/api/v1/screens" -Method Get -TimeoutSec 5
         $screenList = @(if ($screens -is [System.Array]) { $screens } elseif ($null -ne $screens.items) { $screens.items } else { $screens })
+        $approvedCount = 0
 
         if ($screenList.Count -gt 0) {
             foreach ($screen in $screenList) {
@@ -88,15 +98,15 @@ while ((Get-Date) -lt $approveDeadline) {
                 if ($status -eq "Pending" -and $screenId) {
                     Invoke-RestMethod -Uri "http://localhost:5290/api/v1/screens/$screenId/approve" -Method Post -TimeoutSec 5 | Out-Null
                     Write-Host "  [APPROVED] $($screen.name) ($screenId)" -ForegroundColor Green
-                    $approvedAny = $true
+                    $approvedCount++
                 }
                 elseif ($status -eq "Approved") {
                     Write-Host "  [READY] $($screen.name) ($screenId) is already approved." -ForegroundColor Green
-                    $approvedAny = $true
+                    $approvedCount++
                 }
             }
 
-            if ($approvedAny) {
+            if ($approvedCount -ge $expectedScreenCount) {
                 break
             }
         }
@@ -112,12 +122,13 @@ Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Green
 Write-Host "  Local Økolariet Exhibition Platform is UP!" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Green
-Write-Host "  Editor UI & API :  http://localhost:5187"
+Write-Host "  Editor UI & API :  http://localhost:5187  (login: admin / LocalAdmin123!)"
 Write-Host "  Kiosk 01 UI     :  http://localhost:5295"
+Write-Host "  Kiosk 02 UI     :  http://localhost:5296"
 Write-Host "  ContentService  :  http://localhost:5101"
 Write-Host "  ScreenManager   :  http://localhost:5290"
 Write-Host "  Highscore Hub   :  http://localhost:5280"
-Write-Host "  Highscore Node  :  http://localhost:5281"
+Write-Host "  Highscore Nodes :  http://localhost:5281, http://localhost:5282"
 Write-Host "  AuthService     :  http://localhost:5162"
 Write-Host "==========================================================" -ForegroundColor Green
 Write-Host "  Stop (keep data):  docker compose down"
@@ -127,4 +138,5 @@ Write-Host ""
 if ($OpenBrowser) {
     Start-Process "http://localhost:5187"
     Start-Process "http://localhost:5295"
+    Start-Process "http://localhost:5296"
 }

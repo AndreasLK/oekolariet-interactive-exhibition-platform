@@ -37,12 +37,13 @@ Useful flags:
 
 | Service | URL |
 | --- | --- |
-| **Editor UI & API** | http://localhost:5187 |
+| **Editor UI & API** | http://localhost:5187 (default local login: `admin` / `LocalAdmin123!`) |
 | **Kiosk 01 (ScreenServer)** | http://localhost:5295 |
+| **Kiosk 02 (ScreenServer)** | http://localhost:5296 |
 | **ContentService API** | http://localhost:5101 |
 | **ScreenManager API** | http://localhost:5290 |
 | **Highscore Hub API** | http://localhost:5280 |
-| **Highscore Screen Node** | http://localhost:5281 |
+| **Highscore Screen Nodes** | http://localhost:5281, http://localhost:5282 |
 | **AuthService API** | http://localhost:5162 |
 
 ### Stop or Reset
