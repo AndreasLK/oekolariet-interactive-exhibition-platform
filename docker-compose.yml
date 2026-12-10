@@ -41,8 +41,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
+      Deployment__BehindTlsProxy: "false"
       ConnectionStrings__AuthDatabase: "Data Source=/app/data/auth.db"
       Database__AutoMigrate: "true"
+      BootstrapAdmin__Username: "${LOCAL_ADMIN_USERNAME:-admin}"
+      BootstrapAdmin__Password: "${LOCAL_ADMIN_PASSWORD:-LocalAdmin123!}"
       Jwt__Issuer: Oekolariet.AuthService
       Jwt__Audience: Oekolariet.Platform
       Jwt__SigningKey: "${LOCAL_JWT_SIGNING_KEY:-T2Vrb2xhcmlldExvY2FsRmFsbGJhY2tKd3RTaWduaW5nS2V5MjAyNiE=}"
@@ -119,6 +122,8 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__HighscoreDatabase: "Server=local-mssql,1433;Database=OekolarietHighscores;User Id=sa;Password=${LOCAL_SQL_PASSWORD:-Oekolariet_Local123!};TrustServerCertificate=True;"
       Cors__AllowAnyOrigin: "true"
+      ScreenManagerClient__BaseAddress: http://screenmanagerservice:8080
+      ScreenManagerClient__InternalApiKey: "${LOCAL_INTERNAL_API_KEY:-oekolariet-local-internal-key}"
       Jwt__Issuer: Oekolariet.AuthService
       Jwt__Audience: Oekolariet.Platform
       Jwt__SigningKey: "${LOCAL_JWT_SIGNING_KEY:-T2Vrb2xhcmlldExvY2FsRmFsbGJhY2tKd3RTaWduaW5nS2V5MjAyNiE=}"
@@ -157,8 +162,24 @@ services:
       Jwt__Issuer: Oekolariet.AuthService
       Jwt__Audience: Oekolariet.Platform
       Jwt__SigningKey: "${LOCAL_JWT_SIGNING_KEY:-T2Vrb2xhcmlldExvY2FsRmFsbGJhY2tKd3RTaWduaW5nS2V5MjAyNiE=}"
+    expose:
+      - "8080"
+
+  # Lightweight Nginx gateway exposing Editor UI/API and AuthService on a single origin (http://localhost:5187)
+  # so AuthService cookies and /api/auth routes work identically to staging/production.
+  local-gateway:
+    image: nginx:alpine
+    container_name: oekolariet-local-gateway
+    restart: unless-stopped
+    depends_on:
+      editorservice:
+        condition: service_started
+      authservice:
+        condition: service_started
+    volumes:
+      - ./local-gateway.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
-      - "5187:8080"
+      - "5187:80"
 
   # Co-located Highscore Screen node (SQLite failover cache synced with the local Hub).
   highscore-screen:
@@ -177,9 +198,11 @@ services:
       ConnectionStrings__HighscoreDatabase: "Data Source=/app/data/highscores_screen.db"
       ScreenSync__NodeId: oekolariet-local-screen-01
       ScreenSync__CentralHubBaseUrl: http://highscoreservice:8080
+      ScreenSync__AdvertisedBaseUrl: http://highscore-screen:8080
+      ScreenSync__StaticPeerBaseUrls__0: http://highscore-screen-2:8080
       ScreenSync__ApiPort: "8080"
       ScreenSync__EnableUdpDiscovery: "false"
-      ScreenSync__SyncIntervalSeconds: "10"
+      ScreenSync__SyncIntervalSeconds: "5"
       ScreenSync__IdentityFilePath: /app/screen-identity/screen-manager-identity.json
     volumes:
       - local-highscore-screen-data:/app/data
@@ -219,8 +242,71 @@ services:
     ports:
       - "5295:8080"
 
+  # Second co-located Highscore Screen node for testing multi-screen leaderboard sync.
+  highscore-screen-2:
+    build:
+      context: .
+      dockerfile: src/services/HighscoreService/Dockerfile
+    container_name: oekolariet-local-highscore-screen-2
+    restart: unless-stopped
+    depends_on:
+      highscoreservice:
+        condition: service_started
+    environment:
+      APP_DLL: screen/HighscoreService.Screen.Api.dll
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__HighscoreDatabase: "Data Source=/app/data/highscores_screen.db"
+      ScreenSync__NodeId: oekolariet-local-screen-02
+      ScreenSync__CentralHubBaseUrl: http://highscoreservice:8080
+      ScreenSync__AdvertisedBaseUrl: http://highscore-screen-2:8080
+      ScreenSync__StaticPeerBaseUrls__0: http://highscore-screen:8080
+      ScreenSync__ApiPort: "8080"
+      ScreenSync__EnableUdpDiscovery: "false"
+      ScreenSync__SyncIntervalSeconds: "5"
+      ScreenSync__IdentityFilePath: /app/screen-identity/screen-manager-identity.json
+    volumes:
+      - local-highscore-screen-2-data:/app/data
+      - local-screen-server-2-data:/app/screen-identity:ro
+    ports:
+      - "5282:8080"
+
+  # Second ScreenServer (Kiosk 02 UI & API at http://localhost:5296) to verify multi-screen publish & score sync.
+  screen-server-2:
+    build:
+      context: .
+      dockerfile: src/services/ScreenServer/Dockerfile
+    container_name: oekolariet-local-kiosk2
+    restart: unless-stopped
+    depends_on:
+      screenmanagerservice:
+        condition: service_started
+      highscore-screen-2:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ScreenServer__DataDirectory: /app/data
+      ScreenServer__NodeId: oekolariet-local-screen-02
+      ScreenServer__MacAddress: "02:42:AC:11:00:98"
+      ScreenServer__ScreenName: "Local Kiosk 02"
+      ScreenServer__Location: "Local Machine"
+      ScreenServer__ScreenManagerProxyBaseUrl: http://screenmanagerservice:8080
+      ScreenServer__HighscoreHubProxyBaseUrl: http://highscoreservice:8080
+      ScreenServer__LocalHighscoreBaseUrl: http://highscore-screen-2:8080
+      ScreenServer__KioskPort: "5296"
+      ScreenServer__KioskBaseUrl: http://localhost:5296
+      ScreenServer__HeartbeatIntervalSeconds: "5"
+      ScreenServer__SeedSamplePackageOnStartup: "true"
+    volumes:
+      - local-screen-server-2-data:/app/data
+    ports:
+      - "5296:8080"
+
 volumes:
   local-mssql-data:
   local-auth-data:
   local-highscore-screen-data:
   local-screen-server-data:
+  local-highscore-screen-2-data:
+  local-screen-server-2-data:
