@@ -89,7 +89,6 @@ namespace EditorService.Domain.Entities
                 {
                         EditLockEntity editLock = this.EnsureLockHeld(lockToken: lockToken, now: now);
                         editLock.Renew(now: now);
-                        this.RenewConcurrencyStamp();
                 }
 
                 /// <summary>

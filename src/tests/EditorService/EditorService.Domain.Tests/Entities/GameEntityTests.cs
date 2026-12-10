@@ -163,6 +163,24 @@ namespace EditorService.Domain.Tests.Entities
                         Assert.False(condition: game.IsLocked(now: NOW));
                 }
 
+                /// <summary>Renewing an active lock extends expiry without invalidating the concurrency stamp for ongoing edits.</summary>
+                [Fact]
+                public void RenewLockExtendsExpiryWithoutChangingConcurrencyStamp()
+                {
+                        // Arrange
+                        TestGame game = TestGame.Create(title: "Affaldsspil", now: NOW);
+                        Guid token = game.AcquireLock(holderName: "Lise", deviceName: "PC1", now: NOW);
+                        Guid stampBeforeRenew = game.ConcurrencyStamp;
+                        DateTimeOffset renewTime = NOW.AddMinutes(minutes: 5);
+
+                        // Act
+                        game.RenewLock(lockToken: token, now: renewTime);
+
+                        // Assert
+                        Assert.Equal(expected: renewTime.AddMinutes(minutes: 15), actual: game.EditLock!.ExpiresAt);
+                        Assert.Equal(expected: stampBeforeRenew, actual: game.ConcurrencyStamp);
+                }
+
                 // ---------- Changing the game ----------
 
                 /// <summary>You cannot change the game without taking the lock first.</summary>

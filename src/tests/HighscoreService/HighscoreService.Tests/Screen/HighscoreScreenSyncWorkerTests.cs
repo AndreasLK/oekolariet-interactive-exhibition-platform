@@ -6,6 +6,7 @@ using HighscoreService.Application.Interfaces;
 using HighscoreService.Application.Models;
 using HighscoreService.Application.Options;
 using HighscoreService.Domain.Entities;
+using HighscoreService.Facade.Dtos;
 using HighscoreService.Screen.Infrastructure.Sync;
 using HighscoreService.Tests.TestDoubles;
 using Microsoft.Extensions.DependencyInjection;
@@ -374,6 +375,84 @@ namespace HighscoreService.Tests.Screen
                         Assert.Equal(9, store.LastWatermark);
                         Assert.DoesNotContain("192.168.10.10:5281", requestedHosts);
                         Assert.Contains("192.168.20.11:5281", requestedHosts);
+                }
+
+                /// <summary>
+                /// Ensures delta responses containing per-item throws deserialize cleanly via <see cref="HighscoreDto"/>
+                /// without hitting <see cref="HighscoreItemThrow"/>'s private constructor.
+                /// </summary>
+                [Fact]
+                public async Task RunSyncCycleAsync_DeserializesDeltaEntriesWithItemThrowsAsync()
+                {
+                        // Arrange
+                        StubScreenSyncStore store = new();
+                        ServiceCollection services = new();
+                        services.AddScoped<IScreenSyncStore>(_ => store);
+                        using ServiceProvider provider = services.BuildServiceProvider();
+
+                        ScreenSyncOptions options = new()
+                        {
+                                NodeId = "screen-1",
+                                CentralHubBaseUrl = "http://hub.local:8080",
+                                RetentionDays = 7,
+                                SyncBatchSize = 50
+                        };
+
+                        UdpPeerDiscoveryService peerDiscovery = new(
+                                provider.GetRequiredService<IServiceScopeFactory>(),
+                                Options.Create(options),
+                                NullLogger<UdpPeerDiscoveryService>.Instance);
+
+                        Guid gameId = Guid.CreateVersion7();
+                        Guid itemId = Guid.CreateVersion7();
+                        StubHttpClientFactory httpFactory = new(req =>
+                        {
+                                if (req.RequestUri!.AbsolutePath.EndsWith("/sync/tombstones", StringComparison.Ordinal))
+                                {
+                                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                                        {
+                                                Content = JsonContent.Create(Array.Empty<GameDeletionTombstoneDto>())
+                                        });
+                                }
+
+                                HighscoreDto hubScore = new(
+                                        Id: Guid.CreateVersion7(),
+                                        Name: "EcoPlayer",
+                                        Age: 11,
+                                        Score: 300,
+                                        SenderMacAddress: "AA:BB:CC:DD:EE:01",
+                                        GameId: gameId,
+                                        PlayedAtUtc: DateTimeOffset.UtcNow,
+                                        RankingAtTimeOfScoring: 1,
+                                        IsTimedOut: false,
+                                        IsDeleted: false,
+                                        DeletedAtUtc: null,
+                                        SyncSequence: 12,
+                                        ItemThrows: [new ItemThrowDto(ItemId: itemId, Correct: 7, Wrong: 2)]);
+                                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                                {
+                                        Content = JsonContent.Create(new[] { hubScore })
+                                });
+                        });
+
+                        HighscoreScreenSyncWorker sut = new(
+                                provider.GetRequiredService<IServiceScopeFactory>(),
+                                httpFactory,
+                                peerDiscovery,
+                                Options.Create(options),
+                                NullLogger<HighscoreScreenSyncWorker>.Instance);
+
+                        // Act
+                        await sut.RunSyncCycleAsync(TestContext.Current.CancellationToken);
+
+                        // Assert
+                        HighscoreEntity synced = Assert.Single(store.SyncedEntities);
+                        Assert.Equal("EcoPlayer", synced.Name);
+                        HighscoreItemThrow itemThrow = Assert.Single(synced.ItemThrows);
+                        Assert.Equal(itemId, itemThrow.ItemId);
+                        Assert.Equal(7, itemThrow.Correct);
+                        Assert.Equal(2, itemThrow.Wrong);
+                        Assert.Equal(12, store.LastWatermark);
                 }
         }
 }

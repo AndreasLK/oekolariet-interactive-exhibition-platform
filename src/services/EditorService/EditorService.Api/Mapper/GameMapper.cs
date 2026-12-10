@@ -24,7 +24,7 @@ namespace EditorService.Api.Mapper
                 /// <returns>The response.</returns>
                 public static GameResponse ToResponse(GameDto dto)
                 {
-                        return new GameResponse(Id: dto.Id, Title: dto.Title, Type: dto.Type, Status: dto.Status);
+                        return new GameResponse(Id: dto.Id, Title: dto.Title, Type: dto.Type, Status: dto.Status, PublishedAt: dto.PublishedAt);
                 }
 
                 /// <summary>Turns a rename request into a command.</summary>
