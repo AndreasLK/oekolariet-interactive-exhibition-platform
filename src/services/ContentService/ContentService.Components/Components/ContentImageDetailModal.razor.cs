@@ -17,6 +17,9 @@ public sealed partial class ContentImageDetailModal : ComponentBase
         private const int DETAIL_GRID_COLUMNS = 2;
         private const int HOLD_TO_DELETE_DURATION_MS = 1200;
         private const string DELETE_ACCENT_COLOR = "#dc2626";
+        private const string MODAL_MAX_HEIGHT = "90vh";
+        private const string BODY_MAX_HEIGHT = "calc(90vh - 10rem)";
+        private const string MIN_FLEX_HEIGHT = "0";
 
         private Guid? _activeImageId;
         private Guid? _activeConcurrencyStamp;
@@ -162,7 +165,17 @@ public sealed partial class ContentImageDetailModal : ComponentBase
         }
 
         private UIModifier BuildModalModifier() =>
-                UIModifier.New.MaxWidth(px: MODAL_MAX_WIDTH_PX).FillMaxWidth();
+                UIModifier.New
+                        .MaxWidth(px: MODAL_MAX_WIDTH_PX)
+                        .FillMaxWidth()
+                        .MaxHeight(maxHeight: MODAL_MAX_HEIGHT);
+
+        private UIModifier BuildBodyModifier() =>
+                UIModifier.New
+                        .FillMaxWidth()
+                        .MaxHeight(maxHeight: BODY_MAX_HEIGHT)
+                        .MinHeight(minHeight: MIN_FLEX_HEIGHT)
+                        .VerticalScroll();
 
         private UIModifier BuildPreviewContainerModifier() =>
                 UIModifier.New

@@ -7,7 +7,7 @@
      Modifier="@this.RowModifier">
     <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center">
         <Text Value="@this.Game.Title" Variant="TypographyVariant.Title" />
-        <GameStatusPill Status="@this.Game.Status" />
+        <GameStatusPill Status="@this.Game.Status" PublishedAt="@this.Game.PublishedAt" />
     </Row>
     <ActionButton Text="Åbn"
                   Variant="ActionButton.ButtonVariant.Outline"

@@ -1,0 +1,5 @@
+/* Hide ScreenKeyboard's unused submit ("Done") button on the kiosk; visitors advance via the Start button after entering age. */
+::deep .kb-bottom-row > .action-btn:has(.btn-content:empty),
+::deep .kb-bottom-row > .action-btn[style*="--ui-success"] {
+        display: none;
+}

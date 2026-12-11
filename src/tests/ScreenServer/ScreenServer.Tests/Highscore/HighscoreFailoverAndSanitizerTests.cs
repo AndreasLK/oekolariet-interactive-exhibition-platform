@@ -77,6 +77,7 @@ public sealed class HighscoreFailoverAndSanitizerTests
                                 highscoreClient: sdkClient,
                                 leaderboardService: leaderboardService,
                                 connectivityState: connectivityState,
+                                packageStore: packageStore,
                                 nameSanitizer: new PlayerNameSanitizer(options: options),
                                 options: options),
                         new FetchLeaderboardCommandHandler(

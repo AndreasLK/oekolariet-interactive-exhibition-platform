@@ -30,8 +30,13 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
         private const int SINGLE_LINE_MAX_LINES = 1;
         private const int SUGGESTIONS_PAGE = 1;
         private const int SUGGESTIONS_PAGE_SIZE = 100;
-        private const string ACCEPTED_IMAGE_EXTENSIONS = ".png,.jpg,.jpeg,.webp,.svg";
+        private const string ACCEPTED_IMAGE_EXTENSIONS = ".png,.jpg,.jpeg,.webp,.gif,.svg";
         private const string FOLDER_PICKER_JS_PATH = "./_content/ContentService.Components/js/folderPicker.js";
+        private const string MODAL_MAX_WIDTH = "min(820px, 92vw)";
+        private const string MODAL_MAX_HEIGHT = "90vh";
+        private const string BODY_MAX_HEIGHT = "calc(90vh - 10rem)";
+        private const string PREVIEW_LIST_MAX_HEIGHT = "15rem";
+        private const string MIN_FLEX_HEIGHT = "0";
 
         private readonly List<SelectedImageFile> _pendingFiles = [];
         private readonly List<string> _suggestedAlbums = [];
@@ -496,7 +501,23 @@ public sealed partial class ContentImageUploadModal : ComponentBase, IAsyncDispo
                 this._isUploading ? "Uploader..." : "Upload";
 
         private UIModifier BuildModalModifier() =>
-                UIModifier.New.FillMaxWidth();
+                UIModifier.New
+                        .MaxWidth(maxWidth: MODAL_MAX_WIDTH)
+                        .FillMaxWidth()
+                        .MaxHeight(maxHeight: MODAL_MAX_HEIGHT);
+
+        private UIModifier BuildBodyModifier() =>
+                UIModifier.New
+                        .FillMaxWidth()
+                        .MaxHeight(maxHeight: BODY_MAX_HEIGHT)
+                        .MinHeight(minHeight: MIN_FLEX_HEIGHT)
+                        .VerticalScroll();
+
+        private UIModifier BuildPreviewListModifier() =>
+                UIModifier.New
+                        .FillMaxWidth()
+                        .MaxHeight(maxHeight: PREVIEW_LIST_MAX_HEIGHT)
+                        .VerticalScroll();
 
         private UIModifier BuildPrimaryDropzoneModifier() =>
                 UIModifier.New.Weight(flexWeight: 1).MinWidth(minWidth: "0");

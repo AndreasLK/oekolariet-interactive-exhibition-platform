@@ -80,6 +80,17 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         ["FontWeight"] = "700"
                 };
 
+                /// <summary>Validation error pill shown on the player entry screen when the entered name is not approved.</summary>
+                public static readonly IReadOnlyDictionary<string, string> ERROR = new Dictionary<string, string>
+                {
+                        ["BackgroundColor"] = GameFrameTheme.ERROR_BACKGROUND,
+                        ["TextColor"] = GameFrameTheme.ERROR_TEXT,
+                        ["Padding"] = "0.8cqmin 2cqmin",
+                        ["BorderRadius"] = "999px",
+                        ["FontSize"] = "2cqmin",
+                        ["FontWeight"] = "700"
+                };
+
                 /// <summary>Action button font size scaled to the frame's shortest side.</summary>
                 public static readonly IReadOnlyDictionary<string, string> BUTTON = new Dictionary<string, string>
                 {

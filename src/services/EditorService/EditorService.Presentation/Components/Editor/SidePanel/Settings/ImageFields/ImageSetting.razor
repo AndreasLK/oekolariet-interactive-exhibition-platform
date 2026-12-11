@@ -4,7 +4,7 @@
 @* "Billede" for a category or an item: a few images from ContentService to click, like the colors,
    plus the full gallery, upload from the employee's own computer, and remove.
    It only reads images itself; every change goes UP to the page, which saves it. *@
-<CollapsibleSection Title="Billede">
+<CollapsibleSection Title="@this.Title">
     <Summary>
         @if (this.ImageId is Guid imageId)
         {
@@ -75,6 +75,10 @@
     /// <summary>Reads images and builds their URLs. Only reading happens here.</summary>
     [Inject]
     private IContentServiceImageClient ImageClient { get; set; } = default!;
+
+    /// <summary>The section heading shown in the collapsible header (defaults to "Billede").</summary>
+    [Parameter]
+    public string Title { get; set; } = "Billede";
 
     /// <summary>The chosen image's id, or null. Comes DOWN from the settings.</summary>
     [Parameter]

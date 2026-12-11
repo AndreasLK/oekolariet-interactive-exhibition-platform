@@ -8,6 +8,8 @@ namespace AuthService.Sdk;
 // Access tokens stay in memory; refresh tokens stay in HttpOnly cookies.
 public sealed class AuthSessionClient : IDisposable
 {
+        private const int REFRESH_BUFFER_SECONDS = 60;
+
         private readonly HttpClient _httpClient;
 
         // Serialize session operations to prevent concurrent token rotation.
@@ -98,7 +100,7 @@ public sealed class AuthSessionClient : IDisposable
 
                         // Refresh shortly before expiry, only when needed.
                         if (this._session.ExpiresAtUtc
-                                <= DateTimeOffset.UtcNow.AddSeconds(30))
+                                <= DateTimeOffset.UtcNow.AddSeconds(REFRESH_BUFFER_SECONDS))
                         {
                                 await this.RefreshCoreAsync(cancellationToken);
                         }
@@ -122,6 +124,47 @@ public sealed class AuthSessionClient : IDisposable
                         if (this._session?.AccessToken == accessToken)
                         {
                                 this.SetSession(session: null);
+                        }
+                }
+                finally
+                {
+                        this._sessionLock.Release();
+                }
+        }
+
+
+        /// <summary>
+        /// Attempts to recover the session via the refresh cookie when an API returns 401 Unauthorized.
+        /// </summary>
+        public async Task<bool> TryRefreshAfterUnauthorizedAsync(
+                string rejectedAccessToken,
+                CancellationToken cancellationToken = default)
+        {
+                await this._sessionLock.WaitAsync(cancellationToken);
+
+                try
+                {
+                        if (this._session is null)
+                        {
+                                return false;
+                        }
+
+                        // Another concurrent request already rotated to a newer access token.
+                        if (!string.Equals(
+                                a: this._session.AccessToken,
+                                b: rejectedAccessToken,
+                                comparisonType: StringComparison.Ordinal))
+                        {
+                                return true;
+                        }
+
+                        try
+                        {
+                                return await this.RefreshCoreAsync(cancellationToken);
+                        }
+                        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+                        {
+                                return false;
                         }
                 }
                 finally

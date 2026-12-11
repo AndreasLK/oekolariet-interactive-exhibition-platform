@@ -38,6 +38,7 @@ namespace EditorService.Application.DependencyInjection
                         services.AddScoped<IRenameGameCommandHandler, RenameGameCommandHandler>();
                         services.AddScoped<IUpdateGameTemplateCommandHandler, UpdateGameTemplateCommandHandler>();
                         services.AddScoped<IChangeScreenFormatCommandHandler, ChangeScreenFormatCommandHandler>();
+                        services.AddScoped<IChangeBackgroundImageCommandHandler, ChangeBackgroundImageCommandHandler>();
                         services.AddScoped<IPublishGameCommandHandler, PublishGameCommandHandler>();
                         services.AddScoped<IDeleteGameCommandHandler, DeleteGameCommandHandler>();
 

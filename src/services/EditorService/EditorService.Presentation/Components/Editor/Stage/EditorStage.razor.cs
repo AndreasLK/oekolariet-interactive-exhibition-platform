@@ -1,3 +1,4 @@
+using ContentService.Sdk.Clients;
 using EditorService.Sdk.Games;
 using EditorService.Sdk.SortingGames.Responses.CategoryItems;
 using EditorService.Sdk.SortingGames.Responses.CategoryRecievers;
@@ -41,6 +42,10 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 [Inject]
                 private IJSRuntime JS { get; set; } = default!;
 
+                /// <summary>Builds ContentService image URLs for rendering the game's optional background image.</summary>
+                [Inject]
+                private IContentServiceImageClient ImageClient { get; set; } = default!;
+
                 /// <summary>The categories to show. Comes DOWN from the page.</summary>
                 [Parameter, EditorRequired]
                 public IReadOnlyList<CategoryReceiverResponse> Receivers { get; set; } = [];
@@ -76,6 +81,15 @@ namespace EditorService.Presentation.Components.Editor.Stage
                 /// <summary>The game's screen format, e.g. "Portrait9x16". Comes DOWN from the page.</summary>
                 [Parameter]
                 public string ScreenFormat { get; set; } = ScreenFormats.LANDSCAPE_16X9;
+
+                /// <summary>Optional ContentService image ID rendered behind the play area.</summary>
+                [Parameter]
+                public Guid? BackgroundImageId { get; set; }
+
+                // Inline background-image CSS for the play area so full-resolution or animated GIF backgrounds render live on the stage.
+                private string? PlayAreaStyle => this.BackgroundImageId is Guid backgroundImageId
+                        ? $"background-image: url('{this.ImageClient.GetImageContentUri(imageId: backgroundImageId)}'); background-size: cover; background-position: center; background-repeat: no-repeat;"
+                        : null;
 
                 // The CSS class that gives the frame the shape of the screen (see the CSS).
                 private string FrameClass

@@ -18,6 +18,8 @@ namespace EditorService.Presentation.Pages.Editor
                 private const int STATUS_NOT_FOUND = 404;
                 private const string GAMES_URL = "/games";
                 private const int STATUS_CONFLICT = 409;
+                private const string LOCK_REQUIRED_TITLE = "Du har ikke låsen";
+                private const string CONCURRENCY_RELOADED_MESSAGE = "Spillet blev opdateret imens. Den nyeste version er indlæst – prøv igen.";
 
                 private SortingGameDetailsResponse? _game;
                 private bool _isLoading = true;
@@ -107,29 +109,35 @@ namespace EditorService.Presentation.Pages.Editor
 
                 /// <summary>
                 /// Runs one change with the lock token, then loads the game again, so the page always shows what is saved.
-                /// 409 sends the employee away; other errors are shown as a toast.
+                /// Lock-loss conflicts send the employee away; concurrency conflicts reload the game and stay in the editor.
                 /// </summary>
                 /// <param name="change">The change to make. Gets the lock token.</param>
                 private async Task RunChangeAsync(Func<Guid, Task> change)
                 {
-                        // 1. Without the lock, no changes are allowed.
-                        if (this.LockKeeper.LockToken is not Guid lockToken)
-                        {
-                                this.SendAway(message: "Du har ikke længere låsen.");
-                                return;
-                        }
-                        // Every change counts as activity, also a resize that started on a corner handle.
-                        this.LockKeeper.MarkActivity();
                         try
                         {
-                                // 2. Make the change, then load the game again (the server is the truth).
-                                await change(arg: lockToken);
-                                this._game = await this.Api.GetSortingGameAsync(gameId: this.GameId);
+                                // Serialize changes and reloads with background lock renewals so requests never race on ConcurrencyStamp.
+                                bool ran = await this.LockKeeper.RunSerializedAsync(operation: async lockToken =>
+                                {
+                                        await change(arg: lockToken);
+                                        this._game = await this.Api.GetSortingGameAsync(gameId: this.GameId);
+                                });
+
+                                if (!ran)
+                                {
+                                        this.SendAway(message: "Du har ikke længere låsen.");
+                                }
+                        }
+                        catch (EditorApiException exception) when (IsLockLostConflict(exception: exception))
+                        {
+                                // The lock expired or belongs to another editor session.
+                                this.SendAway(message: exception.Message);
                         }
                         catch (EditorApiException exception) when (exception.StatusCode == STATUS_CONFLICT)
                         {
-                                // The lock is gone or someone else saved in between.
-                                this.SendAway(message: exception.Message);
+                                // Optimistic concurrency conflict while still holding the lock: refresh state instead of kicking out.
+                                await this.ReloadGameAfterConflictAsync();
+                                this.Toasts.ShowDanger(messageText: CONCURRENCY_RELOADED_MESSAGE);
                         }
                         catch (EditorApiException exception)
                         {
@@ -139,6 +147,29 @@ namespace EditorService.Presentation.Pages.Editor
                         catch (HttpRequestException)
                         {
                                 this.Toasts.ShowDanger(messageText: "Kan ikke få forbindelse til Editor API'et. Kører det?");
+                        }
+                }
+
+                private static bool IsLockLostConflict(EditorApiException exception)
+                {
+                        return exception.StatusCode == STATUS_LOCKED
+                                || (exception.StatusCode == STATUS_CONFLICT
+                                        && string.Equals(a: exception.Title, b: LOCK_REQUIRED_TITLE, comparisonType: StringComparison.Ordinal));
+                }
+
+                private async Task ReloadGameAfterConflictAsync()
+                {
+                        try
+                        {
+                                this._game = await this.Api.GetSortingGameAsync(gameId: this.GameId);
+                        }
+                        catch (EditorApiException)
+                        {
+                                // Keep existing view state if reload fails; user already sees the conflict toast.
+                        }
+                        catch (HttpRequestException)
+                        {
+                                // Network glitch during reload; user already sees the conflict toast.
                         }
                 }
 

@@ -75,5 +75,38 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         SortingGameTarget target = Assert.Single(collection: data.Targets);
                         Assert.Equal(expected: expectedReference, actual: target.Image);
                 }
+
+                /// <summary>
+                /// When a game has a background image, <see cref="SortingGameEntity.GetImageIds"/> includes it and
+                /// <see cref="SortingGameViewBuilder"/> emits <c>BackgroundImage</c> cover styling on the <c>SortingGame</c> node.
+                /// </summary>
+                [Fact]
+                public void Build_GameWithBackgroundImage_IncludesBackgroundImageStyleAndImageId()
+                {
+                        // Arrange
+                        Guid backgroundImageId = Guid.NewGuid();
+                        string expectedReference = $"picture.node1.{backgroundImageId:D}";
+
+                        SortingGameEntity game = SortingGameEntity.Create(title: "Baggrundsspil", actorId: GameFactory.ACTOR, now: GameFactory.NOW);
+                        Guid lockToken = game.AcquireLock(holderName: GameFactory.ACTOR, deviceName: "PC1", now: GameFactory.NOW);
+                        game.ChangeBackgroundImage(backgroundImageId: backgroundImageId, lockToken: lockToken, actorId: GameFactory.ACTOR, now: GameFactory.NOW);
+
+                        Dictionary<Guid, string> pictures = new()
+                        {
+                                [backgroundImageId] = expectedReference
+                        };
+
+                        // Act
+                        UiNode view = this._builder.Build(game: game, onCompleted: [], pictureReferences: pictures);
+                        UiNode sortingNode = Assert.IsType<UiNode>(@object: view.Children![0]);
+
+                        // Assert
+                        Assert.Contains(expected: backgroundImageId, collection: game.GetImageIds());
+                        Assert.NotNull(@object: sortingNode.Style);
+                        Assert.Equal(expected: expectedReference, actual: sortingNode.Style["BackgroundImage"]);
+                        Assert.Equal(expected: "cover", actual: sortingNode.Style["BackgroundSize"]);
+                        Assert.Equal(expected: "center", actual: sortingNode.Style["BackgroundPosition"]);
+                        Assert.Equal(expected: "no-repeat", actual: sortingNode.Style["BackgroundRepeat"]);
+                }
         }
 }

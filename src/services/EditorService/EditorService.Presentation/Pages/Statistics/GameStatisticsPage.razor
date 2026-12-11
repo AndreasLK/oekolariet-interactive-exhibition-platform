@@ -29,7 +29,7 @@ else
         <Column Gap="0.5rem">
             <Row Gap="0.75rem" VerticalAlignment="VerticalAlignment.Center" Wrap="true">
                 <Text Value="@this._game.Title" Variant="TypographyVariant.H1" />
-                <GameStatusPill Status="@this._game.Status" />
+                <GameStatusPill Status="@this._game.Status" PublishedAt="@this._game.PublishedAt" />
             </Row>
             <Text Value="@this.PeriodText" Variant="TypographyVariant.Body" Muted="true" />
         </Column>
