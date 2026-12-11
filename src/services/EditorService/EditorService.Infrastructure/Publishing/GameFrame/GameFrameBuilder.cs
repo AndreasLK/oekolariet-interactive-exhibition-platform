@@ -231,7 +231,8 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         UiCondition ageMissing = new() { Key = GameFrameStateKeys.PLAYER_AGE, Operator = "isEmpty" };
                         UiCondition hasNameError = new() { Key = GameFrameStateKeys.PLAYER_NAME_ERROR, Operator = "isNotEmpty" };
 
-                        // Nordic layout includes Æ, Ø, and Å. Button labels use Danish text instead of the library's English defaults.
+                        // Nordic letters-only layout keeps Æ, Ø, and Å while hiding the number row and special symbols.
+                        // SubmitText is cleared because visitors advance via the Start button after entering age.
                         UiNode nameKeyboard = new()
                         {
                                 Type = "ScreenKeyboard",
@@ -239,9 +240,10 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 Props = new Dictionary<string, string>
                                 {
                                         ["Layout"] = "Nordic",
+                                        ["Setup"] = "lettersonly",
                                         ["Placeholder"] = GameFrameTexts.NAME_PLACEHOLDER,
                                         ["ClearText"] = GameFrameTexts.KEYBOARD_CLEAR,
-                                        ["SubmitText"] = GameFrameTexts.KEYBOARD_DONE
+                                        ["SubmitText"] = string.Empty
                                 },
                                 Style = GameFrameStyles.KEYBOARD
                         };
