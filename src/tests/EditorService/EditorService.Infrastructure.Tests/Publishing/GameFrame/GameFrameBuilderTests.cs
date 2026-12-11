@@ -157,6 +157,13 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         // Assert
                         UiNode startButton = Assert.Single(collection: playerView.Children!, predicate: child => child.Type == "ActionButton");
                         Assert.Equal(expected: GameFrameTexts.START, actual: startButton.Props!["Text"]);
+
+                        // Assert: ScreenKeyboard uses letters-only setup (no numbers/symbols) and clears SubmitText.
+                        UiNode keyboard = Assert.Single(collection: playerView.Children!, predicate: child => child.Type == "ScreenKeyboard");
+                        Assert.NotNull(@object: keyboard.Props);
+                        Assert.Equal(expected: "Nordic", actual: keyboard.Props["Layout"]);
+                        Assert.Equal(expected: "lettersonly", actual: keyboard.Props["Setup"]);
+                        Assert.Equal(expected: string.Empty, actual: keyboard.Props["SubmitText"]);
                 }
 
                 /// <summary>
