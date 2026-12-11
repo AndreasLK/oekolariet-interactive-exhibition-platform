@@ -164,6 +164,14 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         Assert.Equal(expected: "Nordic", actual: keyboard.Props["Layout"]);
                         Assert.Equal(expected: "lettersonly", actual: keyboard.Props["Setup"]);
                         Assert.Equal(expected: string.Empty, actual: keyboard.Props["SubmitText"]);
+
+                        // Assert: age NumberInput disallows negative and decimal values and enforces 1..120 bounds.
+                        UiNode ageInput = Assert.Single(collection: playerView.Children!, predicate: child => child.Type == "NumberInput");
+                        Assert.NotNull(@object: ageInput.Props);
+                        Assert.Equal(expected: "1", actual: ageInput.Props["Min"]);
+                        Assert.Equal(expected: "120", actual: ageInput.Props["Max"]);
+                        Assert.Equal(expected: "false", actual: ageInput.Props["AllowNegative"]);
+                        Assert.Equal(expected: "false", actual: ageInput.Props["AllowDecimal"]);
                 }
 
                 /// <summary>

@@ -261,6 +261,13 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         {
                                 Type = "NumberInput",
                                 BindKey = GameFrameStateKeys.PLAYER_AGE,
+                                Props = new Dictionary<string, string>
+                                {
+                                        ["Min"] = DomainConstants.MIN_PLAYER_AGE.ToString(provider: CultureInfo.InvariantCulture),
+                                        ["Max"] = DomainConstants.MAX_PLAYER_AGE.ToString(provider: CultureInfo.InvariantCulture),
+                                        ["AllowNegative"] = "false",
+                                        ["AllowDecimal"] = "false"
+                                },
                                 Style = GameFrameStyles.NUMBER_INPUT
                         };
 

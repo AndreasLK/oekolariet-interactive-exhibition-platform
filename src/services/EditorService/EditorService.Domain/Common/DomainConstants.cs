@@ -132,5 +132,11 @@ namespace EditorService.Domain.Common
 
                 /// <summary>Seconds without a touch before the screen resets and goes back to the start.</summary>
                 public const int IDLE_TIMEOUT_SECONDS = 120;
+
+                /// <summary>The youngest allowed player age entered on a kiosk.</summary>
+                public const int MIN_PLAYER_AGE = 1;
+
+                /// <summary>The oldest allowed player age entered on a kiosk.</summary>
+                public const int MAX_PLAYER_AGE = 120;
         }
 }
