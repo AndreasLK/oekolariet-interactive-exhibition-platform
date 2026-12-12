@@ -255,7 +255,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         UiNode startButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.START,
                                 onClick: this.BuildStartGame(),
-                                style: GameFrameStyles.BUTTON,
+                                style: GameFrameStyles.START_BUTTON,
                                 disabledWhen: ageMissing);
 
                         return UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.SCREEN, children:

@@ -81,9 +81,17 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 };
 
                 /// <summary>Action button font size scaled to the frame's shortest side.</summary>
-                public static readonly IReadOnlyDictionary<string, string> BUTTON = new Dictionary<string, string>
+		public static readonly IReadOnlyDictionary<string, string> BUTTON = new Dictionary<string, string>
                 {
                         ["FontSize"] = "2.4cqmin"
+                };
+
+                /// <summary>The large primary start button on the player view, sized to be easy to hit on a touch screen.</summary>
+                public static readonly IReadOnlyDictionary<string, string> START_BUTTON = new Dictionary<string, string>
+                {
+                        ["FontSize"] = "4cqmin",
+                        ["Padding"] = "2cqmin 10cqmin",
+                        ["MinWidth"] = "34cqmin"
                 };
 
                 /// <summary>The highscore leaderboard table: centered width and compact container-relative text size.</summary>
