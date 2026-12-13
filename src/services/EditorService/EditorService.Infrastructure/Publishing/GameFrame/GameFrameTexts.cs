@@ -15,11 +15,17 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 /// <summary>Shown when nobody has played in the rolling time window.</summary>
                 public const string HIGHSCORE_EMPTY = "Ingen har spillet endnu. Bliv den første!";
 
-                /// <summary>The age group that performs best across all plays. Hidden when the screen is offline or has no data.</summary>
-                public const string BEST_AGE_GROUP = "Bedste aldersgruppe: {{bestAgeGroup}} år";
-
                 /// <summary>Button on the start screen that resets any prior session state and opens player entry.</summary>
                 public const string START_GAME = "Start spil";
+
+                /// <summary>Otto's speech bubble when the best age group is known.</summary>
+		public const string OTTO_BEST_AGE_GROUP = "Hej du! Vidste du, at dem der er bedst til at sortere i dette spil, er mellem {{bestAgeGroup}} år?";
+
+                /// <summary>Otto's speech bubble when there are no stats yet or the screen is offline.</summary>
+                public const string OTTO_GREETING = "Hej du! Kan du slå highscoren?";
+
+                /// <summary>Alternative text for the waving Otto Odder image.</summary>
+		public const string OTTO_ALT = "Otto Odder vinker";
 
                 // ---------- 2. Name and age ----------
 

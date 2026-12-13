@@ -109,11 +109,11 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// Verifies the start/post-game Highscore view configures the Leaderboard to highlight the just-finished
-                /// player and append an 11th fallback row when ranked outside Top 10, and resets session state when
-                /// "Start spil" is clicked.
-                /// </summary>
-                [Fact]
+		/// Verifies the start/post-game Highscore view configures the Leaderboard to highlight the just-finished
+		/// player and append an 11th fallback row when ranked outside Top 10, and resets session state when
+		/// "Start spil" is clicked.
+		/// </summary>
+		[Fact]
                 public void BuildDocument_SortingGame_HighscoreViewHighlightsPlayerAndResetsOnStart()
                 {
                         // Arrange
@@ -124,7 +124,7 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         UiNode highscoreView = document.Views[GameFrameViews.HIGHSCORE];
 
                         // Assert
-                        UiNode leaderboard = Assert.Single(collection: highscoreView.Children!, predicate: child => child.Type == "Leaderboard");
+                        UiNode leaderboard = Assert.Single(collection: Descendants(node: highscoreView), predicate: child => child.Type == "Leaderboard");
                         Assert.Equal(expected: "{{playerName}}", actual: leaderboard.Props!["HighlightValue"]);
                         Assert.Equal(expected: GameFrameStateKeys.PLAYER_RANK, actual: leaderboard.Props["FallbackRankStateKey"]);
                         Assert.Equal(expected: GameFrameStateKeys.PLAYER_NAME, actual: leaderboard.Props["FallbackNameStateKey"]);
@@ -132,13 +132,38 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         Assert.Equal(expected: "...", actual: leaderboard.Props["SeparatorText"]);
 
                         // Only "Start spil" exists (no "Spil igen" button), and it resets session before navigating to player entry.
-                        UiNode startButton = Assert.Single(collection: highscoreView.Children!, predicate: child => child.Type == "ActionButton");
+                        UiNode startButton = Assert.Single(collection: Descendants(node: highscoreView), predicate: child => child.Type == "ActionButton");
                         Assert.Equal(expected: GameFrameTexts.START_GAME, actual: startButton.Props!["Text"]);
                         IReadOnlyList<UiAction> actions = startButton.Events!["click"];
                         Assert.Equal(expected: 2, actual: actions.Count);
                         Assert.Equal(expected: "resetSession", actual: actions[0].Type);
                         Assert.Equal(expected: "navigate", actual: actions[1].Type);
                         Assert.Equal(expected: GameFrameViews.PLAYER, actual: actions[1].Target);
+                }
+
+                /// <summary>
+		/// Verifies the Highscore view shows Otto Odder as an embedded GIF with a speech bubble,
+		/// so the mascot works offline, and that he is only visible on the start screen (before a round sets playerRank).
+		/// </summary>
+		[Fact]
+                public void BuildDocument_SortingGame_HighscoreViewShowsOttoOnStartScreen()
+                {
+                        // Arrange
+                        SortingGameEntity game = GameFactory.CreateWithOneItem();
+
+                        // Act
+                        ScreenDocument document = this._builder.BuildDocument(game: game, pictureReferences: this._noPictures);
+                        List<UiNode> nodes = Descendants(node: document.Views[GameFrameViews.HIGHSCORE]).ToList();
+
+                        // Assert
+                        UiNode otto = Assert.Single(collection: nodes, predicate: node => node.Type == "Image");
+                        Assert.StartsWith(expectedStartString: "data:image/gif;base64,", actualString: otto.Props!["Source"]);
+
+                        Assert.Contains(collection: nodes, filter: node => node.Text == GameFrameTexts.OTTO_BEST_AGE_GROUP);
+                        Assert.Contains(collection: nodes, filter: node => node.Text == GameFrameTexts.OTTO_GREETING);
+
+                        Assert.Contains(collection: nodes, filter: node =>
+                                node.VisibleWhen?.Key == GameFrameStateKeys.PLAYER_RANK && node.VisibleWhen.Operator == "isEmpty");
                 }
 
                 /// <summary>
@@ -178,6 +203,25 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                         UiAction navigateAction = onCompleted.Last();
                         Assert.Equal(expected: "navigate", actual: navigateAction.Type);
                         Assert.Equal(expected: GameFrameViews.HIGHSCORE, actual: navigateAction.Target);
+                }
+
+                /// <summary>Returns <paramref name="node"/> and every node below it, depth-first.</summary>
+                private static IEnumerable<UiNode> Descendants(UiNode node)
+                {
+                        yield return node;
+
+                        if (node.Children is null)
+                        {
+                                yield break;
+                        }
+
+                        foreach (UiNode child in node.Children)
+                        {
+                                foreach (UiNode descendant in Descendants(node: child))
+                                {
+                                        yield return descendant;
+                                }
+                        }
                 }
         }
 }

@@ -10,7 +10,11 @@ var builder = DistributedApplication.CreateBuilder(args);
 var screenManagerDbPassword = builder.AddParameter("screenmanager-db-password", secret: true);
 var highscoreDbPassword = builder.AddParameter("highscore-db-password", secret: true);
 
-var auth = builder.AddDotnetProject("authservice", "../../services/AuthService/AuthService.API/AuthService.API.csproj");
+// Shared JWT signing key: AuthService signs tokens with it, and the editor validates them with the same key.
+var jwtSigningKey = builder.AddParameter("jwt-signing-key", secret: true);
+
+var auth = builder.AddDotnetProject("authservice", "../../services/AuthService/AuthService.API/AuthService.API.csproj")
+        .WithEnvironment("Jwt__SigningKey", jwtSigningKey);
 
 // ContentService uses LocalDB. AutoMigrateOnStartup creates the database the first time.
 var content = builder.AddDotnetProject("contentservice", "../../services/ContentService/ContentService.Api/ContentService.Api.csproj")
@@ -28,6 +32,7 @@ var highscore = builder.AddDotnetProject("highscore", "../../services/HighscoreS
                 ReferenceExpression.Create($"Server=localhost,1434;Database=OekolarietHighscores;User Id=sa;Password={highscoreDbPassword};TrustServerCertificate=True"));
 
 builder.AddDotnetProject("editor", "../../services/EditorService/EditorService.Api/EditorService.Api.csproj")
+        .WithEnvironment("Jwt__SigningKey", jwtSigningKey)
         .WithReference(auth)
         .WithReference(content)
         .WithReference(screenManager)
