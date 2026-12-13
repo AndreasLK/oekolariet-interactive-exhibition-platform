@@ -69,17 +69,6 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         ["TextColor"] = GameFrameTheme.TEXT_MUTED
                 };
 
-                /// <summary>A yellow pill badge, e.g. the best age group or the visitor's rank on the leaderboard.</summary>
-                public static readonly IReadOnlyDictionary<string, string> BADGE = new Dictionary<string, string>
-                {
-                        ["BackgroundColor"] = GameFrameTheme.BADGE,
-                        ["TextColor"] = GameFrameTheme.BADGE_TEXT,
-                        ["Padding"] = "0.8cqmin 2cqmin",
-                        ["BorderRadius"] = "999px",
-                        ["FontSize"] = "2cqmin",
-                        ["FontWeight"] = "700"
-                };
-
                 /// <summary>Validation error pill shown on the player entry screen when the entered name is not approved.</summary>
                 public static readonly IReadOnlyDictionary<string, string> ERROR = new Dictionary<string, string>
                 {
@@ -90,11 +79,18 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         ["FontSize"] = "2cqmin",
                         ["FontWeight"] = "700"
                 };
-
                 /// <summary>Action button font size scaled to the frame's shortest side.</summary>
-                public static readonly IReadOnlyDictionary<string, string> BUTTON = new Dictionary<string, string>
+		public static readonly IReadOnlyDictionary<string, string> BUTTON = new Dictionary<string, string>
                 {
                         ["FontSize"] = "2.4cqmin"
+                };
+
+                /// <summary>The large primary start button on the player view, sized to be easy to hit on a touch screen.</summary>
+                public static readonly IReadOnlyDictionary<string, string> START_BUTTON = new Dictionary<string, string>
+                {
+                        ["FontSize"] = "4cqmin",
+                        ["Padding"] = "2cqmin 10cqmin",
+                        ["MinWidth"] = "34cqmin"
                 };
 
                 /// <summary>The highscore leaderboard table: centered width and compact container-relative text size.</summary>
@@ -123,6 +119,47 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         ["FlexGrow"] = "1",
                         ["Width"] = "100%",
                         ["Height"] = "100%"
+                };
+
+                /// <summary>The right-hand column on the start screen holding Otto's speech bubble above the mascot.</summary>
+		public static readonly IReadOnlyDictionary<string, string> MASCOT = new Dictionary<string, string>
+                {
+                        ["AlignItems"] = "center",
+                        ["Width"] = "36cqmin"
+                };
+
+                /// <summary>Horizontal gap between the highscore content and Otto on the start screen.</summary>
+		public const string MASCOT_GAP = "6cqmin";
+
+                /// <summary>The left-hand column on the start screen: title, leaderboard, and "Start spil", centered.</summary>
+                public static readonly IReadOnlyDictionary<string, string> HIGHSCORE_CONTENT = new Dictionary<string, string>
+                {
+                        ["AlignItems"] = "center"
+                };
+
+                /// <summary>Otto's white rounded speech bubble.</summary>
+                public static readonly IReadOnlyDictionary<string, string> SPEECH_BUBBLE = new Dictionary<string, string>
+                {
+                        ["BackgroundColor"] = GameFrameTheme.SURFACE,
+                        ["Border"] = "0.4cqmin solid " + GameFrameTheme.BORDER,
+                        ["BorderRadius"] = "3cqmin",
+                        ["Padding"] = "2cqmin 2.4cqmin",
+                        ["MaxWidth"] = "34cqmin"
+                };
+
+                /// <summary>The text inside Otto's speech bubble.</summary>
+                public static readonly IReadOnlyDictionary<string, string> SPEECH_TEXT = new Dictionary<string, string>
+                {
+                        ["FontSize"] = "2.4cqmin",
+                        ["FontWeight"] = "700",
+                        ["TextColor"] = GameFrameTheme.HEADING
+                };
+
+                /// <summary>The waving Otto GIF, sized to its 215x300 aspect ratio.</summary>
+                public static readonly IReadOnlyDictionary<string, string> OTTO_IMAGE = new Dictionary<string, string>
+                {
+                        ["Width"] = "28cqmin",
+                        ["Height"] = "39cqmin"
                 };
         }
 }

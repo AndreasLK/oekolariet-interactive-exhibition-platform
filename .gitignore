@@ -389,3 +389,6 @@ FodyWeavers.xsd
 
 # Local agent index
 AGENTS.md
+
+# ScreenServer's local runtime data (cached packages, images, active-package pointer). Created when the service runs.
+src/services/ScreenServer/ScreenServer.Api/data/
