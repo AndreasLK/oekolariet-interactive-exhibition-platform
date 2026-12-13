@@ -19,6 +19,11 @@ namespace EditorService.Presentation.Pages.Preview
                 private const int REFERENCE_PART_COUNT = 3;
                 private const int IMAGE_ID_PART = 2;
 
+                // The kiosk's name check. The preview has no ScreenServer, so it approves every name itself.
+                private const string VALIDATE_PLAYER_NAME = "ValidatePlayerName";
+                private const string IS_PLAYER_NAME_VALID = "isPlayerNameValid";
+                private const string PLAYER_NAME_ERROR = "playerNameError";
+
                 // Example rows, so the highscore list is not empty. Same fields as the ones ScreenServer sends.
                 private static readonly IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> SAMPLE_DATA =
                         new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
@@ -30,6 +35,7 @@ namespace EditorService.Presentation.Pages.Preview
                                         new Dictionary<string, object?> { ["rank"] = 3, ["name"] = "Ida", ["age"] = 12, ["score"] = 90 }
                                 ]
                         };
+                private JsonUiRenderer? _renderer;
 
                 /// <summary>Gets or sets the game to preview. Comes from the address.</summary>
                 [Parameter]
@@ -93,11 +99,21 @@ namespace EditorService.Presentation.Pages.Preview
 
 
                 /// <summary>
-                /// The screen would save the score or fetch the highscore here. The preview never saves anything, so it does nothing.
-                /// </summary>
-                private Task IgnoreHostCommandAsync(JsonUiHostCommand command)
+		/// The screen would check the name, save the score or fetch the highscore here. The preview saves nothing,
+		/// but it approves the player name, so "Start" can move on to the game like on a real screen.
+		/// </summary>
+		private async Task HandleHostCommandAsync(JsonUiHostCommand command)
                 {
-                        return Task.CompletedTask;
+                        if (command.Command != VALIDATE_PLAYER_NAME || this._renderer is null)
+                        {
+                                return;
+                        }
+
+                        await this._renderer.UpdateStateAsync(stateUpdates: new Dictionary<string, object?>
+                        {
+                                [IS_PLAYER_NAME_VALID] = true,
+                                [PLAYER_NAME_ERROR] = string.Empty
+                        });
                 }
 
 

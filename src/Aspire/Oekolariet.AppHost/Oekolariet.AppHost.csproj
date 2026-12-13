@@ -11,6 +11,7 @@
         <ItemGroup>
                 <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.1" />
                 <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
+                <PackageReference Include="Aspire.Hosting.Yarp" Version="17.0.1" />
         </ItemGroup>
 
         <!-- No project references: the services are added by path in AppHost.cs, so their packages do not clash here. -->

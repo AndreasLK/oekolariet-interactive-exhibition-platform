@@ -155,11 +155,13 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         ["TextColor"] = GameFrameTheme.HEADING
                 };
 
-                /// <summary>The waving Otto GIF, sized to its 215x300 aspect ratio.</summary>
-                public static readonly IReadOnlyDictionary<string, string> OTTO_IMAGE = new Dictionary<string, string>
+                /// <summary>The waving Otto GIF, sized to its 215x300 aspect ratio, without the image component's default frame.</summary>
+		public static readonly IReadOnlyDictionary<string, string> OTTO_IMAGE = new Dictionary<string, string>
                 {
                         ["Width"] = "28cqmin",
-                        ["Height"] = "39cqmin"
+                        ["Height"] = "39cqmin",
+                        ["BackgroundColor"] = "transparent",
+                        ["BorderColor"] = "transparent"
                 };
         }
 }
