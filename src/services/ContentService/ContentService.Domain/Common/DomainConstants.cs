@@ -188,6 +188,11 @@ public static class DomainConstants
         public const string CONTENT_TYPE_WEBP = "image/webp";
 
         /// <summary>
+        /// Canonical MIME content type for GIF images (including animated GIFs).
+        /// </summary>
+        public const string CONTENT_TYPE_GIF = "image/gif";
+
+        /// <summary>
         /// Canonical MIME content type for SVG vector images.
         /// </summary>
         // SVG is an active XML format; domain allowlisting relies on Application-layer XML sanitization and API-layer CSP sandboxing.
@@ -196,12 +201,13 @@ public static class DomainConstants
         /// <summary>
         /// Allowlist of image MIME content types accepted by ContentService.
         /// </summary>
-        // Raster formats (PNG, JPEG, WebP) are inert binary payloads; SVG is permitted only because UploadImageUseCase sanitizes XML and the API enforces CSP sandboxing.
+        // Raster formats (PNG, JPEG, WebP, GIF) are inert binary payloads; SVG is permitted only because UploadImageUseCase sanitizes XML and the API enforces CSP sandboxing.
         public static readonly IReadOnlySet<string> ALLOWED_IMAGE_CONTENT_TYPES = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
                 CONTENT_TYPE_PNG,
                 CONTENT_TYPE_JPEG,
                 CONTENT_TYPE_WEBP,
+                CONTENT_TYPE_GIF,
                 CONTENT_TYPE_SVG
         };
 

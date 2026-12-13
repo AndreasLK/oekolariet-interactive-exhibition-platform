@@ -113,5 +113,22 @@ public sealed class ImageHeaderSignatureValidatorTests
                 Assert.False(this._validator.IsValidSignature(headerBytes: VALID_JPEG_BYTES, declaredContentType: "image/jpg"));
                 Assert.False(this._validator.IsValidSignature(headerBytes: VALID_PNG_BYTES, declaredContentType: string.Empty));
         }
+
+        /// <summary>
+        /// Verifies that GIF87a and GIF89a headers pass for <c>image/gif</c> while spoofed or truncated payloads fail.
+        /// </summary>
+        [Fact]
+        public void IsValidSignature_WhenGifHeaders_ValidatesCorrectly()
+        {
+                byte[] gif87a = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61, 0x01, 0x00];
+                byte[] gif89a = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00];
+                byte[] truncatedGif = [0x47, 0x49, 0x46, 0x38];
+
+                Assert.True(this._validator.IsValidSignature(headerBytes: gif87a, declaredContentType: DomainConstants.CONTENT_TYPE_GIF));
+                Assert.True(this._validator.IsValidSignature(headerBytes: gif89a, declaredContentType: DomainConstants.CONTENT_TYPE_GIF));
+                Assert.False(this._validator.IsValidSignature(headerBytes: truncatedGif, declaredContentType: DomainConstants.CONTENT_TYPE_GIF));
+                Assert.False(this._validator.IsValidSignature(headerBytes: VALID_PNG_BYTES, declaredContentType: DomainConstants.CONTENT_TYPE_GIF));
+                Assert.False(this._validator.IsValidSignature(headerBytes: gif89a, declaredContentType: DomainConstants.CONTENT_TYPE_PNG));
+        }
 }
 

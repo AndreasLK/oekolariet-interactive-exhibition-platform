@@ -98,7 +98,7 @@ namespace EditorService.Presentation.Pages.Statistics
                 }
 
                 /// <summary>
-                /// Runs once when the page opens. Loads the game first, then its statistics.
+                /// Runs once when the page opens. Loads the game first, then its statistics across all history by default.
                 /// </summary>
                 protected override async Task OnInitializedAsync()
                 {
@@ -109,11 +109,8 @@ namespace EditorService.Presentation.Pages.Statistics
                                 return;
                         }
 
-                        // 2. Start with the current version: plays since the game was last published.
-                        //    A draft has never been published, so it shows the whole period.
-                        this._filter = this._filter with { FromUtc = this._game.PublishedAt };
-
-                        // 3. The numbers from HighscoreService, through EditorService.
+                        // 2. Load statistics for the full period by default so minor edits/republishes never hide prior plays.
+                        //    Employees can still filter to "Siden sidste udgivelse" via StatisticsFilter.
                         await this.LoadStatisticsAsync();
                 }
 

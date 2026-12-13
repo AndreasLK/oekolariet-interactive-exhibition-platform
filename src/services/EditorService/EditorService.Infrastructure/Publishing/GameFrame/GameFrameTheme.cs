@@ -19,6 +19,8 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 public const string BUTTON_TEXT = "#FFFFFF";
                 public const string BADGE = "#FFF1C2";
                 public const string BADGE_TEXT = "#7A5A00";
+                public const string ERROR_BACKGROUND = "#FDECEC";
+                public const string ERROR_TEXT = "#B42318";
 
                 /// <summary>The theme overrides sent in the screen document.</summary>
                 public static readonly IReadOnlyDictionary<string, string> OVERRIDES = new Dictionary<string, string>

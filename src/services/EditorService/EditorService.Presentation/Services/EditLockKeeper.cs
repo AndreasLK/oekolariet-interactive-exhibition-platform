@@ -12,6 +12,10 @@ namespace EditorService.Presentation.Services
         {
                 private const string DEVICE_NAME = "Editor (browser)";
                 private const string INACTIVE_MESSAGE = "Du har ikke rørt noget i 15 minutter, så spillet er låst op for andre.";
+                private const int STATUS_CONFLICT = 409;
+                private const int STATUS_LOCKED = 423;
+                private const int STATUS_NOT_FOUND = 404;
+                private const string LOCK_REQUIRED_TITLE = "Du har ikke låsen";
 
                 // How often we check. Every minute, so inactivity is found within a minute.
                 private static readonly TimeSpan CHECK_INTERVAL = TimeSpan.FromMinutes(1);
@@ -24,11 +28,13 @@ namespace EditorService.Presentation.Services
 
                 private readonly EditorApiClient _api;
                 private readonly TimeProvider _timeProvider;
+                private readonly SemaphoreSlim _operationGate = new(initialCount: 1, maxCount: 1);
                 private PeriodicTimer? _checkTimer;
                 private CancellationTokenSource? _renewCancellation;
                 private Guid _gameId;
                 private DateTimeOffset _lastActivityAt;
                 private DateTimeOffset _lastRenewedAt;
+                private bool _isDisposed;
 
                 /// <summary>
                 /// Initializes a new instance of the <see cref="EditLockKeeper"/> class.
@@ -68,6 +74,47 @@ namespace EditorService.Presentation.Services
                 public void MarkActivity()
                 {
                         this._lastActivityAt = this._timeProvider.GetUtcNow();
+                }
+
+                /// <summary>
+                /// Serializes lock-guarded edit operations with background lock renewals so concurrent requests
+                /// from the same tab never race on the server's concurrency stamp.
+                /// </summary>
+                /// <param name="operation">The operation to execute with the active lock token.</param>
+                /// <param name="cancellationToken">Stops waiting if the caller cancels.</param>
+                /// <returns><see langword="true"/> if the operation ran; <see langword="false"/> if the lock is no longer held.</returns>
+                public async Task<bool> RunSerializedAsync(Func<Guid, Task> operation, CancellationToken cancellationToken = default)
+                {
+                        if (this._isDisposed || this.LockToken is null)
+                        {
+                                return false;
+                        }
+
+                        try
+                        {
+                                await this._operationGate.WaitAsync(cancellationToken: cancellationToken);
+                        }
+                        catch (ObjectDisposedException)
+                        {
+                                return false;
+                        }
+
+                        try
+                        {
+                                if (this._isDisposed || this.LockToken is not Guid lockToken)
+                                {
+                                        return false;
+                                }
+
+                                // Every change counts as activity, also a resize that started on a corner handle.
+                                this.MarkActivity();
+                                await operation(arg: lockToken);
+                                return true;
+                        }
+                        finally
+                        {
+                                this.ReleaseGateQuietly();
+                        }
                 }
 
                 /// <summary>
@@ -126,20 +173,59 @@ namespace EditorService.Presentation.Services
                 }
 
                 /// <summary>
-                /// Renews the lock once.
+                /// Renews the lock once while serialized against active editor mutations.
                 /// </summary>
                 /// <returns><see langword="true"/> if the lock is still held; <see langword="false"/> if it is lost or the page closed.</returns>
                 private async Task<bool> TryRenewOnceAsync(Func<string, Task> onLockLost, CancellationToken cancellationToken)
                 {
+                        if (this._isDisposed)
+                        {
+                                return false;
+                        }
+
                         try
                         {
-                                await this._api.RenewLockAsync(gameId: this._gameId, lockToken: this.LockToken!.Value, cancellationToken: cancellationToken);
+                                await this._operationGate.WaitAsync(cancellationToken: cancellationToken);
+                        }
+                        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+                        {
+                                return false;
+                        }
+
+                        try
+                        {
+                                return await this.RenewLockCoreAsync(onLockLost: onLockLost, cancellationToken: cancellationToken);
+                        }
+                        finally
+                        {
+                                this.ReleaseGateQuietly();
+                        }
+                }
+
+                /// <summary>
+                /// Executes the lock renewal API call and distinguishes real lock loss from transient or concurrent errors.
+                /// </summary>
+                private async Task<bool> RenewLockCoreAsync(Func<string, Task> onLockLost, CancellationToken cancellationToken)
+                {
+                        if (this._isDisposed || this.LockToken is not Guid lockToken)
+                        {
+                                return false;
+                        }
+
+                        try
+                        {
+                                await this._api.RenewLockAsync(gameId: this._gameId, lockToken: lockToken, cancellationToken: cancellationToken);
                                 this._lastRenewedAt = this._timeProvider.GetUtcNow();
                                 return true;
                         }
                         catch (EditorApiException exception)
                         {
-                                // The API says no, e.g. 409 because the lock expired or someone else took it. The lock is gone.
+                                // Only treat explicit lock-loss responses as fatal; transient 401/409 concurrency/5xx should retry next tick.
+                                if (!IsLockLostError(exception: exception))
+                                {
+                                        return true;
+                                }
+
                                 this.LockToken = null;
                                 await onLockLost(arg: exception.Message);
                                 return false;
@@ -153,6 +239,26 @@ namespace EditorService.Presentation.Services
                         {
                                 // The page closed while the call was running. Stop quietly; DisposeAsync releases the lock.
                                 return false;
+                        }
+                }
+
+                private static bool IsLockLostError(EditorApiException exception)
+                {
+                        return exception.StatusCode == STATUS_LOCKED
+                                || exception.StatusCode == STATUS_NOT_FOUND
+                                || (exception.StatusCode == STATUS_CONFLICT
+                                        && string.Equals(a: exception.Title, b: LOCK_REQUIRED_TITLE, comparisonType: StringComparison.Ordinal));
+                }
+
+                private void ReleaseGateQuietly()
+                {
+                        try
+                        {
+                                this._operationGate.Release();
+                        }
+                        catch (ObjectDisposedException)
+                        {
+                                // The keeper was disposed while an operation was finishing.
                         }
                 }
 
@@ -189,12 +295,14 @@ namespace EditorService.Presentation.Services
                 public async ValueTask DisposeAsync()
                 {
                         // 1. Stop the loop: disposing the timer ends it, and cancelling stops a call that is running.
+                        this._isDisposed = true;
                         this._checkTimer?.Dispose();
                         this._renewCancellation?.Cancel();
                         this._renewCancellation?.Dispose();
 
                         // 2. Give the lock back.
                         await this.ReleaseQuietlyAsync();
+                        this._operationGate.Dispose();
                 }
         }
 }

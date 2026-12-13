@@ -84,6 +84,7 @@ namespace EditorService.Application.Tests.CommandHandlers.Games
                         // Assert
                         Assert.Equal(expected: GameStatus.Published.ToString(), actual: result.Game.Status);
                         Assert.Equal(expected: GameStatus.Published, actual: ready.Game.Status);
+                        Assert.NotNull(@object: result.Game.PublishedAt);
                 }
 
                 /// <summary>Each chosen screen gets the snapshot JSON once.</summary>

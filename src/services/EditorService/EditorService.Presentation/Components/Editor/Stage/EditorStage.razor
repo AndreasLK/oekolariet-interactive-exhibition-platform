@@ -9,6 +9,7 @@
 
         <div @ref="this._stageElement"
              class="play-area"
+             style="@this.PlayAreaStyle"
              @onpointermove="@this.HandlePointerMove"
              @onpointerup="@this.HandlePointerUpAsync"
              @onpointerleave="@this.HandlePointerUpAsync">

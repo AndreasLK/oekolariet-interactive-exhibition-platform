@@ -37,5 +37,9 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 public const string BEST_AGE_GROUP = "bestAgeGroup";
 
                 public const string IS_OFFLINE = "isOffline";
+
+                public const string IS_PLAYER_NAME_VALID = "isPlayerNameValid";
+
+                public const string PLAYER_NAME_ERROR = "playerNameError";
         }
 }

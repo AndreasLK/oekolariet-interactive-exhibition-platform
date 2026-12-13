@@ -11,7 +11,10 @@ public sealed partial class ContentTemplatePickerModal : ComponentBase
 {
         private const string DEFAULT_TITLE = "Vælg skabelon";
         private const int DEFAULT_PAGE_SIZE = 12;
-        private const string BODY_MAX_HEIGHT = "70vh";
+        private const string MODAL_MAX_WIDTH = "min(960px, 92vw)";
+        private const string MODAL_MAX_HEIGHT = "90vh";
+        private const string BODY_MAX_HEIGHT = "calc(90vh - 10rem)";
+        private const string MIN_FLEX_HEIGHT = "0";
 
         private ContentTemplateResponse? _pendingSelectedTemplate;
         private bool _wasOpen;
@@ -103,12 +106,15 @@ public sealed partial class ContentTemplatePickerModal : ComponentBase
 
         private UIModifier BuildModalModifier() =>
                 UIModifier.New
-                        .FillMaxWidth();
+                        .MaxWidth(maxWidth: MODAL_MAX_WIDTH)
+                        .FillMaxWidth()
+                        .MaxHeight(maxHeight: MODAL_MAX_HEIGHT);
 
         private UIModifier BuildBodyModifier() =>
                 UIModifier.New
                         .FillMaxWidth()
-                        .MaxHeight(BODY_MAX_HEIGHT)
+                        .MaxHeight(maxHeight: BODY_MAX_HEIGHT)
+                        .MinHeight(minHeight: MIN_FLEX_HEIGHT)
                         .VerticalScroll();
 }
 

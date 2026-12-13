@@ -107,6 +107,10 @@ public sealed class UploadImageUseCase
                         a: command.ContentType.Trim(),
                         b: DomainConstants.CONTENT_TYPE_SVG,
                         comparisonType: StringComparison.OrdinalIgnoreCase);
+                bool isGif = string.Equals(
+                        a: command.ContentType.Trim(),
+                        b: DomainConstants.CONTENT_TYPE_GIF,
+                        comparisonType: StringComparison.OrdinalIgnoreCase);
 
                 // Sanitize or verify payload BEFORE SHA-256 hashing and post-read quota checks so stored digest and size match the persisted bytes.
                 payload = this.ValidateAndNormalizePayload(
@@ -132,8 +136,9 @@ public sealed class UploadImageUseCase
                         tags: command.Tags);
                 ImageBinaryEntity binary = ImageBinaryEntity.Create(imageId: image.Id, data: payload);
 
-                // Pre-generate and save lightweight WebP previews for raster formats; SVGs are already vector graphics and stream directly on /preview.
-                if (!isSvg && this._previewGenerator is not null)
+                // Pre-generate and save lightweight WebP previews for static raster formats;
+                // SVGs (vector) and GIFs (often animated) stream their original payload on /preview so animation is preserved.
+                if (!isSvg && !isGif && this._previewGenerator is not null)
                 {
                         ImagePreviewPayload? preview = await this._previewGenerator.TryGeneratePreviewAsync(
                                 sourceBytes: payload,

@@ -85,6 +85,15 @@ namespace EditorService.Sdk.Clients
                         await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
                 }
 
+                /// <summary>Sets or clears the optional background image for a game. PUT api/v1/games/{gameId}/background-image</summary>
+                public async Task ChangeBackgroundImageAsync(Guid gameId, Guid lockToken, Guid? backgroundImageId, CancellationToken cancellationToken = default)
+                {
+                        ChangeBackgroundImageRequest request = new(BackgroundImageId: backgroundImageId);
+
+                        HttpResponseMessage response = await this.SendWithLockAsync(method: HttpMethod.Put, requestUri: $"api/v1/games/{gameId}/background-image", lockToken: lockToken, body: request, cancellationToken: cancellationToken);
+                        await EnsureSuccessAsync(response: response, cancellationToken: cancellationToken);
+                }
+
                 /// <summary>
                 /// Deletes the game with all its content, and its highscores in HighscoreService. DELETE api/v1/games/{gameId}
                 /// Needs the edit lock. Throws EditorApiException with status 503 when HighscoreService cannot be reached;

@@ -11,6 +11,7 @@ namespace EditorService.Sdk.Games.Responses
         /// <param name="Title">The title of the game.</param>
         /// <param name="Type">The kind of game, e.g. "SortingGame".</param>
         /// <param name="Status">The status of the game, e.g. "Draft".</param>
-        public sealed record GameResponse(Guid Id, string Title, string Type, string Status);
+        /// <param name="PublishedAt">When the game was last published, or <see langword="null"/> if never published.</param>
+        public sealed record GameResponse(Guid Id, string Title, string Type, string Status, DateTimeOffset? PublishedAt = null);
 
 }

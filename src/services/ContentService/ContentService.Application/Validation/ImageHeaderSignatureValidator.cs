@@ -48,6 +48,16 @@ public sealed class ImageHeaderSignatureValidator : IImageSignatureValidator
         private static readonly byte[] WEBP_FORMAT_SIGNATURE = [0x57, 0x45, 0x42, 0x50];
 
         /// <summary>
+        /// Fixed 6-byte GIF87a magic header (<c>47 49 46 38 37 61</c>, ASCII <c>"GIF87a"</c>).
+        /// </summary>
+        private static readonly byte[] GIF87A_HEADER_SIGNATURE = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61];
+
+        /// <summary>
+        /// Fixed 6-byte GIF89a magic header (<c>47 49 46 38 39 61</c>, ASCII <c>"GIF89a"</c>, used by animated GIFs).
+        /// </summary>
+        private static readonly byte[] GIF89A_HEADER_SIGNATURE = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61];
+
+        /// <summary>
         /// Byte index where the <c>WEBP</c> marker begins inside a RIFF container header.
         /// </summary>
         private const int WEBP_FORMAT_OFFSET = 8;
@@ -80,6 +90,8 @@ public sealed class ImageHeaderSignatureValidator : IImageSignatureValidator
                         DomainConstants.CONTENT_TYPE_PNG => headerBytes.StartsWith(PNG_HEADER_SIGNATURE),
                         DomainConstants.CONTENT_TYPE_JPEG => headerBytes.StartsWith(JPEG_HEADER_SIGNATURE),
                         DomainConstants.CONTENT_TYPE_WEBP => IsWebpHeader(headerBytes: headerBytes),
+                        DomainConstants.CONTENT_TYPE_GIF => headerBytes.StartsWith(GIF87A_HEADER_SIGNATURE)
+                                || headerBytes.StartsWith(GIF89A_HEADER_SIGNATURE),
                         _ => false
                 };
         }

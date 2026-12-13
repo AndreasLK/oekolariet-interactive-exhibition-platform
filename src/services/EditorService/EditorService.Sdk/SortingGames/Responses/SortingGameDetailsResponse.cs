@@ -18,6 +18,7 @@ namespace EditorService.Sdk.SortingGames.Responses
         /// <param name="CategoryItems">All items in the game. Each item points to its category with CategoryReceiverId.</param>
         /// <param name="DurationSeconds">How long one round of the game lasts, in seconds.</param>
         /// <param name="MaxScore">The highest score a player can get: every item that appears, sorted right.</param>
+        /// <param name="BackgroundImageId">Optional ContentService image ID used as the game's background image.</param>
         public sealed record SortingGameDetailsResponse(
                 Guid Id,
                 string Title,
@@ -29,5 +30,6 @@ namespace EditorService.Sdk.SortingGames.Responses
                 int DurationSeconds,
                 int MaxScore,
                 IReadOnlyList<CategoryReceiverResponse> CategoryReceivers,
-                IReadOnlyList<CategoryItemResponse> CategoryItems);
+                IReadOnlyList<CategoryItemResponse> CategoryItems,
+                Guid? BackgroundImageId = null);
 }

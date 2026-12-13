@@ -66,6 +66,21 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 })
                                 .ToList();
 
+                        // Apply the optional game background image directly onto the SortingGame playfield surface.
+                        Dictionary<string, string>? gameStyle = null;
+                        if (sortingGame.BackgroundImageId is Guid backgroundImageId
+                                && pictureReferences.TryGetValue(key: backgroundImageId, value: out string? backgroundPictureReference)
+                                && !string.IsNullOrWhiteSpace(value: backgroundPictureReference))
+                        {
+                                gameStyle = new Dictionary<string, string>
+                                {
+                                        ["BackgroundImage"] = backgroundPictureReference,
+                                        ["BackgroundSize"] = "cover",
+                                        ["BackgroundPosition"] = "center",
+                                        ["BackgroundRepeat"] = "no-repeat"
+                                };
+                        }
+
                         // The scoring rules come from the domain, so the screen counts exactly like the editor and the statistics.
                         UiNode gameNode = new()
                         {
@@ -77,6 +92,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                         ["PointsPerCorrect"] = DomainConstants.POINTS_PER_CORRECT_ITEM.ToString(provider: CultureInfo.InvariantCulture),
                                         ["WrongPenaltyPoints"] = DomainConstants.POINTS_PER_WRONG_ITEM.ToString(provider: CultureInfo.InvariantCulture)
                                 },
+                                Style = gameStyle,
                                 Data = new SortingGameData { Targets = targets, Items = items },
                                 Events = new Dictionary<string, IReadOnlyList<UiAction>>
                                 {

@@ -6,6 +6,7 @@ using ScreenServer.Application.CommandHandlers.Kiosk;
 using ScreenServer.Application.Common;
 using ScreenServer.Application.Options;
 using ScreenServer.Application.Services;
+using ScreenServer.Domain.Entities;
 using ScreenServer.Infrastructure.Highscore;
 using ScreenServer.Tests.TestDoubles;
 using MsOptions = Microsoft.Extensions.Options.Options;
@@ -28,6 +29,7 @@ public sealed class SubmitScoreItemThrowsTests
                         highscoreClient: client,
                         leaderboardService: new LeaderboardQueryService(highscoreClient: client),
                         connectivityState: connectivityState,
+                        packageStore: new StubLocalPackageStore(),
                         nameSanitizer: new PlayerNameSanitizer(options: options),
                         options: options);
 
@@ -70,6 +72,7 @@ public sealed class SubmitScoreItemThrowsTests
                         highscoreClient: client,
                         leaderboardService: new LeaderboardQueryService(highscoreClient: client),
                         connectivityState: connectivityState,
+                        packageStore: new StubLocalPackageStore(),
                         nameSanitizer: new PlayerNameSanitizer(options: options),
                         options: options);
 
@@ -88,5 +91,60 @@ public sealed class SubmitScoreItemThrowsTests
                 Assert.Null(client.LastRecordedRequest.Name);
                 Assert.NotNull(client.LastQueryRequest);
                 Assert.Equal(expected: 5, actual: client.LastQueryRequest!.PageSize);
+        }
+
+        /// <summary>
+        /// Ensures <see cref="SubmitScoreCommandHandler"/> falls back to the active package's <c>initialState</c>
+        /// for <c>gameId</c> when omitted from the incoming payload.
+        /// </summary>
+        [Fact]
+        public async Task HandleAsync_ResolvesGameIdFromActivePackageInitialState_WhenOmittedFromPayloadAsync()
+        {
+                Guid publishedGameId = Guid.CreateVersion7();
+                string implementationJson = $$"""
+                        {
+                                "initialState": {
+                                        "gameId": "{{publishedGameId}}",
+                                        "rollingWindowHours": 3,
+                                        "topN": 10
+                                }
+                        }
+                        """;
+
+                ActivePackageSnapshot snapshot = new(
+                        Package: new ScreenBundlePackage(
+                                TemplateId: null,
+                                TemplateSchemaJson: null,
+                                ImplementationJson: implementationJson,
+                                Assets: [],
+                                BundleChecksum: "checksum",
+                                SequenceVersion: 1),
+                        ResolvedImplementationJson: implementationJson,
+                        ResolvedTemplateSchemaJson: null);
+
+                var options = MsOptions.Create(options: new ScreenServerOptions());
+                CapturingHighscoreServiceClient client = new();
+                HubConnectivityState connectivityState = new(options: options, timeProvider: TimeProvider.System);
+                SubmitScoreCommandHandler handler = new(
+                        highscoreClient: client,
+                        leaderboardService: new LeaderboardQueryService(highscoreClient: client),
+                        connectivityState: connectivityState,
+                        packageStore: new StubLocalPackageStore(currentPackage: snapshot),
+                        nameSanitizer: new PlayerNameSanitizer(options: options),
+                        options: options);
+
+                Dictionary<string, object?> payload = new(comparer: StringComparer.Ordinal)
+                {
+                        ["playerName"] = "Freja",
+                        ["playerAge"] = 10,
+                        ["score"] = 120
+                };
+
+                await handler.HandleAsync(payload: payload, cancellationToken: CancellationToken.None);
+
+                Assert.NotNull(client.LastRecordedRequest);
+                Assert.Equal(expected: publishedGameId, actual: client.LastRecordedRequest!.GameId);
+                Assert.NotNull(client.LastQueryRequest);
+                Assert.Equal(expected: publishedGameId, actual: client.LastQueryRequest!.GameId);
         }
 }

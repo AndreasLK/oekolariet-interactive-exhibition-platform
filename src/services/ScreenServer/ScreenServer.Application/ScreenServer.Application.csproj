@@ -8,6 +8,10 @@
         </PropertyGroup>
 
         <ItemGroup>
+                <EmbeddedResource Include="Resources\approved-names.txt" />
+        </ItemGroup>
+
+        <ItemGroup>
                 <ProjectReference Include="..\ScreenServer.Domain\ScreenServer.Domain.csproj" />
                 <ProjectReference Include="..\ScreenServer.Facade\ScreenServer.Facade.csproj" />
                 <ProjectReference Include="..\..\HighscoreService\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />

@@ -58,7 +58,8 @@ namespace EditorService.Infrastructure.Queries.Games
                                 Id = game.Id,
                                 Title = game.Title,
                                 Type = game.Type.ToString(),
-                                Status = game.Status.ToString()
+                                Status = game.Status.ToString(),
+                                PublishedAt = game.PublishedAt
                         };
                 }
         }

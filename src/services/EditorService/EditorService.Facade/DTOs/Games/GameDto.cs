@@ -20,5 +20,8 @@ namespace EditorService.Facade.DTOs.Games
 
                 /// <summary>Gets the status of the game, e.g. "Draft".</summary>
                 public required string Status { get; init; }
+
+                /// <summary>Gets when the game was last published, or <see langword="null"/> if never published.</summary>
+                public DateTimeOffset? PublishedAt { get; init; }
         }
 }

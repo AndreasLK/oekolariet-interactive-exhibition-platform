@@ -1,6 +1,20 @@
-@* The game's status as a small pill: "Udgivet" (green) or "Kladde" (grey).
-   Used in the game list and in the editor, so the word and the color are the same everywhere. *@
-<Pill Text="@this.StatusText" Variant="@this.StatusVariant" />
+@* The game's status as pill(s): "Udgivet" (green), "Udgivet" + "Kladde" (amber) when edited after publish,
+   or "Kladde" (grey) for an unpublished draft. Used across list, statistics, and editor. *@
+@if (this.IsPublished)
+{
+    <Pill Text="Udgivet" Variant="Pill.PillVariant.Success" />
+}
+else if (this.HasUnpublishedChanges)
+{
+    <Row Gap="0.375rem" VerticalAlignment="VerticalAlignment.Center">
+        <Pill Text="Udgivet" Variant="Pill.PillVariant.Success" />
+        <Pill Text="Kladde" Variant="Pill.PillVariant.Warning" />
+    </Row>
+}
+else
+{
+    <Pill Text="Kladde" Variant="Pill.PillVariant.Neutral" />
+}
 
 @code {
     // The status EditorService.Api sends for a published game.
@@ -10,33 +24,11 @@
     [Parameter, EditorRequired]
     public string Status { get; set; } = string.Empty;
 
+    /// <summary>When the game was last published, or null if it has never been published.</summary>
+    [Parameter]
+    public DateTimeOffset? PublishedAt { get; set; }
+
     private bool IsPublished => this.Status == PUBLISHED;
 
-    // The same word as the "Udgiv spil" button.
-    private string StatusText
-    {
-        get
-        {
-            if (this.IsPublished)
-            {
-                return "Udgivet";
-            }
-
-            return "Kladde";
-        }
-    }
-
-    // Green for a published game, neutral for a draft.
-    private Pill.PillVariant StatusVariant
-    {
-        get
-        {
-            if (this.IsPublished)
-            {
-                return Pill.PillVariant.Success;
-            }
-
-            return Pill.PillVariant.Neutral;
-        }
-    }
+    private bool HasUnpublishedChanges => !this.IsPublished && this.PublishedAt is not null;
 }

@@ -29,6 +29,9 @@ namespace EditorService.Domain.Entities
 
                 /// <summary>Gets the shape of the screen the game is made for. New games are 16:9.</summary>
                 public ScreenFormat ScreenFormat { get; private set; } = ScreenFormat.Landscape16x9;
+
+                /// <summary>Gets the optional ContentService image ID used as the game's background image.</summary>
+                public Guid? BackgroundImageId { get; private set; }
                 public DateTimeOffset? PublishedAt { get; private set; }
                 public EditLockEntity? EditLock { get; private set; }
 
@@ -89,7 +92,6 @@ namespace EditorService.Domain.Entities
                 {
                         EditLockEntity editLock = this.EnsureLockHeld(lockToken: lockToken, now: now);
                         editLock.Renew(now: now);
-                        this.RenewConcurrencyStamp();
                 }
 
                 /// <summary>
@@ -155,6 +157,27 @@ namespace EditorService.Domain.Entities
                         }
 
                         this.ScreenFormat = screenFormat;
+                        this.MarkEdited(actorId: actorId, now: now);
+                }
+
+                /// <summary>
+                /// Sets or clears the optional background image displayed behind the game playfield.
+                /// </summary>
+                /// <param name="backgroundImageId">ContentService image ID, or <c>null</c> to remove the background image.</param>
+                /// <param name="lockToken">The token of the lock held by the caller.</param>
+                /// <param name="actorId">The identifier of the actor making the change.</param>
+                /// <param name="now">The current UTC time.</param>
+                /// <exception cref="DomainValidationException">Thrown when <paramref name="backgroundImageId"/> is <see cref="Guid.Empty"/>.</exception>
+                public void ChangeBackgroundImage(Guid? backgroundImageId, Guid lockToken, string actorId, DateTimeOffset now)
+                {
+                        this.EnsureLockHeld(lockToken: lockToken, now: now);
+
+                        if (backgroundImageId.HasValue)
+                        {
+                                ValidateReference(id: backgroundImageId.Value, fieldName: "Background image ID");
+                        }
+
+                        this.BackgroundImageId = backgroundImageId;
                         this.MarkEdited(actorId: actorId, now: now);
                 }
 

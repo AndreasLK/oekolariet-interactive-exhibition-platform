@@ -24,7 +24,7 @@ namespace EditorService.Api.Mapper
                 /// <returns>The response.</returns>
                 public static GameResponse ToResponse(GameDto dto)
                 {
-                        return new GameResponse(Id: dto.Id, Title: dto.Title, Type: dto.Type, Status: dto.Status);
+                        return new GameResponse(Id: dto.Id, Title: dto.Title, Type: dto.Type, Status: dto.Status, PublishedAt: dto.PublishedAt);
                 }
 
                 /// <summary>Turns a rename request into a command.</summary>
@@ -43,6 +43,12 @@ namespace EditorService.Api.Mapper
                 public static ChangeScreenFormatCommand ToCommand(ChangeScreenFormatRequest request, Guid gameId, Guid lockToken, string actorId)
                 {
                         return new ChangeScreenFormatCommand(GameId: gameId, LockToken: lockToken, ScreenFormat: request.ScreenFormat, ActorId: actorId);
+                }
+
+                /// <summary>Turns a background image request into a command.</summary>
+                public static ChangeBackgroundImageCommand ToCommand(ChangeBackgroundImageRequest request, Guid gameId, Guid lockToken, string actorId)
+                {
+                        return new ChangeBackgroundImageCommand(GameId: gameId, LockToken: lockToken, BackgroundImageId: request.BackgroundImageId, ActorId: actorId);
                 }
 
                 /// <summary>

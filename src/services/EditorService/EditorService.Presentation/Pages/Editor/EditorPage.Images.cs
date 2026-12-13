@@ -15,6 +15,9 @@ namespace EditorService.Presentation.Pages.Editor
                 // The category or item that gets the image from the gallery or the upload box. Null when neither is open.
                 private Guid? _imageTargetId;
 
+                // True when the open gallery or upload modal should assign the chosen image as the game's background image.
+                private bool _isBackgroundImageTarget;
+
                 // Is ContentService's gallery open?
                 private bool _isGalleryOpen;
 
@@ -39,6 +42,7 @@ namespace EditorService.Presentation.Pages.Editor
                 /// <summary>"Flere billeder…": remember who gets the image, then open the gallery.</summary>
                 private void OpenGallery(Guid targetId)
                 {
+                        this._isBackgroundImageTarget = false;
                         this._imageTargetId = targetId;
                         this._isGalleryOpen = true;
                 }
@@ -46,7 +50,36 @@ namespace EditorService.Presentation.Pages.Editor
                 /// <summary>"Fra din computer…": remember who gets the image, then open the upload box.</summary>
                 private void OpenUpload(Guid targetId)
                 {
+                        this._isBackgroundImageTarget = false;
                         this._imageTargetId = targetId;
+                        this._isUploadOpen = true;
+                }
+
+                /// <summary>A quick choice was clicked for the game's background image: save it right away.</summary>
+                private async Task HandleBackgroundImageChosenAsync(Guid imageId)
+                {
+                        await this.SetBackgroundImageAsync(imageId: imageId);
+                }
+
+                /// <summary>"Fjern billede" on the background image: clears the game's background image.</summary>
+                private async Task HandleBackgroundImageRemovedAsync()
+                {
+                        await this.SetBackgroundImageAsync(imageId: null);
+                }
+
+                /// <summary>Opens the ContentService gallery targeting the game's background image.</summary>
+                private void OpenBackgroundGallery()
+                {
+                        this._imageTargetId = null;
+                        this._isBackgroundImageTarget = true;
+                        this._isGalleryOpen = true;
+                }
+
+                /// <summary>Opens the ContentService upload modal targeting the game's background image.</summary>
+                private void OpenBackgroundUpload()
+                {
+                        this._imageTargetId = null;
+                        this._isBackgroundImageTarget = true;
                         this._isUploadOpen = true;
                 }
 
@@ -86,9 +119,16 @@ namespace EditorService.Presentation.Pages.Editor
                         await this.SaveImageOnTargetAsync(imageId: uploaded[0].Id);
                 }
 
-                /// <summary>Saves the image on the category or item that was remembered when the box was opened.</summary>
+                /// <summary>Saves the image on the category, item, or game background that was remembered when the box was opened.</summary>
                 private async Task SaveImageOnTargetAsync(Guid imageId)
                 {
+                        if (this._isBackgroundImageTarget)
+                        {
+                                this._isBackgroundImageTarget = false;
+                                await this.SetBackgroundImageAsync(imageId: imageId);
+                                return;
+                        }
+
                         if (this._imageTargetId is not Guid targetId)
                         {
                                 return;
@@ -96,6 +136,13 @@ namespace EditorService.Presentation.Pages.Editor
 
                         this._imageTargetId = null;
                         await this.SetImageAsync(targetId: targetId, imageId: imageId);
+                }
+
+                /// <summary>Saves or clears the game's background image through the Editor API.</summary>
+                private async Task SetBackgroundImageAsync(Guid? imageId)
+                {
+                        await this.RunChangeAsync(change: lockToken =>
+                                this.Api.ChangeBackgroundImageAsync(gameId: this.GameId, lockToken: lockToken, backgroundImageId: imageId));
                 }
 
                 /// <summary>Finds out if the id is a category or an item, and saves the image on it.</summary>

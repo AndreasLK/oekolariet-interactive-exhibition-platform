@@ -44,7 +44,7 @@ namespace EditorService.Presentation.Pages.Games
                 private IReadOnlyList<GameResponse> FilteredGames => this._filter switch
                 {
                         GameFilter.Drafts => this._games.Where(predicate: game => game.Status != PUBLISHED_STATUS).ToList(),
-                        GameFilter.Published => this._games.Where(predicate: game => game.Status == PUBLISHED_STATUS).ToList(),
+                        GameFilter.Published => this._games.Where(predicate: game => game.Status == PUBLISHED_STATUS || game.PublishedAt is not null).ToList(),
                         _ => this._games
                 };
 

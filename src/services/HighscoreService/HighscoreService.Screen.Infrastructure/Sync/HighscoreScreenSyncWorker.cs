@@ -6,6 +6,7 @@ using HighscoreService.Application.Interfaces;
 using HighscoreService.Application.Models;
 using HighscoreService.Application.Options;
 using HighscoreService.Domain.Entities;
+using HighscoreService.Facade.Dtos;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -352,7 +353,7 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                                 string sinceParam = afterSeq == 0 ? $"&sinceUtc={Uri.EscapeDataString(retentionStart.ToString("O"))}" : string.Empty;
                                 string url = $"{baseUrl}/api/v1/highscores/sync/delta?afterSequence={afterSeq}&batchSize={this._options.SyncBatchSize}{gameParam}{sinceParam}";
 
-                                List<HighscoreResult>? deltas = await client.GetFromJsonAsync<List<HighscoreResult>>(url, cancellationToken);
+                                List<HighscoreDto>? deltas = await client.GetFromJsonAsync<List<HighscoreDto>>(requestUri: url, cancellationToken: cancellationToken);
                                 if (deltas is null || deltas.Count == 0)
                                 {
                                         return;
@@ -372,22 +373,27 @@ namespace HighscoreService.Screen.Infrastructure.Sync
                         }
                 }
 
-                private static HighscoreEntity ToEntity(HighscoreResult result)
+                private static HighscoreEntity ToEntity(HighscoreDto dto)
                 {
-                        HighscoreEntity entity = HighscoreEntity.Create(
-                                id: result.Id,
-                                name: result.Name,
-                                age: result.Age,
-                                score: result.Score,
-                                senderMacAddress: result.SenderMacAddress,
-                                gameId: result.GameId,
-                                playedAtUtc: result.PlayedAtUtc,
-                                isTimedOut: result.IsTimedOut,
-                                rankingAtTimeOfScoring: result.RankingAtTimeOfScoring);
+                        IReadOnlyList<HighscoreItemThrow>? itemThrows = dto.ItemThrows is { Count: > 0 }
+                                ? [.. dto.ItemThrows.Select(selector: item => HighscoreItemThrow.Create(itemId: item.ItemId, correct: item.Correct, wrong: item.Wrong))]
+                                : null;
 
-                        if (result.IsDeleted && result.DeletedAtUtc.HasValue)
+                        HighscoreEntity entity = HighscoreEntity.Create(
+                                id: dto.Id,
+                                name: dto.Name,
+                                age: dto.Age,
+                                score: dto.Score,
+                                senderMacAddress: dto.SenderMacAddress,
+                                gameId: dto.GameId,
+                                playedAtUtc: dto.PlayedAtUtc,
+                                isTimedOut: dto.IsTimedOut,
+                                rankingAtTimeOfScoring: dto.RankingAtTimeOfScoring,
+                                itemThrows: itemThrows);
+
+                        if (dto.IsDeleted && dto.DeletedAtUtc.HasValue)
                         {
-                                entity.MarkDeleted(result.DeletedAtUtc.Value);
+                                entity.MarkDeleted(dto.DeletedAtUtc.Value);
                         }
 
                         return entity;
