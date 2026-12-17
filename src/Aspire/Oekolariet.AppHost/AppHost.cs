@@ -10,7 +10,15 @@ var builder = DistributedApplication.CreateBuilder(args);
 var screenManagerDbPassword = builder.AddParameter("screenmanager-db-password", secret: true);
 var highscoreDbPassword = builder.AddParameter("highscore-db-password", secret: true);
 
-var auth = builder.AddDotnetProject("authservice", "../../services/AuthService/AuthService.API/AuthService.API.csproj");
+// Shared JWT signing key: AuthService signs tokens with it, and the editor validates them with the same key.
+var jwtSigningKey = builder.AddParameter("jwt-signing-key", secret: true);
+
+// "http" profile only: behind the local gateway, like in Docker. Without an https address there is no https redirect.
+// AutoMigrate creates auth.db's tables the first time, like in Docker.
+var auth = builder.AddDotnetProject("authservice", "../../services/AuthService/AuthService.API/AuthService.API.csproj",
+                configure: options => options.LaunchProfileName = "http")
+        .WithEnvironment("Jwt__SigningKey", jwtSigningKey)
+        .WithEnvironment("Database__AutoMigrate", "true");
 
 // ContentService uses LocalDB. AutoMigrateOnStartup creates the database the first time.
 var content = builder.AddDotnetProject("contentservice", "../../services/ContentService/ContentService.Api/ContentService.Api.csproj")
@@ -27,14 +35,30 @@ var highscore = builder.AddDotnetProject("highscore", "../../services/HighscoreS
         .WithEnvironment("ConnectionStrings__HighscoreDatabase",
                 ReferenceExpression.Create($"Server=localhost,1434;Database=OekolarietHighscores;User Id=sa;Password={highscoreDbPassword};TrustServerCertificate=True"));
 
-builder.AddDotnetProject("editor", "../../services/EditorService/EditorService.Api/EditorService.Api.csproj")
+// "http" profile only: behind the local gateway, like in Docker. Without an https address there is no https redirect.
+// AutoMigrate brings the local editor database up to date with the newest migrations on startup.
+var editor = builder.AddDotnetProject("editor", "../../services/EditorService/EditorService.Api/EditorService.Api.csproj",
+                configure: options => options.LaunchProfileName = "http")
+        .WithEnvironment("Jwt__SigningKey", jwtSigningKey)
+        .WithEnvironment("Database__AutoMigrate", "true")
         .WithReference(auth)
         .WithReference(content)
         .WithReference(screenManager)
         .WithReference(highscore);
 
-// The editor's web page (Blazor). It reads the Api address from its own wwwroot/appsettings.json.
-builder.AddDotnetProject("editor-ui", "../../services/EditorService/EditorService.Presentation/EditorService.Presentation.csproj");
+// Local gateway: does what local-gateway.conf (nginx) does in Docker and on the servers.
+// Login and the editor share one address, so the auth cookie and /api/auth work like in production.
+// Only used when running the AppHost locally; staging and production are not affected.
+builder.AddYarp("gateway")
+        .WithHostPort(5190)
+        .WithConfiguration(yarp =>
+        {
+                yarp.AddRoute("/api/auth/{**catch-all}", auth);
+                yarp.AddRoute("/api/accounts/{**catch-all}", auth);
+                yarp.AddRoute("{**catch-all}", editor);
+        })
+        .WithReference(auth)
+        .WithReference(editor);
 
 builder.AddDotnetProject("screenserver", "../../services/ScreenServer/ScreenServer.Api/ScreenServer.Api.csproj")
         .WithReference(screenManager);

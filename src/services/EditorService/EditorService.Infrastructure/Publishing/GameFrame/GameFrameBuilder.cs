@@ -3,6 +3,7 @@ using EditorService.Domain.Common;
 using EditorService.Domain.Entities;
 using EditorService.Domain.Enums;
 using EditorService.Infrastructure.Publishing.GameFrame.Interfaces;
+using EditorService.Infrastructure.Publishing.GameFrame.Mascot;
 using EditorService.Infrastructure.Publishing.ScreenDocuments;
 using EditorService.Infrastructure.Publishing.ScreenDocuments.Factories;
 using System.Collections.Generic;
@@ -168,16 +169,17 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                 }
 
                 /// <summary>
-                /// View 1 (start and post-game screen): displays the game title, Top 10 leaderboard of the last 3 hours,
-                /// best age group badge, and "Start spil".
-                /// </summary>
-                /// <remarks>
-                /// Immediately after a round finishes, the kiosk navigates back here while <c>playerName</c>, <c>playerRank</c>,
-                /// and <c>score</c> are still in state: <c>ALKsPersonalUI</c>'s <c>Leaderboard</c> highlights the just-finished
-                /// player's row in green (<see cref="GameFrameTheme.BUTTON"/> via <c>AccentColor</c>), or appends a separator
-                /// (<c>...</c>) and an 11th highlighted row with their actual rank (<c>#123</c>), name, and score when ranked
-                /// outside the Top 10. Clicking "Start spil" runs <c>resetSession</c> first so the next visitor starts stateless.
-                /// </remarks>
+		/// View 1 (start and post-game screen): displays the game title, Top 10 leaderboard of the last 3 hours,
+		/// and "Start spil" on the left, with Otto Odder and his speech bubble on the right.
+		/// </summary>
+		/// <remarks>
+		/// Immediately after a round finishes, the kiosk navigates back here while <c>playerName</c>, <c>playerRank</c>,
+		/// and <c>score</c> are still in state: <c>ALKsPersonalUI</c>'s <c>Leaderboard</c> highlights the just-finished
+		/// player's row in green (<see cref="GameFrameTheme.BUTTON"/> via <c>AccentColor</c>), or appends a separator
+		/// (<c>...</c>) and an 11th highlighted row with their actual rank (<c>#123</c>), name, and score when ranked
+		/// outside the Top 10. Clicking "Start spil" runs <c>resetSession</c> first so the next visitor starts stateless.
+		/// Otto's speech bubble shares the best age group when stats exist (see <see cref="BuildOttoMascot"/>).
+		/// </remarks>
                 private UiNode BuildHighscoreView(GameEntity game)
                 {
                         // When idle or on first load, playerName is empty and playerRank is null, so no row is highlighted and no 11th row is shown.
@@ -200,9 +202,6 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 Style = GameFrameStyles.LEADERBOARD
                         };
 
-                        // FetchStats leaves bestAgeGroup empty when offline or without data, so the badge hides itself.
-                        UiCondition hasBestAgeGroup = new() { Key = GameFrameStateKeys.BEST_AGE_GROUP, Operator = "isNotEmpty" };
-
                         // Reset session before entering player setup so any previous player's name, age, score, and rank are wiped clean.
                         UiNode startButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.START_GAME,
@@ -213,14 +212,61 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                                 ],
                                 style: GameFrameStyles.BUTTON);
 
-                        return UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.SCREEN, children:
+                        UiNode highscoreContent = UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.HIGHSCORE_CONTENT, children:
                         [
                                 UiNodeFactory.Text(text: game.Title, style: GameFrameStyles.TITLE),
                                 UiNodeFactory.Text(text: GameFrameTexts.HIGHSCORE_HEADING, style: GameFrameStyles.BODY),
                                 leaderboard,
-                                UiNodeFactory.Text(text: GameFrameTexts.BEST_AGE_GROUP, style: GameFrameStyles.BADGE, visibleWhen: hasBestAgeGroup),
                                 startButton
                         ]);
+
+                        // Otto sits to the right of the leaderboard; Row wraps him below it on narrow (portrait) screens.
+                        return UiNodeFactory.Row(gap: GameFrameStyles.MASCOT_GAP, style: GameFrameStyles.SCREEN, children:
+                        [
+                                highscoreContent,
+                                this.BuildOttoMascot()
+                        ]);
+                }
+
+                /// <summary>
+		/// Otto Odder on the right side of the start screen: a speech bubble above the waving mascot.
+		/// The bubble shares the best age group when stats exist, otherwise it shows a general greeting.
+		/// Otto is hidden on the post-game screen (when <c>playerRank</c> is set).
+		/// </summary>
+		private UiNode BuildOttoMascot()
+                {
+                        UiCondition hasBestAgeGroup = new() { Key = GameFrameStateKeys.BEST_AGE_GROUP, Operator = "isNotEmpty" };
+                        UiCondition noBestAgeGroup = new() { Key = GameFrameStateKeys.BEST_AGE_GROUP, Operator = "isEmpty" };
+
+                        UiNode speechBubble = new()
+                        {
+                                Type = "Box",
+                                Style = GameFrameStyles.SPEECH_BUBBLE,
+                                Children =
+                                [
+                                        UiNodeFactory.Text(text: GameFrameTexts.OTTO_BEST_AGE_GROUP, style: GameFrameStyles.SPEECH_TEXT, visibleWhen: hasBestAgeGroup),
+                                        UiNodeFactory.Text(text: GameFrameTexts.OTTO_GREETING, style: GameFrameStyles.SPEECH_TEXT, visibleWhen: noBestAgeGroup)
+                                ]
+                        };
+
+                        UiNode otto = new()
+                        {
+                                Type = "Image",
+                                Props = new Dictionary<string, string>
+                                {
+                                        ["Source"] = OttoMascotImages.Waving,
+                                        ["Alt"] = GameFrameTexts.OTTO_ALT
+                                },
+                                Style = GameFrameStyles.OTTO_IMAGE
+                        };
+
+                        // Waving Otto belongs to the start screen only: right after a round, playerRank is set and he steps aside.
+                        // The end screen gets its own happy/sad Otto later.
+                        UiCondition isStartScreen = new() { Key = GameFrameStateKeys.PLAYER_RANK, Operator = "isEmpty" };
+
+                        UiNode mascot = UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.MASCOT, children: [speechBubble, otto]);
+
+                        return mascot with { VisibleWhen = isStartScreen };
                 }
 
                 /// <summary>
@@ -274,7 +320,7 @@ namespace EditorService.Infrastructure.Publishing.GameFrame
                         UiNode startButton = UiNodeFactory.Button(
                                 text: GameFrameTexts.START,
                                 onClick: this.BuildStartGame(),
-                                style: GameFrameStyles.BUTTON,
+                                style: GameFrameStyles.START_BUTTON,
                                 disabledWhen: ageMissing);
 
                         return UiNodeFactory.Column(gap: GameFrameStyles.VIEW_GAP, style: GameFrameStyles.SCREEN, children:
