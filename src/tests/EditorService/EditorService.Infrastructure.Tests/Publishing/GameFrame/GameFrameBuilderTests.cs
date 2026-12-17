@@ -142,10 +142,10 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
                 }
 
                 /// <summary>
-		/// Verifies the Highscore view shows Otto Odder as an embedded GIF with a speech bubble,
-		/// so the mascot works offline, and that he is only visible on the start screen (before a round sets playerRank).
-		/// </summary>
-		[Fact]
+                /// Verifies the Highscore view shows Otto Odder via a local static mascot route (not an inline base64
+                /// data URI rejected by ContentService) with a speech bubble, and that he is only visible on the start screen.
+                /// </summary>
+                [Fact]
                 public void BuildDocument_SortingGame_HighscoreViewShowsOttoOnStartScreen()
                 {
                         // Arrange
@@ -157,7 +157,8 @@ namespace EditorService.Infrastructure.Tests.Publishing.GameFrame
 
                         // Assert
                         UiNode otto = Assert.Single(collection: nodes, predicate: node => node.Type == "Image");
-                        Assert.StartsWith(expectedStartString: "data:image/gif;base64,", actualString: otto.Props!["Source"]);
+                        Assert.Equal(expected: "/mascot/otto_waving.gif", actual: otto.Props!["Source"]);
+                        Assert.DoesNotContain(expectedSubstring: ";base64,", actualString: otto.Props!["Source"], comparisonType: StringComparison.OrdinalIgnoreCase);
 
                         Assert.Contains(collection: nodes, filter: node => node.Text == GameFrameTexts.OTTO_BEST_AGE_GROUP);
                         Assert.Contains(collection: nodes, filter: node => node.Text == GameFrameTexts.OTTO_GREETING);
