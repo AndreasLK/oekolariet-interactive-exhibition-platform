@@ -17,7 +17,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${SQL_SA_PASSWORD:-Oekolariet_Dev123!}"
+      MSSQL_SA_PASSWORD: "${SQL_SA_PASSWORD:?SQL_SA_PASSWORD must be configured}"
     ports:
       - "${SQL_NODE_1_PORT:-14331}:1433"
     healthcheck:
@@ -31,7 +31,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${SQL_SA_PASSWORD:-Oekolariet_Dev123!}"
+      MSSQL_SA_PASSWORD: "${SQL_SA_PASSWORD:?SQL_SA_PASSWORD must be configured}"
     ports:
       - "${SQL_NODE_2_PORT:-14332}:1433"
     healthcheck:
@@ -51,11 +51,11 @@ services:
       redis:
         condition: service_started
     environment:
-      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
       ASPNETCORE_URLS: "http://+:8080"
       DAPR_HTTP_PORT: "3500"
       Database__AutoMigrateOnStartup: "true"
-      ConnectionStrings__ContentDatabase: "Server=sql-node-1,1433;Database=OekolarietContentNode1;User Id=sa;Password=${SQL_SA_PASSWORD:-Oekolariet_Dev123!};TrustServerCertificate=True"
+      ConnectionStrings__ContentDatabase: "Server=sql-node-1,1433;Database=OekolarietContentNode1;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
       ContentStorage__StorageNodeId: "${NODE_1_STORAGE_ID:-node-1}"
       ContentStorage__PublicBaseUrl: "${NODE_1_PUBLIC_BASE_URL:-http://localhost:5101}"
       ContentStorage__PoolRequestTimeoutSeconds: "${POOL_REQUEST_TIMEOUT_SECONDS:-5}"
@@ -102,11 +102,11 @@ services:
       redis:
         condition: service_started
     environment:
-      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
       ASPNETCORE_URLS: "http://+:8080"
       DAPR_HTTP_PORT: "3500"
       Database__AutoMigrateOnStartup: "true"
-      ConnectionStrings__ContentDatabase: "Server=sql-node-2,1433;Database=OekolarietContentNode2;User Id=sa;Password=${SQL_SA_PASSWORD:-Oekolariet_Dev123!};TrustServerCertificate=True"
+      ConnectionStrings__ContentDatabase: "Server=sql-node-2,1433;Database=OekolarietContentNode2;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
       ContentStorage__StorageNodeId: "${NODE_2_STORAGE_ID:-node-2}"
       ContentStorage__PublicBaseUrl: "${NODE_2_PUBLIC_BASE_URL:-http://localhost:5102}"
       ContentStorage__PoolRequestTimeoutSeconds: "${POOL_REQUEST_TIMEOUT_SECONDS:-5}"

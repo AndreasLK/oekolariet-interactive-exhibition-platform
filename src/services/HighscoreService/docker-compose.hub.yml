@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${HIGHSCORE_DB_PASSWORD:-Oekolariet!2026}
+      MSSQL_SA_PASSWORD: ${HIGHSCORE_DB_PASSWORD:?HIGHSCORE_DB_PASSWORD must be configured}
     ports:
       - "1434:1433"
     volumes:
@@ -25,6 +25,7 @@ services:
     container_name: highscore-hub-api
     restart: unless-stopped
     environment:
+      InternalServiceAuth__EditorServiceApiKey: ${HIGHSCORE_INTERNAL_API_KEY:-}
       APP_DLL: hub/HighscoreService.Hub.Api.dll
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8080
@@ -33,7 +34,7 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set}
       ScreenManagerClient__BaseAddress: ${SCREEN_MANAGER_BASE_URL:-http://screenmanagerservice:8080}
       ScreenManagerClient__InternalApiKey: ${SCREEN_MANAGER_INTERNAL_API_KEY:-}
-      ConnectionStrings__HighscoreDatabase: "Server=highscore-db,1433;Database=OekolarietHighscores;User Id=sa;Password=${HIGHSCORE_DB_PASSWORD:-Oekolariet!2026};TrustServerCertificate=True;"
+      ConnectionStrings__HighscoreDatabase: "Server=highscore-db,1433;Database=OekolarietHighscores;User Id=sa;Password=${HIGHSCORE_DB_PASSWORD};TrustServerCertificate=True;"
     ports:
       - "5280:8080"
     depends_on:
