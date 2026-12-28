@@ -60,6 +60,17 @@ builder.AddYarp("gateway")
         .WithReference(auth)
         .WithReference(editor);
 
+// Highscore ved skærmen: gemmer scores lokalt og synkroniserer med hub'en.
+var highscoreScreen = builder.AddDotnetProject("highscore-screen", "../../services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj")
+        .WithEnvironment("ScreenSync__NodeId", "oekolariet-screen-01")
+        .WithEnvironment("ScreenSync__CentralHubBaseUrl", "http://localhost:61692")
+        .WithEnvironment("ScreenSync__AdvertisedBaseUrl", "http://localhost:61690")
+        .WithEnvironment("ScreenSync__ApiPort", "61690")
+        .WithEnvironment("ScreenSync__EnableUdpDiscovery", "false")
+        .WithEnvironment("ScreenSync__IdentityFilePath",
+                Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "../../services/ScreenServer/ScreenServer.Api/data/screen-manager-identity.json")))
+        .WithReference(highscore);
+
 builder.AddDotnetProject("screenserver", "../../services/ScreenServer/ScreenServer.Api/ScreenServer.Api.csproj")
         .WithReference(screenManager);
 

@@ -1,6 +1,7 @@
 using EditorService.Sdk.Clients;
 using EditorService.Sdk.EditLocks.Responses;
 using EditorService.Sdk.Errors;
+using Microsoft.JSInterop;
 
 namespace EditorService.Presentation.Services
 {
@@ -10,7 +11,8 @@ namespace EditorService.Presentation.Services
         /// </summary>
         public sealed class EditLockKeeper : IAsyncDisposable
         {
-                private const string DEVICE_NAME = "Editor (browser)";
+                private const string DEVICE_NAME_PREFIX = "Editor (browser)";
+                private const string DEVICE_ID_KEY = "editor-device-id";
                 private const string INACTIVE_MESSAGE = "Du har ikke rørt noget i 15 minutter, så spillet er låst op for andre.";
                 private const int STATUS_CONFLICT = 409;
                 private const int STATUS_LOCKED = 423;
@@ -35,16 +37,19 @@ namespace EditorService.Presentation.Services
                 private DateTimeOffset _lastActivityAt;
                 private DateTimeOffset _lastRenewedAt;
                 private bool _isDisposed;
+                private readonly IJSRuntime _js;
 
                 /// <summary>
                 /// Initializes a new instance of the <see cref="EditLockKeeper"/> class.
                 /// </summary>
                 /// <param name="api">Calls EditorService.Api.</param>
                 /// <param name="timeProvider">Gives the current time. A fake one can be used in tests.</param>
-                public EditLockKeeper(EditorApiClient api, TimeProvider timeProvider)
+                /// <param name="js">Reads and writes the device ID in local storage.</param>
+                public EditLockKeeper(EditorApiClient api, TimeProvider timeProvider, IJSRuntime js)
                 {
                         this._api = api;
                         this._timeProvider = timeProvider;
+                        this._js = js;
                 }
 
                 /// <summary>Gets the lock token, or <see langword="null"/> when no lock is held.</summary>
@@ -58,13 +63,30 @@ namespace EditorService.Presentation.Services
                 /// <param name="cancellationToken">Stops the call if the page is closed.</param>
                 public async Task AcquireAsync(Guid gameId, CancellationToken cancellationToken = default)
                 {
-                        EditLockResponse response = await this._api.AcquireLockAsync(gameId: gameId, deviceName: DEVICE_NAME, cancellationToken: cancellationToken);
+                        string deviceName = await this.GetDeviceNameAsync(cancellationToken: cancellationToken);
+                        EditLockResponse response = await this._api.AcquireLockAsync(gameId: gameId, deviceName: deviceName, cancellationToken: cancellationToken);
 
                         DateTimeOffset now = this._timeProvider.GetUtcNow();
                         this._gameId = gameId;
                         this.LockToken = response.LockToken;
                         this._lastActivityAt = now;
                         this._lastRenewedAt = now;
+                }
+
+                /// <summary>Gets this browser's own device name. Creates and saves an id the first time.</summary>
+                private async Task<string> GetDeviceNameAsync(CancellationToken cancellationToken)
+                {
+                        // 1. Has this browser been here before?
+                        string? deviceId = await this._js.InvokeAsync<string?>("localStorage.getItem", cancellationToken, DEVICE_ID_KEY);
+
+                        // 2. No: create a new id and save it in the browser.
+                        if (string.IsNullOrWhiteSpace(deviceId))
+                        {
+                                deviceId = Guid.NewGuid().ToString();
+                                await this._js.InvokeVoidAsync("localStorage.setItem", cancellationToken, DEVICE_ID_KEY, deviceId);
+                        }
+
+                        return $"{DEVICE_NAME_PREFIX} {deviceId}";
                 }
 
                 /// <summary>

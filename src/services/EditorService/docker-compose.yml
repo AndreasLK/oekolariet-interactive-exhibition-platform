@@ -34,7 +34,7 @@ services:
     container_name: editor-api
     environment:
       # Development, so Swagger is shown at /swagger.
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8080
       Database__AutoMigrate: "true"
       # "editor-db" is the service name above. Docker's network turns it into the database's address.

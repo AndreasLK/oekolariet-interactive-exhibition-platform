@@ -87,7 +87,7 @@ namespace EditorService.Presentation.Pages.Editor
                         catch (EditorApiException exception) when (exception.StatusCode == STATUS_LOCKED)
                         {
                                 // Someone else is editing. The message from the domain says who.
-                                this.SendAway(message: exception.Message);
+                                this.SendAway(message: "Spillet er åbent på en anden computer. Prøv igen senere.");
                         }
                         catch (EditorApiException exception) when (exception.StatusCode == STATUS_NOT_FOUND)
                         {
