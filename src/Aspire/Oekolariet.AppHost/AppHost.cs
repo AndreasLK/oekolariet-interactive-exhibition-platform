@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using CommunityToolkit.Aspire.Hosting.Dapr;
 using Aspire.Hosting.ApplicationModel;
 
 // Starts the Økolariet services on the developer's machine and shows them in the Aspire dashboard.
@@ -20,9 +22,40 @@ var auth = builder.AddDotnetProject("authservice", "../../services/AuthService/A
         .WithEnvironment("Jwt__SigningKey", jwtSigningKey)
         .WithEnvironment("Database__AutoMigrate", "true");
 
-// ContentService uses LocalDB. AutoMigrateOnStartup creates the database the first time.
+// Dapr files shared by both ContentService nodes. The local pubsub file points to Redis on localhost.
+var contentDaprResources = ImmutableHashSet.Create("../../services/ContentService/dapr/components-local");
+var contentDaprConfig = "../../services/ContentService/dapr/config.yaml";
+
+// ContentService node 1. Uses LocalDB, and is the node the editor talks to.
 var content = builder.AddDotnetProject("contentservice", "../../services/ContentService/ContentService.Api/ContentService.Api.csproj")
-        .WithEnvironment("Database__AutoMigrateOnStartup", "true");
+        .WithEnvironment("Database__AutoMigrateOnStartup", "true")
+        .WithEnvironment("ContentStorage__StorageNodeId", "node-1")
+        .WithEnvironment("ConnectionStrings__ContentDatabase",
+        @"Server=(localdb)\mssqllocaldb;Database=OekolarietContentService;Trusted_Connection=True;TrustServerCertificate=True")
+        .WithDaprSidecar(new DaprSidecarOptions
+        {
+                AppId = "contentservice-node-1",
+                ResourcesPaths = contentDaprResources,
+                Config = contentDaprConfig,
+                DaprMaxBodySize = "16Mi"
+        });
+
+// ContentService node 2. Same code, but with its own port and its own database.
+builder.AddDotnetProject("contentservice-node-2", "../../services/ContentService/ContentService.Api/ContentService.Api.csproj",
+                configure: options => options.ExcludeLaunchProfile = true)
+        .WithHttpEndpoint(port: 5102, name: "http")
+        .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
+        .WithEnvironment("Database__AutoMigrateOnStartup", "true")
+        .WithEnvironment("ContentStorage__StorageNodeId", "node-2")
+        .WithEnvironment("ConnectionStrings__ContentDatabase",
+                @"Server=(localdb)\mssqllocaldb;Database=OekolarietContentServiceNode2;Trusted_Connection=True;TrustServerCertificate=True")
+        .WithDaprSidecar(new DaprSidecarOptions
+        {
+                AppId = "contentservice-node-2",
+                ResourcesPaths = contentDaprResources,
+                Config = contentDaprConfig,
+                DaprMaxBodySize = "16Mi"
+        });
 
 // ScreenManager uses the screenmanager-db container (port 1435). AutoMigrate creates the tables.
 var screenManager = builder.AddDotnetProject("screenmanager", "../../services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerService.Api.csproj")

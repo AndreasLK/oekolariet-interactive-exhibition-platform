@@ -19,10 +19,12 @@ COPY ["src/services/ContentService/ContentService.Sdk/ContentService.Sdk.csproj"
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj", "src/services/ScreenManagerService/ScreenManagerService.Sdk/"]
 COPY ["src/services/HighscoreService/HighscoreService.Sdk/HighscoreService.Sdk.csproj", "src/services/HighscoreService/HighscoreService.Sdk/"]
 
+
 # Include shared authentication project dependencies.
 COPY ["src/services/AuthService/AuthService.Sdk/AuthService.Sdk.csproj", "src/services/AuthService/AuthService.Sdk/"]
 COPY ["src/services/AuthService/AuthService.Components/AuthService.Components.csproj", "src/services/AuthService/AuthService.Components/"]
 COPY ["src/services/AuthService/AuthService.AspNetCore/AuthService.AspNetCore.csproj", "src/services/AuthService/AuthService.AspNetCore/"]
+COPY ["src/Aspire/OekolarietServiceDefaults/", "src/Aspire/OekolarietServiceDefaults/"]
 
 RUN dotnet restore "src/services/EditorService/EditorService.Api/EditorService.Api.csproj"
 

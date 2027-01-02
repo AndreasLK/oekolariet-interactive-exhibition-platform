@@ -12,6 +12,7 @@ COPY src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub
 COPY src/services/HighscoreService/HighscoreService.Screen.Infrastructure/HighscoreService.Screen.Infrastructure.csproj src/services/HighscoreService/HighscoreService.Screen.Infrastructure/
 COPY src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj src/services/HighscoreService/HighscoreService.Screen.Api/
 COPY src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerService.Sdk.csproj src/services/ScreenManagerService/ScreenManagerService.Sdk/
+COPY ["src/Aspire/OekolarietServiceDefaults/", "src/Aspire/OekolarietServiceDefaults/"]
 RUN dotnet restore src/services/HighscoreService/HighscoreService.Hub.Api/HighscoreService.Hub.Api.csproj \
     && dotnet restore src/services/HighscoreService/HighscoreService.Screen.Api/HighscoreService.Screen.Api.csproj
 

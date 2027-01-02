@@ -6,6 +6,7 @@ using ContentService.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Dapr.Client;
 
 namespace ContentService.Infrastructure;
 
@@ -59,8 +60,10 @@ public static class DependencyInjection
                 services.AddScoped<IStorageQuotaMonitor, SqlServerStorageQuotaMonitor>();
                 services.AddSingleton<IImagePreviewGenerator, SkiaImagePreviewGenerator>();
 
-                // Register pooled HTTP client and Dapr peer-node/pub-sub clients for stateless cross-node pool calls.
-                services.AddHttpClient(name: DaprStorageNodeClient.DAPR_HTTP_CLIENT_NAME);
+                // DaprClient publishes events. The invoke client calls other nodes, with the app-id as host name.
+                services.AddSingleton(_ => new DaprClientBuilder().Build());
+                services.AddHttpClient(name: DaprPoolCoordinator.INVOKE_CLIENT_NAME)
+                        .AddHttpMessageHandler(() => new InvocationHandler());
                 services.AddSingleton<IStorageNodeClient, DaprStorageNodeClient>();
                 services.AddSingleton<IPoolCoordinator, DaprPoolCoordinator>();
 

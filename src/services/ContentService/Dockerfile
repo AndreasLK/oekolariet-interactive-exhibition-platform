@@ -8,6 +8,8 @@ COPY src/services/ContentService/ContentService.Facade/ContentService.Facade.csp
 COPY src/services/ContentService/ContentService.Infrastructure/ContentService.Infrastructure.csproj src/services/ContentService/ContentService.Infrastructure/
 COPY src/services/ContentService/ContentService.Sdk/ContentService.Sdk.csproj src/services/ContentService/ContentService.Sdk/
 COPY src/services/ContentService/ContentService.Api/ContentService.Api.csproj src/services/ContentService/ContentService.Api/
+COPY ["src/Aspire/OekolarietServiceDefaults/", "src/Aspire/OekolarietServiceDefaults/"]
+
 RUN dotnet restore src/services/ContentService/ContentService.Api/ContentService.Api.csproj
 
 # Copy source and publish the Release API artifact.

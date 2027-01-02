@@ -17,6 +17,7 @@ using OpenTelemetry.Trace;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
 // Keep HTTP endpoints decoupled from SQL Server and Application internals by wiring CQS Facades and Infrastructure adapters separately.
 builder.Services.AddContentServiceFacade(configuration: builder.Configuration);
 builder.Services.AddContentServiceInfrastructure(configuration: builder.Configuration);
@@ -24,32 +25,7 @@ builder.Services.AddContentServiceInfrastructure(configuration: builder.Configur
 // Expose a lightweight built-in liveness/readiness endpoint (/healthz) for Dapr sidecars and Docker orchestrators without extra packages.
 builder.Services.AddHealthChecks();
 
-// OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
-// Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
-// The service name comes from OTEL_SERVICE_NAME.
-bool hasOtlpEndpoint = !string.IsNullOrWhiteSpace(value: builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
 
-if (hasOtlpEndpoint)
-{
-        builder.Logging.AddOpenTelemetry(configure: logging =>
-        {
-                // Shows the finished log text, not only the template.
-                logging.IncludeFormattedMessage = true;
-                logging.IncludeScopes = true;
-        });
-
-        builder.Services.AddOpenTelemetry()
-                // Traces: one per incoming request, plus the calls we make to other services.
-                .WithTracing(configure: tracing => tracing
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Metrics: request counts, durations and so on.
-                .WithMetrics(configure: metrics => metrics
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Sends everything to the address in OTEL_EXPORTER_OTLP_ENDPOINT.
-                .UseOtlpExporter();
-}
 
 // Configure URL-segment API versioning (/api/v1/...) with explicit version requirement so breaking changes can be introduced cleanly in v2+.
 builder.Services.AddApiVersioning(options =>
@@ -89,6 +65,8 @@ builder.Services.AddSingleton<IConfigureOptions<CorsOptions>, BlazorCorsOptionsS
 builder.Services.AddCors();
 
 WebApplication app = builder.Build();
+
+app.MapDefaultEndpoints();
 
 // Apply EF Core migrations on startup when explicitly enabled (e.g., Docker Compose multi-node containers).
 if (app.Configuration.GetValue<bool>(ApiConstants.DATABASE_AUTO_MIGRATE_CONFIG_KEY))

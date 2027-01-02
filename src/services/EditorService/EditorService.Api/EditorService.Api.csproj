@@ -32,6 +32,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Aspire\OekolarietServiceDefaults\OekolarietServiceDefaults.csproj" />
     <ProjectReference Include="..\EditorService.Application\EditorService.Application.csproj" />
     <ProjectReference Include="..\EditorService.Infrastructure\EditorService.Infrastructure.csproj" />
     <ProjectReference Include="..\EditorService.Presentation\EditorService.Presentation.csproj" />

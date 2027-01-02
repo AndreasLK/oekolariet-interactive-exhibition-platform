@@ -12,6 +12,8 @@ COPY ["src/services/AuthService/AuthService.Infrastructure/AuthService.Infrastru
 COPY ["src/services/AuthService/AuthService.Sdk/AuthService.Sdk.csproj", "src/services/AuthService/AuthService.Sdk/"]
 COPY ["src/services/AuthService/AuthService.Components/AuthService.Components.csproj", "src/services/AuthService/AuthService.Components/"]
 COPY ["src/services/AuthService/AuthService.Presentation/AuthService.Presentation.csproj", "src/services/AuthService/AuthService.Presentation/"]
+COPY ["src/Aspire/OekolarietServiceDefaults/", "src/Aspire/OekolarietServiceDefaults/"]
+
 RUN dotnet restore "src/services/AuthService/AuthService.API/AuthService.API.csproj"
 
 # Copy source code and publish the application.

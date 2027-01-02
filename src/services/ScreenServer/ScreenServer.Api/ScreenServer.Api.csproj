@@ -17,6 +17,7 @@
         </ItemGroup>
 
         <ItemGroup>
+                <ProjectReference Include="..\..\..\Aspire\OekolarietServiceDefaults\OekolarietServiceDefaults.csproj" />
                 <ProjectReference Include="..\ScreenServer.Application\ScreenServer.Application.csproj" />
                 <ProjectReference Include="..\ScreenServer.Facade\ScreenServer.Facade.csproj" />
                 <ProjectReference Include="..\ScreenServer.Infrastructure\ScreenServer.Infrastructure.csproj" />

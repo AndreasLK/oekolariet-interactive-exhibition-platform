@@ -19,32 +19,7 @@ using ScreenManagerService.Infrastructure.Persistence;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args: args);
 
-// OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
-// Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
-// The service name comes from OTEL_SERVICE_NAME.
-bool hasOtlpEndpoint = !string.IsNullOrWhiteSpace(value: builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
-
-if (hasOtlpEndpoint)
-{
-        builder.Logging.AddOpenTelemetry(configure: logging =>
-        {
-                // Shows the finished log text, not only the template.
-                logging.IncludeFormattedMessage = true;
-                logging.IncludeScopes = true;
-        });
-
-        builder.Services.AddOpenTelemetry()
-                // Traces: one per incoming request, plus the calls we make to other services.
-                .WithTracing(configure: tracing => tracing
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Metrics: request counts, durations and so on.
-                .WithMetrics(configure: metrics => metrics
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Sends everything to the address in OTEL_EXPORTER_OTLP_ENDPOINT.
-                .UseOtlpExporter();
-}
+builder.AddServiceDefaults();
 
 // Register RFC 7807 ProblemDetails serialization and our custom IExceptionHandler before endpoint/middleware setup
 // so every downstream failure (domain, validation, or unhandled) produces a uniform ProblemDetails payload.
@@ -73,6 +48,8 @@ builder.Services.AddScreenManagerApplication(configuration: builder.Configuratio
 builder.Services.AddScreenManagerInfrastructure(configuration: builder.Configuration);
 
 WebApplication app = builder.Build();
+
+app.MapDefaultEndpoints();
 
 // Optionally run pending EF Core migrations at startup when Database:AutoMigrate=true (typically Docker Compose).
 if (app.Configuration.GetValue<bool>(key: ApiConstants.AUTO_MIGRATE_KEY))

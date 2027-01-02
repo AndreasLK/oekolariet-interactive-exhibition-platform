@@ -16,32 +16,7 @@ using OpenTelemetry.Trace;
 // Loss: Kiosk UI updates require restarting or redeploying the ScreenServer.Api host container.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args: args);
 
-// OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
-// Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
-// The service name comes from OTEL_SERVICE_NAME.
-bool hasOtlpEndpoint = !string.IsNullOrWhiteSpace(value: builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
-
-if (hasOtlpEndpoint)
-{
-        builder.Logging.AddOpenTelemetry(configure: logging =>
-        {
-                // Shows the finished log text, not only the template.
-                logging.IncludeFormattedMessage = true;
-                logging.IncludeScopes = true;
-        });
-
-        builder.Services.AddOpenTelemetry()
-                // Traces: one per incoming request, plus the calls we make to other services.
-                .WithTracing(configure: tracing => tracing
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Metrics: request counts, durations and so on.
-                .WithMetrics(configure: metrics => metrics
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Sends everything to the address in OTEL_EXPORTER_OTLP_ENDPOINT.
-                .UseOtlpExporter();
-}
+builder.AddServiceDefaults();
 
 // Bind and validate ScreenServerOptions at startup so missing/malformed proxy URLs fail fast before serving traffic.
 builder.Services.AddOptions<ScreenServerOptions>()
@@ -57,6 +32,8 @@ builder.Services.AddScreenServerApplication();
 builder.Services.AddScreenServerInfrastructure(options: boundOptions);
 
 WebApplication app = builder.Build();
+
+app.MapDefaultEndpoints();
 
 // Serve the hosted ScreenServer.Kiosk Blazor WebAssembly static assets from the same origin as the local API endpoints.
 app.UseBlazorFrameworkFiles();

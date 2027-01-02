@@ -16,6 +16,8 @@ const string CORS_POLICY_NAME = "EditorUi";
 
 var builder = WebApplication.CreateBuilder(args: args);
 
+builder.AddServiceDefaults();
+
 // Add services to the container.
 string connectionString = builder.Configuration.GetConnectionString(name: "EditorDb")
         ?? throw new InvalidOperationException(message: "Connection string 'EditorDb' is missing.");
@@ -90,33 +92,6 @@ builder.Services.AddProblemDetails();
 // Health check: lets Docker ask "are you alive?" on /health.
 builder.Services.AddHealthChecks();
 
-// OpenTelemetry: sends logs, traces and metrics to an Aspire dashboard.
-// Only switched on when OTEL_EXPORTER_OTLP_ENDPOINT is set, so nothing changes where it is not set.
-// The service name comes from OTEL_SERVICE_NAME.
-bool hasOtlpEndpoint = !string.IsNullOrWhiteSpace(value: builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
-
-if (hasOtlpEndpoint)
-{
-        builder.Logging.AddOpenTelemetry(configure: logging =>
-        {
-                // Shows the finished log text, not only the template.
-                logging.IncludeFormattedMessage = true;
-                logging.IncludeScopes = true;
-        });
-
-        builder.Services.AddOpenTelemetry()
-                // Traces: one per incoming request, plus the calls we make to other services.
-                .WithTracing(configure: tracing => tracing
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Metrics: request counts, durations and so on.
-                .WithMetrics(configure: metrics => metrics
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation())
-                // Sends everything to the address in OTEL_EXPORTER_OTLP_ENDPOINT.
-                .UseOtlpExporter();
-}
-
 // Trust X-Forwarded-* headers from reverse proxies (e.g. Nginx Proxy Manager) on Docker networks.
 builder.Services.Configure<ForwardedHeadersOptions>(configureOptions: options =>
 {
@@ -159,6 +134,7 @@ builder.Services.AddCors(setupAction: options =>
 });
 
 var app = builder.Build();
+
 
 // Optionally run pending EF Core migrations at startup when Database:AutoMigrate=true (e.g. Docker Compose).
 if (app.Configuration.GetValue<bool>(key: "Database:AutoMigrate"))

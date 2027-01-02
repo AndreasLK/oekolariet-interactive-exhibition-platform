@@ -8,6 +8,7 @@ COPY ["src/services/ScreenManagerService/ScreenManagerService.Sdk/ScreenManagerS
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Application/ScreenManagerService.Application.csproj", "src/services/ScreenManagerService/ScreenManagerService.Application/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Infrastructure/ScreenManagerService.Infrastructure.csproj", "src/services/ScreenManagerService/ScreenManagerService.Infrastructure/"]
 COPY ["src/services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerService.Api.csproj", "src/services/ScreenManagerService/ScreenManagerService.Api/"]
+COPY ["src/Aspire/OekolarietServiceDefaults/", "src/Aspire/OekolarietServiceDefaults/"]
 
 RUN dotnet restore "src/services/ScreenManagerService/ScreenManagerService.Api/ScreenManagerService.Api.csproj"
 

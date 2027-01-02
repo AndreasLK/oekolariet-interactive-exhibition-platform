@@ -23,6 +23,7 @@
         </ItemGroup>
 
         <ItemGroup>
+                <ProjectReference Include="..\..\..\Aspire\OekolarietServiceDefaults\OekolarietServiceDefaults.csproj" />
                 <ProjectReference Include="..\HighscoreService.Application\HighscoreService.Application.csproj" />
                 <ProjectReference Include="..\HighscoreService.Hub.Infrastructure\HighscoreService.Hub.Infrastructure.csproj" />
                 <ProjectReference Include="..\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />

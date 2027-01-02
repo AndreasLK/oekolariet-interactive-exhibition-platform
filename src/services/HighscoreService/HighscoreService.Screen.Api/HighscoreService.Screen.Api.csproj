@@ -9,6 +9,7 @@
         </PropertyGroup>
 
         <ItemGroup>
+                <ProjectReference Include="..\..\..\Aspire\OekolarietServiceDefaults\OekolarietServiceDefaults.csproj" />
                 <ProjectReference Include="..\HighscoreService.Application\HighscoreService.Application.csproj" />
                 <ProjectReference Include="..\HighscoreService.Screen.Infrastructure\HighscoreService.Screen.Infrastructure.csproj" />
                 <ProjectReference Include="..\HighscoreService.Sdk\HighscoreService.Sdk.csproj" />

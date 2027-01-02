@@ -5,6 +5,7 @@
   <Folder Name="/src/" />
   <Folder Name="/src/Aspire/">
     <Project Path="src/Aspire/Oekolariet.AppHost/Oekolariet.AppHost.csproj" />
+    <Project Path="src/Aspire/OekolarietServiceDefaults/OekolarietServiceDefaults.csproj" Id="dae32685-8cec-459a-b210-cff2f1412baa" />
   </Folder>
   <Folder Name="/src/Services/" />
   <Folder Name="/src/Services/ContentService/">

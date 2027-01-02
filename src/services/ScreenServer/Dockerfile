@@ -10,6 +10,7 @@ COPY ["src/services/ScreenServer/ScreenServer.Application/ScreenServer.Applicati
 COPY ["src/services/ScreenServer/ScreenServer.Infrastructure/ScreenServer.Infrastructure.csproj", "src/services/ScreenServer/ScreenServer.Infrastructure/"]
 COPY ["src/services/ScreenServer/ScreenServer.Kiosk/ScreenServer.Kiosk.csproj", "src/services/ScreenServer/ScreenServer.Kiosk/"]
 COPY ["src/services/ScreenServer/ScreenServer.Api/ScreenServer.Api.csproj", "src/services/ScreenServer/ScreenServer.Api/"]
+COPY ["src/Aspire/OekolarietServiceDefaults/", "src/Aspire/OekolarietServiceDefaults/"]
 
 RUN dotnet restore "src/services/ScreenServer/ScreenServer.Api/ScreenServer.Api.csproj"
 
