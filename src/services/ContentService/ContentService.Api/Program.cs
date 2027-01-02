@@ -94,7 +94,9 @@ app.UseCors(ApiConstants.BLAZOR_CORS_POLICY_NAME);
 
 // Map /healthz and /dapr/subscribe outside versioned API groups so Dapr and container probes remain version-neutral.
 app.MapHealthChecks(pattern: ApiConstants.LIVENESS_HEALTH_ROUTE);
-app.MapDaprSubscriptions(configuration: app.Configuration);
+app.UseCloudEvents();
+app.MapSubscribeHandler();
+app.MapPoolEventEndpoints(configuration: app.Configuration);
 
 // Build a single versioned API group (/api/v{version:apiVersion}) shared across all ContentService endpoint modules.
 ApiVersionSet apiVersionSet = app.NewApiVersionSet()
